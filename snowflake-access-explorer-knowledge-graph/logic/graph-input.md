@@ -5,47 +5,48 @@
 
 ```mermaid
 flowchart TD
-  IG["server.input_graph<br/>server.py:1049-1073"] --> GI["a.graph_input<br/>access.py:4464-4554"]
+  IG["server.input_graph<br/>server.py:1056-1082"] --> GI["a.graph_input<br/>access.py:4621-4715"]
   GI --> LV{"objects > MAX_OBJECTS (12)?"}
   LV -- no --> OBJ[level object]
   LV -- yes --> SC["level schema<br/>(database if schemas > 12)"]
-  IG --> TB{"too_big(g)?<br/>access.py:4560-4571"}
-  TB -- "yes, not full" --> SU["a.summary(g)<br/>access.py:4574-4629"]
+  IG --> TB{"too_big(g)?<br/>access.py:4721-4732"}
+  TB -- "yes, not full" --> SU["a.summary(g)<br/>access.py:4735-4790"]
   TB -- "no / full=1" --> RAW[graph as is]
 ```
 
-## graph_input (`access.py:4464-4554`)
-- Rows = `grants(start)` minus USAGE on DATABASE/SCHEMA (unless `cat`) (`access.py:4479-4482`).
-- Level: `object` if <= `max_objects` or `otype`; with `schema` a database -> its schemas, a schema -> object types; else `schema` if schemas <= max, else `database` (`access.py:4487-4494`).
-- `MAX_OBJECTS = 12`, matches `graphs.ts` `MAX_BOXES` (`access.py:4461`, `web/src/components/graphs.ts:4`).
-- Object level paths per object; grouped levels list paths once per holder (`access.py:4506-4509`); roles leading to no object still shown (`access.py:4510-4511`).
-- Lanes: start, one lane per shortest depth (`by_depth`, `Depth {}`), then objects/groups (`access.py:4513-4521`).
-- Group edges carry object count `(holder, group, cls, privilege, n)` (`access.py:4530`).
-- Built-in fold box under PUBLIC (`access.py:4531-4534`, `builtin_info` `access.py:2015-2023`).
-- Returns lanes, edges, notes, info, kinds, header, level, shown, total, groups, types (`access.py:4551-4554`).
+## graph_input (`access.py:4621-4715`)
+- Rows = `grants(start)` minus USAGE on DATABASE/SCHEMA (unless `cat`) (`access.py:4637-4640`).
+- Level: `object` if <= `max_objects` or `otype`; with `schema` a database -> its schemas, a schema -> object types; else `schema` if schemas <= max, else `database` (`access.py:4646-4653`).
+- `MAX_OBJECTS = 12`, matches `graphs.ts` `MAX_BOXES` (`access.py:4579`, `web/src/components/graphs.ts:4`).
+- Object level paths per object; grouped levels list paths once per holder (`access.py:4665-4668`); roles leading to no object still shown (`access.py:4669-4670`).
+- Lanes: start, one lane per shortest depth (`by_depth`, `Depth {}`), then objects/groups (`access.py:4674-4682`).
+- Group edges carry object count `(holder, group, cls, privilege, n)` (`access.py:4691`).
+- Built-in fold box under PUBLIC (`access.py:4692-4695`, `builtin_info` `access.py:2105-2113`).
+- Returns lanes, edges, notes, info, kinds, header, level, shown, total, groups, types (`access.py:4712-4715`).
 - Example (fake, verified): `graph_input("ANALYST_01", user=True)` -> header `6 objects`, level `object`, lanes User 1, Depth 1-3 (2 each), Objects 7 (incl. built-in box), `too_big` False.
+- `lean=True`: rows go through `lean_rows(rows, start, user)` (`access.py:4582-4618`): databases and schemas themselves, future grants and what only PUBLIC gives are left out of the first drawing (unless start is PUBLIC); rows also reached through PUBLIC keep only paths without it; the left-out part comes back in words; all rows when none would stay. Server: `input_graph(..., lean)` (`server.py:1056-1064`, role graph `server.py:2101`). Test: `test_lean` (`test_access.py:1379`).
 
-## summary (`access.py:4557-4629`)
-- `SUMMARY_ROLES, SUMMARY_LANES = 30, 6` (`access.py:4557`).
-- `too_big(g)`: role boxes > 30 or role lanes > 6, a run of 3+ single-role lanes counted as one (`access.py:4560-4571`).
-- Layout: start -> granted roles -> one `⋯ N roles ⋯` fold box per granted role -> grant holders -> objects/groups (`access.py:4574-4578`, `4626-4627`).
-- Ranked by objects reached; fold boxes only for the first 12 granted roles (`access.py:4600-4602`, `4611`).
-- Holders picked round-robin so every object/group keeps a line (`access.py:4607-4609`).
-- Returns `kinds[fold] = "fold"`, `folded` = hidden role count (`access.py:4628-4629`).
-- Server: `full=1` skips the summary with note "Full chain of a big graph." (`server.py:1064-1072`).
-- No fake user triggers the summary (checked all users: `too_big` False) - example only via `test_summary` (`test_access.py:1824`), not opened.
-- Tests: `test_graph_inputs` (`test_access.py:1805`), `test_summary` (`test_access.py:1824`).
+## summary (`access.py:4718-4790`)
+- `SUMMARY_ROLES, SUMMARY_LANES = 30, 6` (`access.py:4718`).
+- `too_big(g)`: role boxes > 30 or role lanes > 6, a run of 3+ single-role lanes counted as one (`access.py:4721-4732`).
+- Layout: start -> granted roles -> one `⋯ N roles ⋯` fold box per granted role -> grant holders -> objects/groups (`access.py:4735-4739`, `4626-4627`).
+- Ranked by objects reached; fold boxes only for the first 12 granted roles (`access.py:4761-4763`, `4611`).
+- Holders picked round-robin so every object/group keeps a line (`access.py:4768-4770`).
+- Returns `kinds[fold] = "fold"`, `folded` = hidden role count (`access.py:4789-4790`).
+- Server: `full=1` skips the summary with note "Full chain of a big graph." (`server.py:1073-1081`).
+- No fake user triggers the summary (checked all users: `too_big` False) - example only via `test_summary` (`test_access.py:1966`), not opened.
+- Tests: `test_graph_inputs` (`test_access.py:1947`), `test_summary` (`test_access.py:1966`).
 
-## Lazy boxes and folded lanes (server, `server.py:743-993`)
-- `LAZY = 300`: when a graph has a `src` (the graph endpoint params that draw it again, `gsrc()` `server.py:1341-1343`) and its combined boxes plus lane boxes hold more than 300 members, it is big (`server.py:59`, `server.py:886`).
-- Big graph: `fold_lanes()` folds every lane with more than `MAX_LANE` (24) roles into one box `lane:<i>`, and more than 24 people into `lane:<i>:people` (a box of stacked people counts its people); the start and the selected box are never folded; lines to members point at the box with a member count (`server.py:62`, `server.py:743-774`, `server.py:888-889`).
-- Any graph, big or not, folds a lane over `MAX_LANE` the same way (a crowded lane of 276 people), and the focus never folds (`server.py:888-889`). Focusing one box and keeping only its lines: [graph-focus.md](graph-focus.md).
-- Lazy: every combined box goes out without members or lines (`lazy=True`, a folded lane keeps its role names in `ids`), and the graph carries `src` (`server.py:968-981`, `server.py:991`).
-- `graph?of=<page>&group=<box>` (`only=`) answers that one box with its members (up to `MAX_MEMBERS` 1000, the rest through its drill action) (`server.py:56`, `server.py:964-965`, `server.py:982-984`, `graph_page` `server.py:4020-4031`).
-- Example: a big user's graph was 27k member nodes (19 MB) before (`server.py:59-60`).
+## Lazy boxes and folded lanes (server, `server.py:750-1000`)
+- `LAZY = 300`: when a graph has a `src` (the graph endpoint params that draw it again, `gsrc()` `server.py:1350-1352`) and its combined boxes plus lane boxes hold more than 300 members, it is big (`server.py:61`, `server.py:893`).
+- Big graph: `fold_lanes()` folds every lane with more than `MAX_LANE` (24) roles into one box `lane:<i>`, and more than 24 people into `lane:<i>:people` (a box of stacked people counts its people); the start and the selected box are never folded; lines to members point at the box with a member count (`server.py:64`, `server.py:750-781`, `server.py:895-896`).
+- Any graph, big or not, folds a lane over `MAX_LANE` the same way (a crowded lane of 276 people), and the focus never folds (`server.py:895-896`). Focusing one box and keeping only its lines: [graph-focus.md](graph-focus.md).
+- Lazy: every combined box goes out without members or lines (`lazy=True`, a folded lane keeps its role names in `ids`), and the graph carries `src` (`server.py:975-988`, `server.py:998`).
+- `graph?of=<page>&group=<box>` (`only=`) answers that one box with its members (up to `MAX_MEMBERS` 1000, the rest through its drill action) (`server.py:58`, `server.py:971-972`, `server.py:989-991`, `graph_page` `server.py:4176-4187`).
+- Example: a big user's graph was 27k member nodes (19 MB) before (`server.py:61-62`).
 
-## Map: objects per database (`server.py:1076-1124`, `server.py:2855-2954`)
-- `map_graph()` rolls the objects lane of `a.access_graph` up with `combine_tab(at=last lane)`: over `MAX_BOX` (= `MAX_OBJECTS`, 12) objects, one box per database (`DB · N objects`, drill into the database); account-level objects and a database with one object stay single (`server.py:58`, `server.py:1077-1097`, `server.py:2875-2877`), once per data set (`map_combined`).
-- Its params carry `of="map"`, so a lazy box opens through `graph?of=map&group=` (`server.py:2878`, `server.py:4030-4031`); people stacks count as people when lanes fold (`sizes`, `server.py:2889-2890`).
-- `map?node=<id>` answers the detail (people, leads, level, risk) of one box opened later; the first answer has details only for drawn boxes (`server.py:2938-2940`, `server.py:2948-2954`).
+## Map: objects per database (`server.py:1085-1133`, `server.py:2956-3055`)
+- `map_graph()` rolls the objects lane of `a.access_graph` up with `combine_tab(at=last lane)`: over `MAX_BOX` (= `MAX_OBJECTS`, 12) objects, one box per database (`DB · N objects`, drill into the database); account-level objects and a database with one object stay single (`server.py:60`, `server.py:1086-1106`, `server.py:2976-2978`), once per data set (`map_combined`).
+- Its params carry `of="map"`, so a lazy box opens through `graph?of=map&group=` (`server.py:2979`, `server.py:4186-4187`); people stacks count as people when lanes fold (`sizes`, `server.py:2990-2991`).
+- `map?node=<id>` answers the detail (people, leads, level, risk) of one box opened later; the first answer has details only for drawn boxes (`server.py:3039-3041`, `server.py:3049-3055`).
 

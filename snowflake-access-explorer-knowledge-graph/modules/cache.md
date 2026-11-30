@@ -52,7 +52,7 @@ flowchart TD
 ## Settings
 
 - `CACHE_HOURS` (default 24; 0 = memory only, > 0 local files allowed; files have no age check) (cache.py:29); `TTL` 24 h is the My access session cookie only (cache.py:30). `CACHE_DIR` (absolute or relative to the repo, default `.cache`): its files are used, missing ones written there (`DIR`, cache.py:26-27).
-- `DUCKDB` unset / 1 (cache.py:204): the copy follows every Snowflake read; `1` also copies fake data; there is no off switch. `COLUMNS = access.COLUMNS` (cache.py:205; defined at access.py:84-104), checked by `test_duckdb`.
+- `DUCKDB` unset / 1 (cache.py:204): the copy follows every Snowflake read; `1` also copies fake data; there is no off switch. `COLUMNS = access.COLUMNS` (cache.py:205; defined at access.py:86-108), checked by `test_duckdb`.
 - `OLD`, `LOCK` (guards `LOCKS`), `LOCKS` per-key RLocks, `SQL_LOCK` one DuckDB writer (cache.py:32-35); `SQL` last copy per key, `COPYING` key -> writer thread (cache.py:206-207).
 
 ## Notes

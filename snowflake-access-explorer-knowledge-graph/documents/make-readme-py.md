@@ -16,9 +16,9 @@ flowchart LR
 ## Content
 - Purpose and usage `python docs/make_readme.py` — docs/make_readme.py:1-4.
 - Imports access and server from the repo root — docs/make_readme.py:10-13.
-- Overview canvas spec — docs/make_readme.py:15-25; helpers `mid`, `side`, `crosses`, `box_html`, `canvas` — docs/make_readme.py:43-99; `rules()` — docs/make_readme.py:125 (tone: Critical and High red, Medium amber, Low grey — docs/make_readme.py:129; rules per area sorted by `access.SEV_ORDER` (Critical, High, Medium, Low; access.py:185) — docs/make_readme.py:133); `inject()` — docs/make_readme.py:142.
+- Overview canvas spec — docs/make_readme.py:15-25; helpers `mid`, `side`, `crosses`, `box_html`, `canvas` — docs/make_readme.py:43-99; `rules()` — docs/make_readme.py:125 (tone: Critical and High red, Medium amber, Low grey — docs/make_readme.py:129; rules per area sorted by `access.SEV_ORDER` (Critical, High, Medium, Low; access.py:189) — docs/make_readme.py:133); `inject()` — docs/make_readme.py:142.
 - Main: injects overview, flow, rules; writes README.html — docs/make_readme.py:148-155.
 
 ## Relates to
-- README.html (markers README.html:136, 159, 422); access.py; server.py RULE_INFO; test_readme_rules checks the output is current — test_access.py:2400-2410.
+- README.html (markers README.html:136, 159, 422); access.py; server.py RULE_INFO; test_readme_rules checks the output is current — test_access.py:2603-2613.
 - Code, not a doc; listed here because it only serves documentation.

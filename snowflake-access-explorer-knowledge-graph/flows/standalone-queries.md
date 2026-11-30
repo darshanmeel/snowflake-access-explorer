@@ -58,7 +58,7 @@ sequenceDiagram
 | ANALYST_01 | USER | SELECT | TABLE | T_SALES_CORE_READ | 3 | ANALYST_01 > GRP_ANALYSTS > F_ANALYST > T_SALES_CORE_READ | 2 |
 | ADMIN_01 | USER | SELECT | TABLE | T_SALES_CORE_READ | 4 | ADMIN_01 > PUBLIC > T_SALES_MART_READ > F_ANALYST > T_SALES_CORE_READ | 1 |
 
-The README's example output uses `access.fake()` alone, so its WAYS can be lower (access_queries/README.md:125-150).
+The README's example output uses `access.fake()` alone, so its WAYS can be lower (access_queries/README.md:126-151).
 
 ## Checks
 
@@ -66,4 +66,4 @@ The README's example output uses `access.fake()` alone, so its WAYS can be lower
 
 ## Unclear
 
-- Latency (up to about 2 hours) and missing future grants are ACCOUNT_USAGE limits, stated in access_queries/README.md:88-123, not tested.
+- Latency (up to about 2 hours) and missing future grants are ACCOUNT_USAGE limits, stated in access_queries/README.md:88-124, not tested.

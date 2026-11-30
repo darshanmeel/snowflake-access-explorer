@@ -7,7 +7,7 @@ flowchart LR
   R -->|DELETE all + append| F[(TBL_ACCESS_FINDING)]
 ```
 
-DDL: `sql/1_setup.sql:161-171`. Grain: one row per finding of the last run (`DELETE FROM` the whole table before the append, `sql/1_setup.sql:1502`).
+DDL: `sql/1_setup.sql:175-185`. Grain: one row per finding of the last run (`DELETE FROM` the whole table before the append, `sql/1_setup.sql:1605`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
@@ -21,8 +21,8 @@ DDL: `sql/1_setup.sql:161-171`. Grain: one row per finding of the last run (`DEL
 | PATH | VARCHAR | `A > B > C` | 139 |
 | CREATED_AT | TIMESTAMP_LTZ | default CURRENT_TIMESTAMP() | 140 |
 
-- Procedure: `sql/1_setup.sql:1453-1515`; code from stage `STG_ACCESS_CODE` (`sql/1_setup.sql:1447-1451`, IMPORTS `sql/1_setup.sql:1459`).
-- Flow: settings -> `access.snapshot` -> `build` -> `rule_rows` (`sql/1_setup.sql:1483-1495`); write in a transaction (`sql/1_setup.sql:1500-1509`).
-- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:202`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:1502`; README.md:294).
-- Readers: SELECT granted to APP_ROLE `sql/1_setup.sql:1558`; no reader in `access.py` / `server.py` (grep); not in the DuckDB copy (`access.py:84-104`).
-- Test: `test_sql.py:273-275` runs the DDL and procedure body on DuckDB.
+- Procedure: `sql/1_setup.sql:1556-1618`; code from stage `STG_ACCESS_CODE` (`sql/1_setup.sql:1550-1554`, IMPORTS `sql/1_setup.sql:1562`).
+- Flow: settings -> `access.snapshot` -> `build` -> `rule_rows` (`sql/1_setup.sql:1586-1598`); write in a transaction (`sql/1_setup.sql:1603-1612`).
+- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:216`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:1605`; README.md:294).
+- Readers: SELECT granted to APP_ROLE `sql/1_setup.sql:1664`; no reader in `access.py` / `server.py` (grep); not in the DuckDB copy (`access.py:86-108`).
+- Test: `test_sql.py:274-276` runs the DDL and procedure body on DuckDB.

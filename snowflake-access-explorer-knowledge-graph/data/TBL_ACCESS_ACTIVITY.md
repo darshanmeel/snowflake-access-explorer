@@ -11,7 +11,7 @@ flowchart LR
   T --> S[access.snapshot OPTIONAL] --> B[access.build: acts] --> A[activity / rules_activity]
 ```
 
-DDL: `sql/1_setup.sql:108-122`; older tables get `HOURS` and `APP` from `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (may fail) — `sql/1_setup.sql:124-128`. Grain: run x UTC day x user x role x client x object x action x query type x app (`GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP`, `sql/1_setup.sql:1067`). No PK declared; that grain is the logical key (inferred from the GROUP BY).
+DDL: `sql/1_setup.sql:108-122`; older tables get `HOURS` and `APP` from `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (may fail) — `sql/1_setup.sql:124-128`. Grain: run x UTC day x user x role x client x object x action x query type x app (`GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP`, `sql/1_setup.sql:1165`). No PK declared; that grain is the logical key (inferred from the GROUP BY).
 
 | Column | Type | Meaning | Sensitivity | Line |
 |---|---|---|---|---|
@@ -25,14 +25,14 @@ DDL: `sql/1_setup.sql:108-122`; older tables get `HOURS` and `APP` from `ALTER T
 | QUERY_TYPE | VARCHAR(100) | QUERY_HISTORY.QUERY_TYPE (SELECT, INSERT, MERGE, ALTER_TABLE_..., ...) | – | 117 |
 | QUERIES | NUMBER | `COUNT(DISTINCT QUERY_ID)` | – | 118 |
 | LAST_USED | TIMESTAMP_LTZ | `MAX(QUERY_START_TIME)` | personal (activity time) | 119 |
-| HOURS | VARIANT | `OBJECT_AGG(UTC hour, queries)`, e.g. `{"9": 8, "22": 3}`; parsed to a dict by `hours_of` (`access.py:612-615`) | personal (activity time) | 120 |
+| HOURS | VARIANT | `OBJECT_AGG(UTC hour, queries)`, e.g. `{"9": 8, "22": 3}`; parsed to a dict by `hours_of` (`access.py:624-627`) | personal (activity time) | 120 |
 | APP | VARCHAR(2000) | the Streamlit app the queries ran for: QUERY_TAG JSON `StreamlitName`, else `streamlitName: ...` text; NULL otherwise | – | 121 |
 
-- SQL: `sql/1_setup.sql:1022-1067`, same text as `access.py:1685-1730` (checked by `test_sql.py:354`); window `ACTIVITY_DAYS = 60` (`sql/1_setup.sql:209`, `access.py:106`); the app's queries left out by `QUERY_TAG` and `APP_ST`, filled from `!define QUERY_TAG` / `STREAMLIT_APP` (defaults access-explorer / ST_ACCESS_EXPLORER, `sql/1_setup.sql:210-211`, `settings.sql:16-19`) and filtered at `sql/1_setup.sql:1057-1058`.
-- Written: `sql/1_setup.sql:1069-1093` (columns list with `HOURS`, `APP`, `sql/1_setup.sql:1082`) — previous OK run's rows with `first <= DAY < since` copied under the new `RUN_ID`, then `activity_sql(since)` inserted (`sql/1_setup.sql:1083-1088`); not readable -> UNAVAILABLE, no fallback, the run stays OK; an error deletes this run's rows (`sql/1_setup.sql:1091-1093`).
-- Versioning: one copy per run (`RUN_ID`); after an OK run other runs' rows are deleted like every `DATA` table (`sql/1_setup.sql:202`, `sql/1_setup.sql:1228-1233`); a FAILED run drops its rows (`sql/1_setup.sql:1221-1223`).
-- Read as optional table (None if missing): `access.py:81-82`, `access.py:581-585`; lookup `acts` `access.py:1806`, `access.py:1897`; Direct mode builds the same rows in memory (`access.py:1615-1625`).
-- Granted to `&APP_ROLE` (may fail): `sql/1_setup.sql:1554-1555`. Verify: `sql/2_snapshot_verify.sql:39-42`. Dropped: `sql/3_cleanup.sql:65-66`.
-- DuckDB copy: same columns (`HOURS JSON`, `APP VARCHAR`), `access.py:84-104`; DuckDB test of the procedure step: `test_sql.py:350-365`.
-- Written by SP_ACCESS_SNAPSHOT `activity()` through `history()`: one `INSERT ALL` over `history_sql` fills this table and TBL_ACCESS_OBJECT_USE from one ACCESS_HISTORY scan; it failing -> this step's own INSERT (`sql/1_setup.sql:1069-1093`, `sql/1_setup.sql:1119-1149`); `ACTIVITY=0` -> SKIPPED, no rows. `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:122`, `sql/1_setup.sql:157-158`).
-- Readers: `activity()` (APP for the app view), `query_sql()`, `activity_graph()`, `activity_sensitive()`, `rules_activity()` (`access.py:6093-6576`, `access.py:7617-7668`) — see [logic/activity.md](../logic/activity.md).
+- SQL: `sql/1_setup.sql:1120-1165`, same text as `access.py:1773-1818` (checked by `test_sql.py:355`); window `ACTIVITY_DAYS = 60` (`sql/1_setup.sql:225`, `access.py:110`); the app's queries left out by `QUERY_TAG` and `APP_ST`, filled from `!define QUERY_TAG` / `STREAMLIT_APP` (defaults access-explorer / ST_ACCESS_EXPLORER, `sql/1_setup.sql:226-227`, `settings.sql:16-19`) and filtered at `sql/1_setup.sql:1155-1156`.
+- Written: `sql/1_setup.sql:1167-1191` (columns list with `HOURS`, `APP`, `sql/1_setup.sql:1180`) — previous OK run's rows with `first <= DAY < since` copied under the new `RUN_ID`, then `activity_sql(since)` inserted (`sql/1_setup.sql:1181-1186`); not readable -> UNAVAILABLE, no fallback, the run stays OK; an error deletes this run's rows (`sql/1_setup.sql:1189-1191`).
+- Versioning: one copy per run (`RUN_ID`); after an OK run other runs' rows are deleted like every `DATA` table (`sql/1_setup.sql:216`, `sql/1_setup.sql:1331-1336`); a FAILED run drops its rows (`sql/1_setup.sql:1324-1326`).
+- Read as optional table (None if missing): `access.py:82-83`, `access.py:593-597`; lookup `acts` `access.py:1895`, `access.py:1987`; Direct mode builds the same rows in memory (`access.py:1692-1702`).
+- Granted to `&APP_ROLE` (may fail): `sql/1_setup.sql:1657-1658`. Verify: `sql/2_snapshot_verify.sql:39-42`. Dropped: `sql/3_cleanup.sql:65-66`.
+- DuckDB copy: same columns (`HOURS JSON`, `APP VARCHAR`), `access.py:86-108`; DuckDB test of the procedure step: `test_sql.py:351-366`.
+- Written by SP_ACCESS_SNAPSHOT `activity()` through `history()`: one `INSERT ALL` over `history_sql` fills this table and TBL_ACCESS_OBJECT_USE from one ACCESS_HISTORY scan; it failing -> this step's own INSERT (`sql/1_setup.sql:1167-1191`, `sql/1_setup.sql:1217-1247`); `ACTIVITY=0` -> SKIPPED, no rows. `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:122`, `sql/1_setup.sql:168-169`).
+- Readers: `activity()` (APP for the app view), `query_sql()`, `activity_graph()`, `activity_sensitive()`, `rules_activity()` (`access.py:6264-7016`, `access.py:8067-8118`) — see [logic/activity.md](../logic/activity.md).

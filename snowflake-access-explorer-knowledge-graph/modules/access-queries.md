@@ -23,24 +23,25 @@ flowchart LR
 
 | File | Answers | Mirrors in the app | path:line |
 |---|---|---|---|
-| `1_user_roles.sql` | Every role a user holds, shortest PATH, WAYS | `access.walk()` (access.py:2504) | access_queries/1_user_roles.sql:1-76 |
-| `2_user_access.sql` | Every privilege a user reaches, via which role | `access.access_of(user=True)` (access.py:3040) | access_queries/2_user_access.sql:1-85 |
-| `3_role_access.sql` | Every privilege a role reaches, downwards | `access.access_of()` (access.py:3040) | access_queries/3_role_access.sql:1-72 |
-| `4_role_holders.sql` | Every role and user above a role | `access.up()` (access.py:2431) | access_queries/4_role_holders.sql:1-79 |
+| `1_user_roles.sql` | Every role a user holds, shortest PATH, WAYS | `access.walk()` (access.py:2605) | access_queries/1_user_roles.sql:1-76 |
+| `2_user_access.sql` | Every privilege a user reaches, via which role | `access.access_of(user=True)` (access.py:3141) | access_queries/2_user_access.sql:1-85 |
+| `3_role_access.sql` | Every privilege a role reaches, downwards | `access.access_of()` (access.py:3141) | access_queries/3_role_access.sql:1-72 |
+| `4_role_holders.sql` | Every role and user above a role | `access.up()` (access.py:2532) | access_queries/4_role_holders.sql:1-79 |
 | `5_object_users.sql` | Who reaches one exact object (and privilege) | `access.on` + `up()` | access_queries/5_object_users.sql:1-94 |
 | `functions.sql` | The five as table functions `AQ_USER_ROLES` ... `AQ_OBJECT_USERS` in `AQ_DB.AQ_SCHEMA` | | access_queries/functions.sql:1-339 |
 | `access_examples.ipynb` | Snowflake Notebook: inputs cell, 5 `create_N` cells, 8 examples twice (`a_*` call the functions, `b_*` plain queries) | | access_queries/access_examples.ipynb:1-1329 |
 | `make_notebook.py` | Builds `access_examples.ipynb` from the files and `functions.sql` | | access_queries/make_notebook.py:1-154 |
 | `test_queries.py` | Files vs `access.py` on DuckDB; function bodies vs files; notebook current | | access_queries/test_queries.py:1-295 |
-| `README.md` | How to run, privileges, rules, limits, example output, test | | access_queries/README.md:1-165 |
+| `README.md` | How to run, privileges, rules, limits, example output, test | | access_queries/README.md:1-166 |
 
 Graph ids: each query file is `task:access_queries/<file>:<stem>` (the query from the first `SET` line to the end), each function `function:sql:AQ_*`, each notebook code cell `task:access_queries/<notebook>:<cell>`, each check in test_queries.py a `test_case`.
 
 ## How a query is built (same CTEs in every file)
 
-- `ARGS`: the `SET` values; `MAX_DEPTH` NULL = 50, the app's `MAX_HOPS` (access.py:74) (access_queries/2_user_access.sql:26-27).
+- `ARGS`: the `SET` values; `MAX_DEPTH` NULL = 50, the app's `MAX_HOPS` (access.py:75) (access_queries/2_user_access.sql:26-27).
 - `G`: active `GRANTS_TO_ROLES` rows; a database role is named `DB.ROLE` from `NAME` / `TABLE_CATALOG` (access_queries/2_user_access.sql:28-37).
-- `GR`: hides Snowflake built-ins via PUBLIC unless `SHOW_BUILTIN`, the `BUILTIN` patterns of access.py:68 (access_queries/2_user_access.sql:38-44).
+- `GR`: hides Snowflake built-ins via PUBLIC unless `SHOW_BUILTIN`, the `BUILTIN` patterns of access.py:69 (`SNOWFLAKE.*`, `SYSTEM_COMPUTE_POOL_*`, `SYSTEM$*`; the learning role is no longer hidden) (access_queries/2_user_access.sql:38-44).
+- Grants on Streamlit apps that `GRANTS_TO_ROLES` does not list are missing here (no SHOW; the app adds them from `SHOW GRANTS ON STREAMLIT`) — access_queries/README.md:94.
 - `EDGE`: role links = USAGE on ROLE / DATABASE_ROLE; links granted to `ADMIN` roles (access.py:61) left out (access_queries/2_user_access.sql:45-49).
 - `PRIV` (2, 3, 5): every other grant, OWNERSHIP of a role too (access_queries/2_user_access.sql:50-53).
 - `UR`, `ALL_USERS`, `ME`, `STARTS` (1, 2) or `MEMBER` (4, 5): every user holds PUBLIC, granted or not, never twice (access_queries/2_user_access.sql:54-67, access_queries/4_role_holders.sql:51-61).
@@ -48,7 +49,7 @@ Graph ids: each query file is `task:access_queries/<file>:<stem>` (the query fro
 - `ROLES` (2, 3): one row per role (shortest DEPTH / PATH, `ROLE_WAYS`) before the join to `PRIV`, so rows never grow as paths x privileges; per object `WAYS = SUM(ROLE_WAYS)` (access_queries/2_user_access.sql:77-84).
 - `HELD` (5): the grants on the object; `UP` walks once per holder (`DISTINCT` grantee, kind), not once per privilege, and `H` joins each privilege of the holder back, so the walk never grows as paths x privileges (access_queries/5_object_users.sql:69-88).
 - `H` (4, 5): holder roles above (depth > 1) plus users through `MEMBER` (access_queries/4_role_holders.sql:71-74, access_queries/5_object_users.sql:80-88).
-- `4_role_holders.sql` leaves links between admin roles out (as the app): for `SECURITYADMIN` / `SYSADMIN` also check `ROLE_NAME = 'ACCOUNTADMIN'` (access_queries/4_role_holders.sql:13; access_queries/README.md:105-107).
+- `4_role_holders.sql` leaves links between admin roles out (as the app): for `SECURITYADMIN` / `SYSADMIN` also check `ROLE_NAME = 'ACCOUNTADMIN'` (access_queries/4_role_holders.sql:13; access_queries/README.md:106-108).
 - Last step: `QUALIFY ROW_NUMBER() ... ORDER BY DEPTH, PATH = 1` keeps the shortest path; `WAYS` counts the paths (access_queries/1_user_roles.sql:72-76).
 
 Example (test data of test_queries.py): `1_user_roles.sql` for `ANALYST_01` gives 6 rows, among them `F_ANALYST`, depth 2, `ANALYST_01 > GRP_ANALYSTS > F_ANALYST`, WAYS 2 (the second way runs through PUBLIC -> T_SALES_MART_READ -> F_ANALYST, a link added at access_queries/test_queries.py:220-239).
@@ -76,12 +77,12 @@ Example (test data of test_queries.py): `1_user_roles.sql` for `ANALYST_01` give
 
 ## Relation to the app's table functions
 
-- `sql/1_setup.sql` has the same walks as `TF_ACCESS_OF` (sql/1_setup.sql:1252) and `TF_WHO_CAN` (sql/1_setup.sql:1313), but over the `TBL_ACCESS_` snapshot tables (edges marked inferred).
-- `access_queries/` reads ACCOUNT_USAGE directly: no future grants, up to about 2 hours behind (access_queries/README.md:88-94, 124-131).
+- `sql/1_setup.sql` has the same walks as `TF_ACCESS_OF` (sql/1_setup.sql:1355) and `TF_WHO_CAN` (sql/1_setup.sql:1416), but over the `TBL_ACCESS_` snapshot tables (edges marked inferred).
+- `access_queries/` reads ACCOUNT_USAGE directly: no future grants, up to about 2 hours behind (access_queries/README.md:88-95, 124-131).
 
 ## Used by the app's SQL panel
 
-- `access.query_file` serves files 1-5 with their SET lines filled in for the page shown (`access.py:6197-6206`, `access.py:6346-6374`); inside Snowflake they come from the app stage (`PUT_QUERIES`, `sql/4_streamlit.sql:48-49`). Flow: [flows/show-sql.md](../flows/show-sql.md).
+- `access.query_file` serves files 1-5 with their SET lines filled in for the page shown (`access.py:6458-6467`, `access.py:6621-6649`); inside Snowflake they come from the app stage (`PUT_QUERIES`, `sql/4_streamlit.sql:48-49`). Flow: [flows/show-sql.md](../flows/show-sql.md).
 
 ## Unclear
 

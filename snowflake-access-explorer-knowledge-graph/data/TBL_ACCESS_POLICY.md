@@ -22,9 +22,9 @@ DDL: `sql/1_setup.sql:78-87`. Grain: run x policy x object x column, or one row 
 | TAG_NAME | VARCHAR(500) | tag of a tag-based policy | 85 |
 | POLICY_BODY | VARCHAR | policy text; role checks parsed, not evaluated | 86 |
 
-- ACCOUNT_USAGE: `sql/1_setup.sql:647-658` (LEFT JOIN MASKING_POLICIES / ROW_ACCESS_POLICIES on POLICY_ID, `DELETED IS NULL`).
-- Fallback: `sql/1_setup.sql:660-689`; body via DESCRIBE, NULL when refused (`sql/1_setup.sql:671-684`).
-- Error -> UNAVAILABLE: `sql/1_setup.sql:690-692`.
-- Read: `access.py:1893`; `policies_of` `access.py:3417-3432` (row / column / tag-based via TAG_NAME); `masked` `access.py:3435-3441`.
+- ACCOUNT_USAGE: `sql/1_setup.sql:663-674` (LEFT JOIN MASKING_POLICIES / ROW_ACCESS_POLICIES on POLICY_ID, `DELETED IS NULL`).
+- Fallback: `sql/1_setup.sql:676-705`; body via DESCRIBE, NULL when refused (`sql/1_setup.sql:687-700`).
+- Error -> UNAVAILABLE: `sql/1_setup.sql:706-708`.
+- Read: `access.py:1982`; `policies_of` `access.py:3520-3535` (row / column / tag-based via TAG_NAME); `masked` `access.py:3538-3544`.
 - POLICY_BODY may contain role names or literals; whether it can hold personal data: unclear.
-- Unclear: tag-domain rows and POLICY_STATUS marked "to verify" `sql/1_setup.sql:645-646`.
+- Unclear: tag-domain rows and POLICY_STATUS marked "to verify" `sql/1_setup.sql:661-662`.

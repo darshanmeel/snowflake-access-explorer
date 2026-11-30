@@ -5,8 +5,8 @@
 
 ```mermaid
 sequenceDiagram
-  participant S as server.what_if<br/>server.py:3612-3623
-  participant W as access.what_if<br/>access.py:5871-6060
+  participant S as server.what_if<br/>server.py:3745-3758
+  participant W as access.what_if<br/>access.py:6042-6231
   participant L as lookups (build)
   S->>W: changes JSON list
   W->>W: changes_of(): cut + label/iac/sql (5781-5830)
@@ -18,34 +18,36 @@ sequenceDiagram
   W-->>S: summary, users, objects, roles, findings, iac, sql, csv
 ```
 
-## Ops (`WHAT_IF_OPS`, `access.py:5774`)
-- `revoke_role_from_user` (role, user), `revoke_role_from_role` (role, grantee): if held further down, cut where it is granted on the user's paths too (`access.py:5789-5804`).
-- `revoke_priv` (role, privilege, object) (`access.py:5805-5815`).
-- `drop_role` (role): refused for PUBLIC and admin roles (`access.py:5816-5821`).
-- `empty_public`: every grant to PUBLIC (`access.py:5822-5826`).
-- Unknown op or missing grant -> `ValueError` (`access.py:5796`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:3620-3623`).
+## Ops (`WHAT_IF_OPS`, `access.py:5936`)
+- `revoke_role_from_user` (role, user), `revoke_role_from_role` (role, grantee): if held further down, cut where it is granted on the user's paths too (`access.py:5957-5973`).
+- `revoke_priv` (role, privilege, object) (`access.py:5974-5985`).
+- `drop_role` (role): refused for PUBLIC and admin roles (`access.py:5986-5992`).
+- `empty_public`: every grant to PUBLIC (`access.py:5993-5997`).
+- Unknown op or missing grant -> `ValueError` (`access.py:5964`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:3754-3758`).
 
-## Builder (web/src/pages/Whatif.tsx:47-82)
-- Another kind of change clears the pick; another role keeps the picked user, role or object. Add is off while the new role's holders load and while the pick does not hold the role; a status line then says who does not hold which role (`web/src/pages/Whatif.tsx:62-80`; test `web/src/pages/whatif.test.tsx`).
-- Result: three tiles (users losing access, objects nobody reaches, new findings), then second-level tabs Who loses / Objects / Roles / Findings / Text to apply (`part=`); Download CSV sits in the page head (`web/src/pages/Whatif.tsx:123-152`, `web/src/pages/Whatif.tsx:213-221`).
+## Builder (web/src/pages/Whatif.tsx:47-83)
+- Another kind of change clears the pick; another role keeps the picked user, role or object. Add is off while the new role's holders load and while the pick does not hold the role; a status line then says who does not hold which role (`web/src/pages/Whatif.tsx:62-81`; test `web/src/pages/whatif.test.tsx`).
+- Result: three tiles (users losing access, objects nobody reaches, new findings), then second-level tabs Who loses / Objects / Roles / Findings / Text to apply (`part=`); Download CSV sits in the page head (`web/src/pages/Whatif.tsx:124-148`, `web/src/pages/Whatif.tsx:201-210`).
 
 ## Simulation and restore
-- `without_cuts(d, cut)`: data set minus removed GRANT / USER_ROLE rows (`access.py:5833-5841`).
-- `state()` copies every name in `STATE` (`access.py:5776-5778`, `6794-6797`); `restore()` puts them back in place; `REBOUND` names are rebound (`access.py:6800-6810`).
-- Rebuild in `try`, `restore(saved)` in `finally` (`access.py:5929-5975`), so the loaded data set and its cached results (`memo`) come back.
-- `built` (the `KEEP_BUILT` sets) is copied first and put back after (`built.clear(); built.update(was)`, `access.py:5927`, `5973-5974`): the simulated build stores the loaded set in `built`, which would otherwise keep a stale or simulated entry. `loaded(d)` does the same (`access.py:6817`, `6823-6824`).
-- Rules recheck only scoped names: `only` built from `SCOPED`/`GROW` and touched grantees (`access.py:5912-5919`, `5970`).
+- `without_cuts(d, cut)`: data set minus removed GRANT / USER_ROLE rows (`access.py:6004-6012`).
+- `state()` copies every name in `STATE` (`access.py:5938-5940`, `6794-6797`); `restore()` puts them back in place; `REBOUND` names are rebound (`access.py:7250-7260`).
+- Rebuild in `try`, `restore(saved)` in `finally` (`access.py:6100-6146`), so the loaded data set and its cached results (`memo`) come back.
+- `built` (the `KEEP_BUILT` sets) is copied first and put back after (`built.clear(); built.update(was)`, `access.py:6098`, `5973-5974`): the simulated build stores the loaded set in `built`, which would otherwise keep a stale or simulated entry. `loaded(d)` does the same (`access.py:7267`, `6823-6824`).
+- Rules recheck only scoped names: `only` built from `SCOPED`/`GROW` and touched grantees (`access.py:6083-6090`, `5970`).
 
 ## Output
-- Per user: lost / kept rows, `kept_roles` (roles under a cut still reached) (`access.py:6003-6011`).
-- Objects nobody reaches or without owner; roles left orphan or unreached (`access.py:6020-6023`).
-- Findings `fixed` / `new` / `changed` (`access.py:6012-6019`); summary text (`access.py:6035-6042`); CSV rows (`access.py:6043-6058`).
-- IaC + SQL text from `fix_text()` / `revoke()` (`access.py:4690-4721`); OWNERSHIP gives a transfer text, not REVOKE (`access.py:4707-4709`).
+- Per user: lost / kept rows, `kept_roles` (roles under a cut still reached) (`access.py:6174-6182`).
+- Objects nobody reaches or without owner; roles left orphan or unreached (`access.py:6191-6194`).
+- Findings `fixed` / `new` / `changed` (`access.py:6183-6190`); summary text (`access.py:6206-6213`); CSV rows (`access.py:6214-6229`).
+- IaC + SQL text from `fix_text()` / `revoke()` (`access.py:4851-4882`); OWNERSHIP gives a transfer text, not REVOKE (`access.py:4868-4870`).
+- `gone`: `changes_of(changes, gone)` adds a change whose grant is not in the loaded data (does not reach the role, holds no such privilege, can't be dropped) to `gone` with why and leaves it out, instead of a ValueError (`access.py:5943-6001`, `access.py:5953-5957`); the server always passes it and returns `gone` (`server.py:3746-3756`), so a plan saved on other data or a revoke already done still loads.
+- `one_more` (`server.py:3803-3816`): roles the plan takes from some holders only, with how many other people still hold each (dropping the role instead would touch them), at most 3, PUBLIC and admin roles left out; `critical_stay` = Critical findings left after the plan (`server.py:3838-3840`). Test: `test_one_more` (`test_server.py:927`).
 
 ## Example (fake data, verified)
 - Input: `[{"op":"revoke_role_from_user","role":"GRP_ANALYSTS","user":"ANALYST_01"}]`
 - Summary: `1 user loses access to 9 objects; 1 keeps access through another path (most via PUBLIC); 1 finding fixed, 0 new`
 - SQL: `REVOKE ROLE GRP_ANALYSTS FROM USER ANALYST_01;`
 - IaC: `Remove in the infrastructure-as-code repo: role GRP_ANALYSTS granted to user ANALYST_01`
-- Finding fixes feed What if via `fix_changes(edges)` (`access.py:7160-7169`).
-- Tests: `test_access.py:1438-1474` (what_if calls).
+- Finding fixes feed What if via `fix_changes(edges)` (`access.py:7610-7619`).
+- Tests: `test_access.py:1534-1601` (what_if calls).
