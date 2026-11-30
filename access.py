@@ -80,7 +80,8 @@ FUNC, TECH = os.environ.get("ROLE_PREFIXES", "F_,T_").split(",")
 # may hold OWNER roles (rule 4): the build identity; fnmatch patterns, e.g. BUILD_ROLES=F_DEPLOY,F_*_STEWARD
 BUILD = os.environ.get("BUILD_ROLES", FUNC + "DEPLOY").split(",")
 TABLES = ["GRANT", "USER_ROLE", "USER", "USAGE", "TAG", "POLICY", "STREAM"]
-OPTIONAL = ["OBJECT_USE", "ACTIVITY"]  # snapshot tables an older setup may lack: read when there, else empty
+HISTORY = ["OBJECT_USE", "ACTIVITY"]  # from ACCESS_HISTORY: not read with ACTIVITY=0
+OPTIONAL = HISTORY + ["APP"]  # snapshot tables an older setup may lack: read when there, else empty
 # the TBL_ACCESS_ tables of sql/1_setup.sql, same names and columns (test_duckdb checks them against that file)
 COLUMNS = {
     "RUN": "RUN_ID VARCHAR, STARTED_AT TIMESTAMPTZ, FINISHED_AT TIMESTAMPTZ, STATUS VARCHAR, SOURCES JSON, "
@@ -102,6 +103,8 @@ COLUMNS = {
     "ACTIVITY": "RUN_ID VARCHAR, DAY DATE, USER_NAME VARCHAR, ROLE_NAME VARCHAR, CLIENT VARCHAR, OBJECT_NAME VARCHAR, "
                 "ACTION VARCHAR, QUERY_TYPE VARCHAR, QUERIES BIGINT, LAST_USED TIMESTAMPTZ, HOURS JSON, "
                 "APP VARCHAR",
+    "APP": "RUN_ID VARCHAR, APP_NAME VARCHAR, QUERY_WAREHOUSE VARCHAR, COMPUTE_POOL VARCHAR, RUNTIME_NAME VARCHAR, "
+           "SOURCE_LOCATION VARCHAR, MAIN_FILE VARCHAR",
 }
 USE_DAYS = int(os.environ.get("USE_DAYS", "180"))  # object usage read from ACCESS_HISTORY (Granted vs used)
 ACTIVITY_DAYS = int(os.environ.get("ACTIVITY_DAYS", "60"))  # Activity tabs and rules 24-28: days of ACCESS_HISTORY
@@ -437,9 +440,15 @@ def fake():
     run = dict(RUN_ID="fake", FINISHED_AT="2026-11-02 07:00", SOURCES={}, NOTES={})
     streams = [dict(STREAM_NAME="SALES.PIPELINE.STR_CUSTOMER", SOURCE_NAME="SALES.CORE.TBL_CUSTOMER",
                     SOURCE_TYPE="Table")]
+    # one app on the container runtime, one on a warehouse its owner role can't use
+    apps = [dict(APP_NAME="SALES.MART.ST_CUSTOMER_LOOKUP", QUERY_WAREHOUSE="WH_SALES_XS", COMPUTE_POOL="SYSTEM_COMPUTE_POOL_CPU",
+                 RUNTIME_NAME="SYSTEM$ST_CONTAINER_RUNTIME_PY3_11", MAIN_FILE="streamlit_app.py",
+                 SOURCE_LOCATION="snow://streamlit/SALES.MART.ST_CUSTOMER_LOOKUP/versions/live/"),
+            dict(APP_NAME="SALES.PIPELINE.ST_ORDER_BOARD", QUERY_WAREHOUSE="WH_FINANCE_XS", COMPUTE_POOL=None,
+                 RUNTIME_NAME=None, MAIN_FILE="app.py", SOURCE_LOCATION="@SALES.PIPELINE.STG_APPS/order_board")]
     return dict(run=run, GRANT=grants, USER_ROLE=[dict(USER_NAME=u, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN") for r, u in ur],
                 USER=users, USAGE=usage, TAG=tags, POLICY=policies, STREAM=streams, OBJECT_USE=fake_use(run["FINISHED_AT"]),
-                ACTIVITY=fake_activity(run["FINISHED_AT"]))
+                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps)
 
 
 def fake_use(end):
@@ -566,7 +575,7 @@ def snapshot(query, where, tries=3, old=None):
         return {t: [] for t in TABLES + OPTIONAL} | {"run": dict(
             RUN_ID=None, FINISHED_AT=None, SOURCES={k: "UNAVAILABLE" for k in SRC.values()}, NOTES={"no_run": why})}
     run = runs[0]
-    names = TABLES + OPTIONAL * ACTIVITY_ON
+    names = TABLES + [t for t in OPTIONAL if ACTIVITY_ON or t not in HISTORY]
     if (isinstance(old, dict) and (old.get("run") or {}).get("RUN_ID") == run["RUN_ID"]
             and all(isinstance(old.get(t), list) and not (old[t] and "RUN_ID" in old[t][0]) for t in names)
             and not (old.get("ACTIVITY") and isinstance(old["ACTIVITY"][0].get("HOURS"), str))
@@ -604,7 +613,7 @@ def snapshot(query, where, tries=3, old=None):
         say("A newer run finished while reading: reading it")
         return snapshot(query, where, tries - 1, old)
     if not ACTIVITY_ON:  # the tables are not read: the screens and rules 24-28 say so
-        d |= {t: [] for t in OPTIONAL}
+        d |= {t: [] for t in HISTORY}
         run["SOURCES"] = run["SOURCES"] | {"object_use": "SKIPPED", "activity": "SKIPPED"}
         run["NOTES"] = run["NOTES"] | {"object_use": SKIP_ACTIVITY, "activity": SKIP_ACTIVITY}
     say(f"done in {took(t0)}")
@@ -1132,6 +1141,29 @@ def app_grants(apps, have, many, text):
     note += ["grants not to a role, not shown: "
              + " | ".join(f"{o} to {k}: {n}" for (o, k), n in sorted(other.items()))] * bool(other)
     return out, "UNAVAILABLE" if apps and len(bad) == len(apps) else "SHOW", "; ".join(note) or None
+
+
+def app_info(apps, many, text):
+    """Where each Streamlit app (DB.SCHEMA.NAME) runs, from DESCRIBE STREAMLIT: its query warehouse, compute pool and
+    runtime (container runtime: the app runs on the pool, its queries on the warehouse; warehouse runtime: no pool) and
+    its source. many, text: as app_grants. A refused app is noted and skipped. -> ([dict(APP_NAME, QUERY_WAREHOUSE,
+    COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE)], source, note). The same text is in access.py and
+    SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: the source columns of an app created FROM a stage or repository."""
+    apps, out, bad = sorted({o for o in apps if o and o.count(".") >= 2}), [], []
+    got = many(["DESCRIBE STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    for o, r in zip(apps, got):
+        if isinstance(r, Exception):
+            bad.append(f"{o}: {text(r)}")
+            continue
+        x = r[0] if r else {}
+
+        def v(*keys):  # the first column the app has a value in
+            return next((str(x[k]) for k in keys if x.get(k) not in (None, "", "null")), None)
+        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=v("query_warehouse"), COMPUTE_POOL=v("compute_pool"),
+                        RUNTIME_NAME=v("runtime_name"), MAIN_FILE=v("main_file"),
+                        SOURCE_LOCATION=v("root_location", "default_version_source_location_uri", "live_version_location_uri")))
+    note = f"{len(bad)} of {len(apps)} apps not described: " + " | ".join(bad[:20]) if bad else None
+    return out, "UNAVAILABLE" if apps and len(bad) == len(apps) else "SHOW", note
 
 
 def unseen(e):
@@ -1699,6 +1731,10 @@ def live(query, old=None, old_use=None):
     d["GRANT"] += [dict(GRANTEE_ROLE=who, PRIVILEGE=pv, GRANTED_ON="STREAMLIT", OBJECT_NAME=o, IS_FUTURE=False,
                         GRANT_OPTION=go, GRANTED_BY=by) for who, pv, o, go, by in more]
     note("app_grants", how, why)
+    d["APP"], how, why = app_info({g.get("OBJECT_NAME") for g in d["GRANT"]
+                                   if g.get("GRANTED_ON") == "STREAMLIT" and not g.get("IS_FUTURE")},
+                                  lambda s: many(s, "DESCRIBE STREAMLIT"), line)
+    note("apps", how, why)
     if lone := sum(1 for who, _, _ in added if not who):  # an app owns them, or the read named no owner: listed, no holder
         say(f"Object inventory: {lone:,} objects without an owner role, listed with no holder")
     say(f"done in {took(t0)}")
@@ -1851,6 +1887,7 @@ granted, on = {}, {}  # role -> [(privilege, type, object)], object -> [(role, p
 roles, users, objects, kinds, run = [], [], [], {}, {}
 tags, policies, sens = [], [], {}  # TAG rows, POLICY rows, sensitive(): object -> [(column, tag, value, origin)]
 streams = {}  # stream -> source table (STREAM rows)
+app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool, source)
 obj_use = {}  # user -> OBJECT_USE rows (ACCESS_HISTORY per object, week and READ / WRITE)
 acts = []  # ACTIVITY rows (activity_sql: per day, user, role, client, object, action, statement)
 capped = set()  # start of every walk cut at MAX_HOPS; the UI clears it before a page and warns when it is not empty
@@ -1896,7 +1933,7 @@ def build(d, key=None, builtin=False):
     tidy(d)
     source.update(data=d, builtin=builtin)
     for x in (role_grants, user_grants, privs, holds, held_by, users_of, roles_of, profile, used, kinds, granted, on,
-              capped, tags, policies, sens, streams, db_roles, hidden, obj_use, acts, admin_links):
+              capped, tags, policies, sens, streams, app_runs, db_roles, hidden, obj_use, acts, admin_links):
         x.clear()
     for g in d["GRANT"]:
         if not builtin and builtin_grant(g):
@@ -1941,6 +1978,7 @@ def build(d, key=None, builtin=False):
     tags.extend(d["TAG"])
     policies.extend(d["POLICY"])
     streams.update({x["STREAM_NAME"]: x["SOURCE_NAME"] for x in d["STREAM"]})
+    app_runs.update({x["APP_NAME"]: x for x in d["APP"] or []})
     for x in d["OBJECT_USE"] or []:
         if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
@@ -1958,12 +1996,12 @@ QUIET = {"GRANT_OPTION", "GRANTED_BY"}  # columns some reads never give (fake da
 NEED = dict(GRANT=("GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME"), USER_ROLE=("USER_NAME", "ROLE_NAME"),
             USER=("USER_NAME",), USAGE=("USER_NAME", "KIND", "NAME"), TAG=("OBJECT_NAME", "TAG_NAME"),
             POLICY=("POLICY_NAME",), STREAM=("STREAM_NAME",), OBJECT_USE=("USER_NAME", "OBJECT_NAME", "WEEK"),
-            ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"))  # a row without one of them is left out
+            ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",))  # a row without one of them is left out
 SRC = dict(GRANT="grants", USER_ROLE="user_roles", USER="users", USAGE="usage", TAG="tags", POLICY="policies",
-           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity")  # each table's SOURCES / NOTES key
+           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps")  # each table's SOURCES / NOTES key
 LONG = {"POLICY_BODY", "HOURS"}  # left out of the missing_names examples: a note stays short
 ROW = dict(GRANT="grant", USER_ROLE="grant", USER="user", USAGE="usage", TAG="tag", POLICY="policy", STREAM="stream",
-           OBJECT_USE="object use", ACTIVITY="activity")  # each table's rows in the missing_names note
+           OBJECT_USE="object use", ACTIVITY="activity", APP="app")  # each table's rows in the missing_names note
 
 
 def hours(v):
@@ -5895,7 +5933,7 @@ def search(q, names):
 WHAT_IF_OPS = ("revoke_role_from_user", "revoke_role_from_role", "revoke_priv", "drop_role", "empty_public")
 REBOUND = ("roles", "users", "objects", "run")  # build() binds these anew; it refills the other lookups in place
 STATE = REBOUND + ("role_grants", "user_grants", "privs", "holds", "held_by", "users_of", "roles_of", "profile", "used",
-                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "capped", "db_roles", "memo",
+                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "capped", "db_roles", "memo",
                    "hidden", "source", "obj_use", "acts", "admin_links")
 
 
@@ -6704,7 +6742,7 @@ def app_exposure(app):
     """A Streamlit app runs with its owner's rights: whoever can open it sees what the owner role reads. dict(owner
     [roles holding OWNERSHIP], sensitive {object: sensitive columns ([] = whole object)} the owner reads, holders
     {role holding USAGE on the app itself: [users reaching it]}, exposed {user: [sensitive objects they cannot read
-    themselves]}); None when the app has no owner in this data."""
+    themselves]}, runs: app_runs() or None); None when the app has no owner in this data."""
     owner = sorted(r for r, pv, _ in on.get(app, []) if pv == "OWNERSHIP")
     if not owner:
         return None
@@ -6712,7 +6750,21 @@ def app_exposure(app):
     holders = {r: sorted(x for (x, u) in up_rows(r) if u) for r, pv, _ in on.get(app, []) if pv == "USAGE"}
     exposed = {u: sorted(seen.keys() - user_sens(u)) for us in holders.values() for u in us}
     return dict(owner=owner, sensitive=dict(sorted(seen.items())), holders=holders,
-                exposed={u: v for u, v in sorted(exposed.items()) if v})
+                exposed={u: v for u, v in sorted(exposed.items()) if v}, runs=app_run(app, owner))
+
+
+def app_run(app, owner):
+    """Where the app runs (app_info): dict(warehouse, pool, runtime, source, main_file, missing [its warehouse or pool
+    the owner roles can't use: the app then fails to start or to query]); None when DESCRIBE was not read. Every
+    role holds PUBLIC; Snowflake's own compute pools are PUBLIC's, also when built-ins are hidden."""
+    r = app_runs.get(app)
+    if not r:
+        return None
+    reach = {y for o in owner + ["PUBLIC"] for y in admin_below(o)}
+    usable = {o for y in reach for pv, _, o in granted.get(y, []) if pv in ("USAGE", "OWNERSHIP")}
+    return dict(warehouse=r["QUERY_WAREHOUSE"], pool=r["COMPUTE_POOL"], runtime=r["RUNTIME_NAME"],
+                source=r["SOURCE_LOCATION"], main_file=r["MAIN_FILE"],
+                missing=[x for x in (r["QUERY_WAREHOUSE"], r["COMPUTE_POOL"]) if x and x not in usable and not is_builtin(x)])
 
 
 def access_words(kind, held):

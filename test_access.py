@@ -487,6 +487,9 @@ def fake_snowflake(d, au, info=False):
                      "granted_to": "DATABASE_ROLE", "grant_option": "false"} for g in plain if g["GRANTEE_ROLE"] == qname(s)]
         if s.startswith("SHOW GRANTS OF ROLE"):
             return [{"grantee_name": x["USER_NAME"], "granted_to": "USER"} for x in d["USER_ROLE"] if x["ROLE_NAME"] == name(s)]
+        if s.startswith("DESCRIBE STREAMLIT"):
+            return [{("root_location" if k == "SOURCE_LOCATION" else k.lower()): v for k, v in x.items() if k != "APP_NAME"}
+                    for x in d.get("APP") or [] if x["APP_NAME"] == qname(s)]
         if s.startswith("SHOW GRANTS ON STREAMLIT"):
             return [{"privilege": g["PRIVILEGE"], "granted_on": "STREAMLIT", "name": g["OBJECT_NAME"], "grant_option": "false",
                      "granted_to": "DATABASE_ROLE" if "." in g["GRANTEE_ROLE"] else "ROLE",
@@ -832,6 +835,14 @@ def test_app_grants():
     dr = next(g for g in s["GRANT"] if g["GRANTEE_ROLE"] == "SALES.DR_APP")
     assert dr["GRANT_OPTION"] and dr["GRANTED_BY"] == "X"
     assert 'SHOW GRANTS ON STREAMLIT "SALES"."MART"."ST_CUSTOMER_LOOKUP"' in calls
+    assert s["APP"] == a.fake()["APP"] and s["run"]["SOURCES"]["apps"] == "SHOW" and "apps" not in s["run"]["NOTES"]
+
+    def refused(sql):  # DESCRIBE refused for one app: the other still read, the note names the refused one
+        if sql.startswith("DESCRIBE STREAMLIT") and ref in sql.replace('"', ""):
+            raise RuntimeError("Insufficient privileges")
+        return query(sql, refuse="-")
+    t = a.live(refused)
+    assert [x["APP_NAME"] for x in t["APP"]] == [app] and f"{ref}: Insufficient privileges" in t["run"]["NOTES"]["apps"]
     import server
     assert server.note_info("app_grants", "SHOW", "shared")[0] == "App grants partly read"
 
@@ -2526,6 +2537,11 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     app = "SALES.MART.ST_CUSTOMER_LOOKUP"  # a Streamlit app: who opened it, and its owner's data it shows (rule 29)
     x = a.app_exposure(app)
     assert x["owner"] == [T + "SALES_MART_OWNER"] and x["exposed"] == {"SUPPORT_01": ["SALES.MART.VW_CUSTOMER"]}
+    assert (x["runs"]["pool"], x["runs"]["warehouse"], x["runs"]["missing"]) == ("SYSTEM_COMPUTE_POOL_CPU", "WH_SALES_XS", [])
+    assert a.app_exposure("SALES.PIPELINE.ST_ORDER_BOARD")["runs"]["missing"] == ["WH_FINANCE_XS"]  # its owner lacks USAGE
+    a.build(dict(a.fake(), APP=None))  # a setup from before TBL_ACCESS_APP: nothing said about where it runs
+    assert a.app_exposure(app)["runs"] is None
+    a.build(a.fake())
     assert [b["key"] for b in a.activity(app, "app")["by"]["user"]] == ["SUPPORT_01"]
     r29 = [c for c in a.checks() if c[0] == "29"]
     assert [(c[2], c[4]) for c in r29] == [(T + "SALES_MART_EXECUTE", [T + "SALES_MART_EXECUTE", app])]

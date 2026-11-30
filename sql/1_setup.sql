@@ -1,4 +1,4 @@
--- 1 · setup (developer role): the 10 snapshot tables, the snapshot procedure, the findings table, stage and procedure,
+-- 1 · setup (developer role): the 11 snapshot tables, the snapshot procedure, the findings table, stage and procedure,
 -- the worksheet table functions TF_ACCESS_OF / TF_WHO_CAN / TF_CAN, read access for the app role. Safe to run again.
 -- run_sql.py runs each "-- name:" statement in order; "(may fail)" = skipped on error.
 -- Names marked with & come from settings.local.sql. Real set-up: schema, roles and grants via infrastructure as code.
@@ -127,6 +127,17 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS HOURS VARIA
 -- name: TABLE_ACTIVITY_APP (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS APP VARCHAR(2000);
 
+-- name: TABLE_APP
+CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamlit app runs, from DESCRIBE STREAMLIT
+    RUN_ID VARCHAR(36),
+    APP_NAME VARCHAR(2000),          -- DB.SCHEMA.APP
+    QUERY_WAREHOUSE VARCHAR(255),    -- runs the app's queries (and the app itself without a compute pool)
+    COMPUTE_POOL VARCHAR(255),       -- container runtime: runs the app; empty = warehouse runtime
+    RUNTIME_NAME VARCHAR(255),
+    SOURCE_LOCATION VARCHAR(2000),   -- stage, repository or snow:// version the app's files come from
+    MAIN_FILE VARCHAR(500)
+) DATA_RETENTION_TIME_IN_DAYS = 0;
+
 -- every run writes the snapshot tables anew and deletes the run before it, and they can be rebuilt from ACCOUNT_USAGE
 -- with a CALL: no Time Travel on them (Fail-safe stays, permanent tables). The run log keeps the default.
 -- Tables made before this setting get it here.
@@ -156,6 +167,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_OBJECT_USE SET DATA_RETENTION_TIME_IN_DAYS = 
 
 -- name: RETENTION_ACTIVITY (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: RETENTION_APP (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_APP SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_FINDING
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_FINDING (   -- rule findings of the last run, filled by SP_ACCESS_FINDINGS
@@ -199,9 +213,11 @@ POLICY = "&DB.&SCHEMA.TBL_ACCESS_POLICY"
 STREAM = "&DB.&SCHEMA.TBL_ACCESS_STREAM"
 OBJECT_USE = "&DB.&SCHEMA.TBL_ACCESS_OBJECT_USE"
 ACTIVITY = "&DB.&SCHEMA.TBL_ACCESS_ACTIVITY"
-DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY]
+APP = "&DB.&SCHEMA.TBL_ACCESS_APP"
+DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, OBJECT_USE, ACTIVITY]
 GRANT_COLS = ["RUN_ID", "GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME", "IS_FUTURE", "GRANT_OPTION", "GRANTED_BY"]
 TAG_COLS = ["RUN_ID", "OBJECT_NAME", "DOMAIN", "COLUMN_NAME", "TAG_NAME", "TAG_VALUE", "APPLY_METHOD"]
+APP_COLS = ["RUN_ID", "APP_NAME", "QUERY_WAREHOUSE", "COMPUTE_POOL", "RUNTIME_NAME", "SOURCE_LOCATION", "MAIN_FILE"]
 POLICY_COLS = ["RUN_ID", "POLICY_NAME", "POLICY_KIND", "OBJECT_NAME", "COLUMN_NAME", "ARG_COLUMNS", "TAG_NAME", "POLICY_BODY"]
 DAYS = 30
 TAG_FALLBACK_MAX = 300  # tables/views read one by one when the ACCOUNT_USAGE views are not readable
@@ -849,6 +865,29 @@ def app_grants(apps, have, many, text):
     return out, "UNAVAILABLE" if apps and len(bad) == len(apps) else "SHOW", "; ".join(note) or None
 
 
+def app_info(apps, many, text):
+    """Where each Streamlit app (DB.SCHEMA.NAME) runs, from DESCRIBE STREAMLIT: its query warehouse, compute pool and
+    runtime (container runtime: the app runs on the pool, its queries on the warehouse; warehouse runtime: no pool) and
+    its source. many, text: as app_grants. A refused app is noted and skipped. -> ([dict(APP_NAME, QUERY_WAREHOUSE,
+    COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE)], source, note). The same text is in access.py and
+    SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: the source columns of an app created FROM a stage or repository."""
+    apps, out, bad = sorted({o for o in apps if o and o.count(".") >= 2}), [], []
+    got = many(["DESCRIBE STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    for o, r in zip(apps, got):
+        if isinstance(r, Exception):
+            bad.append(f"{o}: {text(r)}")
+            continue
+        x = r[0] if r else {}
+
+        def v(*keys):  # the first column the app has a value in
+            return next((str(x[k]) for k in keys if x.get(k) not in (None, "", "null")), None)
+        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=v("query_warehouse"), COMPUTE_POOL=v("compute_pool"),
+                        RUNTIME_NAME=v("runtime_name"), MAIN_FILE=v("main_file"),
+                        SOURCE_LOCATION=v("root_location", "default_version_source_location_uri", "live_version_location_uri")))
+    note = f"{len(bad)} of {len(apps)} apps not described: " + " | ".join(bad[:20]) if bad else None
+    return out, "UNAVAILABLE" if apps and len(bad) == len(apps) else "SHOW", note
+
+
 def unseen(e):
     """A database or object this role cannot see ("does not exist or not authorized"): ACCOUNT_USAGE lists every
     database, SHOW and INFORMATION_SCHEMA only those the role sees, so such a read is skipped without a note."""
@@ -1005,6 +1044,19 @@ def app_grants_step(session, run_id):
             WHERE RUN_ID = '{run_id}' AND GRANTED_ON = 'STREAMLIT' AND NOT IS_FUTURE""")]
         more, how, why = app_grants({x[2] for x in on_app}, on_app, lambda s: many(session, s), first_line)
         save(session, GRANT, GRANT_COLS, [[run_id, who, pv, "STREAMLIT", o, False, go, by] for who, pv, o, go, by in more])
+        return how, why
+    except Exception as e:
+        return "UNAVAILABLE", first_line(e)
+
+
+def apps(session, run_id):
+    """Where the Streamlit apps in TBL_ACCESS_GRANT run (app_info, as access.live), into TBL_ACCESS_APP; after
+    app_grants_step. An error: UNAVAILABLE, the run stays OK."""
+    try:
+        names = {r["object_name"] for r in rows(session, f"""SELECT DISTINCT OBJECT_NAME FROM {GRANT}
+            WHERE RUN_ID = '{run_id}' AND GRANTED_ON = 'STREAMLIT' AND NOT IS_FUTURE""")}
+        got, how, why = app_info(names, lambda s: many(session, s), first_line)
+        save(session, APP, APP_COLS, [[run_id] + [x[c] for c in APP_COLS[1:]] for x in got])
         return how, why
     except Exception as e:
         return "UNAVAILABLE", first_line(e)
@@ -1246,6 +1298,8 @@ def run(session, p_source):
         keep("objects", *objects(session, run_id, mode))
         step = "app_grants"
         keep("app_grants", *app_grants_step(session, run_id))
+        step = "apps"
+        keep("apps", *apps(session, run_id))
         step = "usage"
         keep("usage", *waits[2]())
         step = "object_use"
@@ -1262,7 +1316,8 @@ def run(session, p_source):
             except Exception:  # its error does not change FAILED; its rows go below
                 pass
     for name, t in [("grants", GRANT), ("user_roles", USER_ROLE), ("users", USER), ("usage", USAGE), ("tags", TAG),
-                    ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY)]:
+                    ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY),
+                    ("apps", APP)]:
         result["row_counts"][name] = count(session, t, run_id)
     if result["status"] == "FAILED":  # drop this run's partial rows
         for t in DATA:
@@ -1599,6 +1654,9 @@ GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_OBJECT_USE TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_ACTIVITY_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY TO ROLE &APP_ROLE;
+
+-- name: GRANT_TABLE_APP_APP (may fail)
+GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_APP TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_FINDING_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_FINDING TO ROLE &APP_ROLE;

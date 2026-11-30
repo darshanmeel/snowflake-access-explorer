@@ -26,6 +26,7 @@ COLS = {
     "STREAM": "STREAM_NAME, SOURCE_NAME, SOURCE_TYPE",
     "OBJECT_USE": "USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED",
     "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP",
+    "APP": "APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE",
 }
 
 
@@ -474,7 +475,7 @@ def test_objects():
     OWNERSHIP row of its owner, one already owned in the grant read adds nothing, one no role owns is kept with no
     grantee, a refused read leaves a note and the rest still loads."""
     import inspect
-    for f in (a.inventory_sql, a.inventory_seen, a.inventory_rows, a.inventory_read, a.schema_list, a.app_grants):
+    for f in (a.inventory_sql, a.inventory_seen, a.inventory_rows, a.inventory_read, a.schema_list, a.app_grants, a.app_info):
         assert inspect.getsource(f) in SETUP, f.__name__
     con = load(a.fake(), build=False)
     for c, k in (("GRANT_OPTION", "BOOLEAN"), ("GRANTED_BY", "VARCHAR")):
@@ -550,6 +551,37 @@ def test_objects():
     assert owned("run-11") == sorted(app + [("R_T", "TABLE", "D.S.T_SHOW"), ("R_V", "VIEW", "D.S.V_SHOW"),  # kinds as
                                             ("R_T", "ICEBERG TABLE", "D.S.T_ICE"), ("R_V", "MATERIALIZED VIEW", "D.S.MV")],
                                      key=str), owned("run-11")  # ACCOUNT_USAGE names them
+
+
+def test_apps():
+    """SP_ACCESS_SNAPSHOT's apps step: DESCRIBE STREAMLIT per app of the run's grants (no future grant) ->
+    TBL_ACCESS_APP; a refused app is noted, the others still written."""
+    con = load(a.fake(), build=False)
+    for c, k in (("GRANT_OPTION", "BOOLEAN"), ("GRANTED_BY", "VARCHAR")):
+        con.execute(f"ALTER TABLE TBL_ACCESS_GRANT ADD COLUMN IF NOT EXISTS {c} {k}")
+    con.execute("INSERT INTO TBL_ACCESS_GRANT (RUN_ID, GRANTEE_ROLE, PRIVILEGE, GRANTED_ON, OBJECT_NAME, IS_FUTURE) VALUES "
+                "('run-9', 'R_OWN', 'OWNERSHIP', 'STREAMLIT', 'D.S.APP', FALSE), "
+                "('run-9', 'R_OWN', 'OWNERSHIP', 'STREAMLIT', 'D.S.BAD', FALSE), "
+                "('run-9', 'R_OWN', 'USAGE', 'STREAMLIT', 'D.S.<STREAMLIT>', TRUE)")
+    ns, session = snapshot_proc(), fake_session(con)
+    duck_sql, sent = session.sql, []
+
+    def sql(text, params=None):
+        if not text.startswith("DESCRIBE STREAMLIT"):
+            return duck_sql(text, params)
+        sent.append(text)
+
+        def got(**k):
+            if "BAD" in text:
+                raise RuntimeError("Insufficient privileges")
+            return [Row(dict(query_warehouse="WH", compute_pool="POOL", runtime_name="RT", main_file="a.py", root_location=""))]
+        return SimpleNamespace(collect=got, collect_nowait=lambda **k: SimpleNamespace(result=got))
+    session.sql = sql
+    how, note = ns["apps"](session, "run-9")
+    assert how == "SHOW" and note == "1 of 2 apps not described: D.S.BAD: Insufficient privileges", note
+    assert sorted(sent) == ['DESCRIBE STREAMLIT "D"."S"."APP"', 'DESCRIBE STREAMLIT "D"."S"."BAD"'], sent
+    got = con.execute("SELECT * FROM TBL_ACCESS_APP WHERE RUN_ID = 'run-9'").fetchall()
+    assert got == [("run-9", "D.S.APP", "WH", "POOL", "RT", None, "a.py")], got
 
 
 def snapshot_proc():
@@ -832,7 +864,7 @@ def test_history_shared():
 
 
 if __name__ == "__main__":
-    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_object_use, test_activity, test_show_fallback,
+    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback,
               test_run_overlap, test_usage_extra, test_object_use_weeks, test_same_queries, test_proc_settings, test_history_shared):
         t()
         print("ok", t.__name__)

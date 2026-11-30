@@ -1311,6 +1311,8 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     app = js("/api/activity?name=SALES.MART.ST_CUSTOMER_LOOKUP")  # a Streamlit app: the queries it ran for its viewers
     assert app["what"] == "app" and app["by"]["user"][0]["key"] == "SUPPORT_01" and app["graph"] is None
     assert js("/api/who?name=SALES.MART.ST_CUSTOMER_LOOKUP")["app"]["exposed"] == {"SUPPORT_01": ["SALES.MART.VW_CUSTOMER"]}
+    runs = js("/api/who?name=SALES.PIPELINE.ST_ORDER_BOARD")["app"]["runs"]  # where it runs, a warehouse its owner can't use
+    assert (runs["pool"], runs["warehouse"], runs["missing"], runs["main_file"]) == (None, "WH_FINANCE_XS", ["WH_FINANCE_XS"], "app.py")
     one = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&as=ENGINEER_01")  # the "Access for" person only
     assert one["user"] == "ENGINEER_01" and {b["key"] for b in one["by"]["user"]} == {"ENGINEER_01"}
     assert [f["num"] for f in one["findings"]] == ["24"] and sum(one["daily"]) < sum(o["daily"])

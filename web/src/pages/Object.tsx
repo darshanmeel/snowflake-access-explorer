@@ -146,8 +146,15 @@ function AppNote({ app }: { app: NonNullable<WhoPage["app"]> }) {
   const sens = Object.entries(app.sensitive);
   const out = Object.entries(app.exposed);
   const viewers = new Set(Object.values(app.holders).flat()).size;
+  const run = app.runs;
+  const obj = (n: string) => <button type="button" className="ae-link ae-mono" onClick={() => c.nav("object", { name: n })}>{n}</button>;
   return (
-    <Banner tone={out.length ? "bad" : "info"} title={`Viewers see the data of its owner role ${app.owner.join(", ")}, not their own`}>
+    <Banner tone={out.length || run?.missing.length ? "bad" : "info"} title={`Viewers see the data of its owner role ${app.owner.join(", ")}, not their own`}>
+      {run && (run.pool || run.warehouse) && <p>
+        {run.pool ? <>Runs on compute pool {obj(run.pool)}{run.warehouse ? <>, queries on warehouse {obj(run.warehouse)}</> : ", no query warehouse"}</>
+          : <>Runs on warehouse {obj(run.warehouse!)}</>}
+        {run.missing.length > 0 && <span className="ae-blocked">: its owner role can't use {run.missing.join(" or ")}, so the app fails to start or to query</span>}
+      </p>}
       <button type="button" className="ae-link" onClick={() => c.set({ show: "activity" })}>Who opened it →</button>
       <details><summary>Why</summary><ul>{[
       `${viewers === 1 ? "1 person" : `${viewers} people`} can open it by a grant on the app${viewers ? `, through ${Object.keys(app.holders).join(", ")}` : ""} (its owner and admin roles can too).`,
@@ -155,6 +162,8 @@ function AppNote({ app }: { app: NonNullable<WhoPage["app"]> }) {
       ...(out.length ? [<>{out.length === 1 ? "1 person" : `${out.length} people`} can see it here but can't read it themselves:
         <NameList items={out.map(([u, os]) => ({ key: u, n: os.length === 1 ? os[0] : `${os.length} objects` }))} onOpen={(u) => c.nav("access", { user: u })} /></>] : []),
       "An app that queries with a caller's rights connection shows each viewer only their own data; the grants can't tell which one it uses.",
+      ...(run ? [`Viewers need no grant on the ${run.pool ? "pool or the " : ""}warehouse: the app runs and queries as its owner role.`] : []),
+      ...(run?.source || run?.main_file ? [`Source: ${[run.source, run.main_file].filter(Boolean).join(" · ")}${run.runtime ? ` (${run.runtime})` : ""}.`] : []),
       ].map((l, i) => <li key={i}>{l}</li>)}</ul></details>
     </Banner>
   );

@@ -1223,7 +1223,11 @@ export interface WhoPage {
   shown: { people: number; roles: number; groups: number }; // with q= and st=
   st: WhoState | ""; // people of one state only, filtered before the cap
   /** A Streamlit app: it runs with its owner's rights, so viewers see what the owner role reads. */
-  app: { owner: string[]; sensitive: Record<string, string[]>; holders: Record<string, string[]>; exposed: Record<string, string[]> } | null;
+  app: {
+    owner: string[]; sensitive: Record<string, string[]>; holders: Record<string, string[]>; exposed: Record<string, string[]>;
+    /** DESCRIBE STREAMLIT: null when not read; missing = its warehouse or pool the owner roles can't use */
+    runs: { warehouse: string | null; pool: string | null; runtime: string | null; source: string | null; main_file: string | null; missing: string[] } | null;
+  } | null;
   used: { days: number; total: number; users: number; rows: UsedRow[] } | null; // used it, no grant reaches them; never in people or counts; null: not read
   roles: WhoRole[];
   groups: { level: ObjLevel; privileges: string[]; route: string[]; blocked?: string | null; names: string[]; off: number; queries: number }[];
