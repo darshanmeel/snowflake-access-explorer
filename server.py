@@ -3154,7 +3154,7 @@ def activity_page(p, view):
         objects={o: dict(kind=(a.kinds.get(o) or "").lower() or "gone", sensitive=o in a.sens)
                  for o in dict.fromkeys(r["object"] for r in x["rows"])},
         mark=a.mark_sensitive(name) if data and name not in a.sens else None,
-        app=a.app_use(name, x["rows"]) if what == "app" else None, findings=[
+        app=a.app_use(name, x["rows"], a.day(x["first"])) if what == "app" else None, findings=[
         dict(num=r["num"], title=r["title"], severity=r["severity"], grantee=r["grantee"], detail=r["detail"])
         for r in S["rows"] if int(r["num"]) >= 24 and (r["grantee"] == name or name in r["path"])
         and (not who or r["grantee"] == who)])

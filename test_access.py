@@ -2463,6 +2463,18 @@ def test_used_anyway():  # use without a grant: evidence beside a No, never a gr
     assert x["likely"] == 42 == sum(x["daily"]) and all(r["likely"] for r in x["rows"])
     u = a.app_use(app, x["rows"])
     assert u["opened"]["SUPPORT_01"]["likely"] and not u["can"] and not u["saw"]
+    # a container-runtime app runs as Snowflake's own user: the app, not a viewer; its reads of itself are housekeeping
+    base = next(r for r in d["ACTIVITY"] if r["USER_NAME"] == "SUPPORT_01")
+    rt = dict(base, USER_NAME="STPLATSTREAMLIT1", ACTION="WRITE", QUERY_TYPE="INSERT")
+    a.build(dict(d, ACTIVITY=d["ACTIVITY"] + [rt, dict(rt, OBJECT_NAME=app, ACTION="READ", QUERY_TYPE="DESCRIBE", QUERIES=1000)]))
+    x = a.activity(app, "app")
+    assert x["housekeeping"] == 1000 and app not in {r["object"] for r in x["rows"]}
+    assert {r["user"]: r["kind"] for r in x["rows"]}["STPLATSTREAMLIT1"] == "app"
+    u = a.app_use(app, x["rows"], a.day(x["first"]))
+    assert "STPLATSTREAMLIT1" not in u["opened"] and u["runtime"]["STPLATSTREAMLIT1"]["roles"] == [own]
+    assert u["runtime"]["STPLATSTREAMLIT1"]["people"] == ["SUPPORT_01"]  # active in the same hour
+    assert not [c for c in a.checks() if c[0] == "24" and "STPLATSTREAMLIT1" in str(c)]
+    a.build(d)
     held = [dict(r, USER_NAME="ENGINEER_01") for r in d["ACTIVITY"] if r["USER_NAME"] == "SUPPORT_01"]
     d["USER_ROLE"].append(dict(USER_NAME="ENGINEER_01", ROLE_NAME=own))
     a.build(dict(d, ACTIVITY=held))  # the same use by a holder of the owner role is their own, not the app's

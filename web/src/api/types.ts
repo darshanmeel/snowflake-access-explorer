@@ -1541,7 +1541,7 @@ export interface ActivityRow {
   queries: number; days: number; first_day: string; last: string; daily: number[];
   hours: number[]; weekend: number; weekend_hours: number[]; dh?: number[][]; // dh: [day index, UTC hour, queries] // weekday queries per UTC hour (24); weekend total and per hour
   likely?: boolean; // an app: the query names no app, it ran as its owner role, which the user does not hold
-  kind: "person" | "service" | "system"; interactive: boolean; // the user's type; run from Snowsight, SnowSQL or the CLI
+  kind: "person" | "service" | "system" | "app"; interactive: boolean; // the user's type; run from Snowsight, SnowSQL or the CLI
 }
 /** Sensitive data of one object used: columns, policies, and per user and role used what they see. */
 export interface ActivitySensitive {
@@ -1566,7 +1566,8 @@ export interface ActivityPage {
   what: "object" | "user" | "role" | "app" | "scope" | "warehouse"; // app: a Streamlit app's queries for its viewers;
   // scope: every object in a database or schema; warehouse: who ran queries on it (QUERY_HISTORY)
   kind?: string | null; // the object's type (TABLE, STREAMLIT, SCHEMA, WAREHOUSE, ...)
-  app?: { can: Record<string, string>; opened: Record<string, { queries: number; last: string; likely: boolean }>; never: string[]; saw: Record<string, string[]> } | null;
+  app?: { can: Record<string, string>; opened: Record<string, { queries: number; last: string; likely: boolean }>; never: string[]; saw: Record<string, string[]>;
+    runtime: Record<string, { queries: number; last: string; roles: string[]; people: string[] }> } | null; // runtime: the app's own runtime users (app kind); people: active in the same UTC hour
   warehouse?: { used: { user: string; queries: number; last: string }[]; unused: string[] };
   source?: string;
   name: string;
@@ -1582,6 +1583,7 @@ export interface ActivityPage {
   daily?: number[]; // queries per day, oldest first
   by?: Record<ActivityKey, ActivityBy[]>;
   likely?: number; // queries of the rows marked likely
+  housekeeping?: number; // an app: queries on itself and its version stage, left out
   rows?: ActivityRow[]; // first MAX_ACTIVITY of total
   total?: number;
   ddl?: ActivityRow[];

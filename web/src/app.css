@@ -778,6 +778,7 @@ span.ae-route-node { cursor: default; }
 .ae-log-table th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ae-muted); padding: 8px 10px; border-bottom: 1px solid var(--ae-line); }
 .ae-log-table td { padding: 9px 10px; border-bottom: 1px solid var(--ae-line); vertical-align: middle; }
 .ae-log-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ae-log-table .ae-wrap { overflow-wrap: anywhere; } /* long object and user names wrap inside the card, never past it */
 .ae-log-table tr.ae-log-click { cursor: pointer; }
 .ae-log-table tr.ae-log-click:hover, .ae-log-table tr.on { background: var(--ae-accent_soft); }
 .ae-log-table tr.warn { background: var(--ae-warn_bg); }

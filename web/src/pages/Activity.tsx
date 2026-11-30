@@ -191,6 +191,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       {more && <div className="ae-log">
       <p className="ae-muted ae-log-src">Source SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY with QUERY_HISTORY and SESSIONS · {d.first} → {d.last} · days and hours in business time {tzl(work)} · reads, writes and DDL · no query text
         {d.what === "app" && " · the queries this Streamlit app ran for each user; opening it without a table query leaves no row"}
+        {!!d.housekeeping && ` · ${fmt(d.housekeeping)} queries on the app itself and its version stage (the runtime describing and listing its files) left out`}
         {!!d.likely && ` · ${fmt(d.likely)} likely: they name no app, but ran as its owner role, which the user does not hold (another app or owner's-rights code of that role looks the same)`}</p>
       {d.what !== "app" && <Tiles d={d} work={work} open={open} />}
       {one && d.rows?.some((r) => offOf(r, work) > 0) && <OffHours d={d} work={work} open={open} />}  {/* the tile's details */}
@@ -268,7 +269,8 @@ function lead(d: ActivityPage, objs: number, total: number, days: number): React
   const top = (k: ActivityKey) => { const b = d.by![k][0]; return b && total ? { key: b.key, pc: Math.round((100 * sum(b)) / total) } : null; };
   const u = top("user"), ob = top("object");
   if (d.what === "object" && u) return <>{u.key} makes {u.pc}% of the queries on {d.name.split(".").pop()}</>;
-  if (d.what === "app") return <>The app {n} ran {fmt(total)} queries on {plural(objs, "object")} for {plural(d.by!.user.length, "user")} in {days} days, with its owner's rights.</>;
+  if (d.what === "app") { const ppl = d.by!.user.filter((b) => !d.app?.runtime[b.key]).length;
+    return <>The app {n} ran {fmt(total)} queries on {plural(objs, "object")}{ppl ? ` for ${ppl === 1 ? "1 person" : `${ppl} people`}` : ""} in {days} days, with its owner's rights.</>; }
   if (d.what === "scope") return <>{plural(objs, "object")} in {d.kind?.toLowerCase()} {n} {objs === 1 ? "was" : "were"} read or changed {fmt(total)} times in {days} days.</>;
   if (d.what === "role") return <>{n} is used by {plural(d.by!.user.length, "user")}, on {plural(objs, "object")}</>;
   return <>{n} used {plural(objs, "object")}{ob && objs === 1 ? <>: {ob.key.split(".").pop()}</> : ob && <>, mostly {ob.key.split(".").pop()} ({ob.pc}%)</>}</>;
@@ -330,6 +332,20 @@ function AppViewers({ d }: { d: ActivityPage }) {
         <Tile label="Opened without access now" value={opened.filter((u) => !a.can[u]).length} cap={`used it, but hold no USAGE${someLikely(opened.filter((u) => !a.can[u]))}`} tone={opened.some((u) => !a.can[u]) ? "warn" : null} />
         <Warn d={d} />
       </div>
+      {Object.keys(a.runtime).length > 0 && <Sec title="Run by the app itself" sub="Snowflake runs a container-runtime app as its own user, so its queries name no viewer. Next to each: the role it ran as and the people who can open it and ran any query in the same hour (UTC); a likely viewer, not a proof.">
+        <table className="ae-log-table">
+          <thead><tr><th>App runtime user</th><th>Role</th><th className="num">Queries</th><th>Last</th><th>People active in the same hour</th></tr></thead>
+          <tbody>{Object.entries(a.runtime).sort((x, y) => y[1].queries - x[1].queries).map(([u, o]) => (
+            <tr key={u}>
+              <td className="ae-mono ae-wrap">{u}</td>
+              <td>{o.roles.map((r) => <button key={r} type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("role", { name: r })}>{r}</button>)}</td>
+              <td className="num">{fmt(o.queries)}</td>
+              <td className="ae-muted">{o.last.slice(0, 16)}</td>
+              <td>{o.people.length ? <NameList items={o.people} max={5} onOpen={(p) => c.nav("access", { user: p })} /> : <span className="ae-muted">nobody recorded</span>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </Sec>}
       <Sec title="Who can open it, and who did" sub="Everyone holding USAGE on the app (through which role) next to who ran it in the window. The app runs with its owner's rights.">
         <table className="ae-log-table">
           <thead><tr><th>User</th><th>Can open through</th><th className="num">Queries</th><th>Last opened</th><th>Saw sensitive data they can't read</th></tr></thead>
@@ -614,7 +630,7 @@ function Detail({ d, work, open }: { d: ActivityPage; work: Work; open: Open }) 
             <thead><tr><th>Object</th><th>Kind</th><th>Activity</th><th className="num">Reads</th><th className="num">Writes</th><th className="num">DDL</th><th className="num">Users</th><th>Last</th></tr></thead>
             <tbody>{shown.slice(at * size, at * size + size).map((b) => (
               <tr key={b.key} className={`ae-log-click${b.key === sel ? " on" : ""}`} onClick={() => setSel(b.key)}>
-                <td><span className="ae-mono">{b.key}</span>{d.objects?.[b.key]?.sensitive && <span className="ae-otag ae-sens-tag">sensitive</span>}{b.key === sel && <span className="ae-otag">details below</span>}</td>
+                <td><span className="ae-mono ae-wrap">{b.key}</span>{d.objects?.[b.key]?.sensitive && <span className="ae-otag ae-sens-tag">sensitive</span>}{b.key === sel && <span className="ae-otag">details below</span>}</td>
                 <td className="ae-muted">{d.objects?.[b.key]?.kind}</td>
                 <td><Act n={{ WRITE: b.write, READ: b.read, DDL: b.ddl }} w={(100 * sum(b)) / top} /></td>
                 <td className="num">{fmt(b.read)}</td><td className="num">{fmt(b.write)}</td><td className="num">{fmt(b.ddl)}</td><td className="num">{users(b.key)}</td><td className="ae-muted">{short(b.last)}</td>

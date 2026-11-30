@@ -3365,7 +3365,23 @@ def login_days(u):
 
 
 def is_service(u):
-    return (profile.get(u) or {}).get("TYPE") in ("SERVICE", "LEGACY_SERVICE")
+    return (profile.get(u) or {}).get("TYPE") in ("SERVICE", "LEGACY_SERVICE") or is_runtime(u)
+
+
+# Snowflake's own users that run a container-runtime Streamlit app: the app itself, never a viewer
+RUNTIME = os.environ.get("RUNTIME_USERS", "STPLATSTREAMLIT*").split(",")
+RUNTIME_RE = re.compile("|".join(fnmatch.translate(b) for b in RUNTIME))
+
+
+def is_runtime(u):
+    return bool(u) and bool(RUNTIME_RE.match(u))
+
+
+def app_self(app, obj):
+    """Whether obj is the app itself or its version stage (DB.SCHEMA."versioned_STREAMLIT_<name>_<id>"): the runtime
+    describes and lists them all day, which is housekeeping, not a query for a viewer."""
+    pre, _, name = app.rpartition(".")
+    return obj == app or obj.startswith(f'{pre}."versioned_STREAMLIT_{name}_')
 
 
 def is_disabled(u):
@@ -6270,8 +6286,9 @@ def activity(name, what, user=None):
     first_day, last, daily, hours (weekday queries per UTC hour, 24), weekend (queries on Saturday or Sunday),
     weekend_hours (those per UTC hour, 24), dh ([day index, UTC hour, queries]: lets the page move queries to the local
     day and hour of any business time), kind
-    (person | service | system, of the user), interactive (from Snowsight, SnowSQL, ...), likely (of an app:
-    app_owner_run)], likely [queries of those rows], ddl [the DDL rows, newest first]). Counts are queries per action: a MERGE that reads and changes a table
+    (person | service | system | app: a runtime user, is_runtime), interactive (from Snowsight, SnowSQL, ...), likely (of an app:
+    app_owner_run)], likely [queries of those rows], housekeeping [an app: queries on itself and its version stage,
+    left out, app_self], ddl [the DDL rows, newest first]). Counts are queries per action: a MERGE that reads and changes a table
     counts in both."""
     field = dict(object="OBJECT_NAME", user="USER_NAME", role="ROLE_NAME", app="APP", scope=None)[what]
     pre = name + "."
@@ -6283,11 +6300,15 @@ def activity(name, what, user=None):
     end = day(ref_time())
     first = end - timedelta(days=ACTIVITY_DAYS - 1)
     daily, by, rows = [0] * ACTIVITY_DAYS, {k: {} for k in ("user", "role", "client", "type", "object")}, {}
+    housekeeping = 0
     for x in acts:
         if user and x["USER_NAME"] != user:
             continue
         likely = not inside(x)
         if likely and not app_owner_run(x, own):
+            continue
+        if what == "app" and app_self(name, x["OBJECT_NAME"]):
+            housekeeping += int(x["QUERIES"] or 0)
             continue
         d, q, last, act = day(x["DAY"]), int(x["QUERIES"] or 0), str(x["LAST_USED"] or "")[:16], x["ACTION"].lower()
         hrs = x.get("HOURS") or {}  # older snapshots have none
@@ -6305,7 +6326,8 @@ def activity(name, what, user=None):
         r = rows.setdefault(tuple(keys.values()) + (x["ACTION"], likely),
                             dict(keys, action=x["ACTION"], likely=likely, queries=0, days=set(), last="", daily=[0] * ACTIVITY_DAYS,
                                  hours=[0] * 24, weekend=0, weekend_hours=[0] * 24, dh=[], interactive=x["CLIENT"] in INTERACTIVE,
-                                 kind="system" if x["USER_NAME"] == "SYSTEM" else "service" if is_service(x["USER_NAME"])
+                                 kind="system" if x["USER_NAME"] == "SYSTEM" else "app" if is_runtime(x["USER_NAME"])
+                                 else "service" if is_service(x["USER_NAME"])
                                  else "person"))
         r["queries"] += q
         for h, n in hrs.items():
@@ -6322,7 +6344,7 @@ def activity(name, what, user=None):
            for r in sorted(rows.values(), key=lambda r: -r["queries"])]
     return dict(first=first.isoformat(), last=end.isoformat(), daily=daily,
                 by={k: sorted(v.values(), key=lambda b: -(b["read"] + b["write"] + b["ddl"])) for k, v in by.items()},
-                rows=out, likely=sum(r["queries"] for r in out if r["likely"]), ddl=sorted((r for r in out if r["action"] == "DDL"), key=lambda r: r["last"], reverse=True))
+                rows=out, likely=sum(r["queries"] for r in out if r["likely"]), housekeeping=housekeeping, ddl=sorted((r for r in out if r["action"] == "DDL"), key=lambda r: r["last"], reverse=True))
 
 
 ACT_DIMS = dict(user="USER_NAME", role="ROLE_NAME", client="CLIENT", object="OBJECT_NAME")
@@ -6837,20 +6859,35 @@ def app_rights(app):
     return cached(("app_rights", app), make)
 
 
-def app_use(app, rows):
-    """A Streamlit app's viewers: can (users who can open it, with the role holding USAGE), opened (users with
+def app_use(app, rows, first=None):
+    """A Streamlit app's viewers: can (users who can open it, with the role holding USAGE), opened (people with
     activity() rows for it: queries, last, likely: no query names the app, see app_owner_run), never (can open it, did not in the window), saw (opened it and can't read
-    some sensitive data its owner reads: those objects)."""
+    some sensitive data its owner reads: those objects), runtime (the app's own runtime users, is_runtime: queries,
+    last, roles, people: those who can open it or opened it and ran any query in the same UTC hour; first: the
+    activity window's first day, which dh counts from)."""
     x = app_exposure(app) or dict(holders={}, exposed={})
     can = {u: r for r, us in x["holders"].items() for u in us}
-    opened = {}
+    opened, runtime, at = {}, {}, {}
     for r in rows:
-        o = opened.setdefault(r["user"], dict(queries=0, last="", likely=True))
+        if is_runtime(r["user"]):
+            o = runtime.setdefault(r["user"], dict(queries=0, last="", roles=set(), people=set()))
+            o["roles"].add(r["role"])
+            if first:
+                at.setdefault(r["user"], set()).update((first + timedelta(days=i), h) for i, h, _ in r["dh"])
+        else:
+            o = opened.setdefault(r["user"], dict(queries=0, last="", likely=True))
+            o["likely"] = o["likely"] and r["likely"]
         o["queries"] += r["queries"]
-        o["likely"] = o["likely"] and r["likely"]
         o["last"] = max(o["last"], r["last"])
+    for u in sorted(set(can) | set(opened)):
+        hours = {(day(y["DAY"]), int(h)) for y in acts_of().get((True, u), []) for h in (y.get("HOURS") or {})}
+        for ru, hs in at.items():
+            if hours & hs:
+                runtime[ru]["people"].add(u)
     return dict(can=can, opened=opened, never=sorted(set(can) - set(opened)),
-                saw={u: x["exposed"][u] for u in opened if u in x["exposed"]})
+                saw={u: x["exposed"][u] for u in opened if u in x["exposed"]},
+                runtime={u: dict(queries=o["queries"], last=o["last"], roles=sorted(o["roles"]), people=sorted(o["people"]))
+                         for u, o in runtime.items()})
 
 
 def role_people(r):
