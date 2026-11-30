@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="generator" content="darshan-singh-meel-docs"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowflake access explorer</title><style>
 :root { --ground:#F6F6F3; --card:#FFFFFF; --line:#D9DBDF; --ink:#17191D; --muted:#5B6068; --soft:#EEEFEC;
         --teal:#DDF0EE; --teal-ink:#1C5C57; --amber:#FCEBC8; --amber-ink:#8A5A00; --green:#1E6B43; --blue:#1F5FA8;
@@ -27,6 +27,19 @@ details { margin:10px 0; border:1px solid var(--line); border-radius:8px; paddin
 summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 .tblwrap { overflow-x:auto; }
 .tblwrap td.v.w { white-space:nowrap; }
+
+/* opening tabs: CSS only, no script; print shows all four */
+.lede { font-size:16px; margin:2px 0 10px; }
+.tabs { position:relative; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 16px 12px; margin:14px 0 6px; }
+.tabs input { position:absolute; opacity:0; pointer-events:none; }
+.tabs .tl { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+.tabs .tl label { font:600 12px "IBM Plex Mono",Consolas,monospace; letter-spacing:.04em; padding:6px 12px; border:1px solid var(--line); border-bottom:0; border-radius:6px 6px 0 0; cursor:pointer; color:var(--muted); background:var(--soft); }
+.tabs .tp { display:none; } .tabs .tp h3 { display:none; margin-top:0; }
+#tb1:checked ~ .tp1, #tb2:checked ~ .tp2, #tb3:checked ~ .tp3, #tb4:checked ~ .tp4 { display:block; }
+#tb1:checked ~ .tl label[for=tb1], #tb2:checked ~ .tl label[for=tb2], #tb3:checked ~ .tl label[for=tb3], #tb4:checked ~ .tl label[for=tb4] { background:var(--card); color:var(--ink); border-color:var(--ink); }
+#tb1:focus-visible ~ .tl label[for=tb1], #tb2:focus-visible ~ .tl label[for=tb2], #tb3:focus-visible ~ .tl label[for=tb3], #tb4:focus-visible ~ .tl label[for=tb4] { outline:2px solid var(--blue); outline-offset:1px; }
+.tabs ul { margin:2px 0; } .tabs .st { font:600 10px "IBM Plex Mono",Consolas,monospace; letter-spacing:.06em; color:var(--muted); }
+@media print { .tabs { border:0; padding:0; } .tabs .tl { display:none; } .tabs .tp, #tb1:checked ~ .tp1 { display:block; } .tabs .tp h3 { display:block; } }
 
 /* map */
 .map-wrap { overflow-x:auto; margin-top:10px; }
@@ -79,7 +92,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 .chips { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:8px; font:12px "IBM Plex Mono",Consolas,monospace; }
 .chips span { border:1px solid var(--line); border-radius:4px; padding:1px 8px; background:var(--card); }
 .sev { font:600 11px "IBM Plex Mono",Consolas,monospace; border-radius:3px; padding:1px 6px; border:1px solid var(--line); }
-.sev.high { color:var(--red); border-color:var(--red); } .sev.medium { color:var(--amber-ink); border-color:var(--amber-ink); } .sev.low { color:var(--muted); }
+.sev.critical { color:#fff; background:var(--red); border-color:var(--red); } .sev.high { color:var(--red); border-color:var(--red); } .sev.medium { color:var(--amber-ink); border-color:var(--amber-ink); } .sev.low { color:var(--muted); }
 
 /* run + promise */
 .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-top:10px; }
@@ -99,12 +112,88 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 @media (max-width:820px) { .bar { grid-template-columns:1fr 36px; } .bar .bt { grid-column:1 / -1; grid-row:2; } .strip { flex-direction:column; } .strip svg { transform:rotate(90deg); } }
 @media print { body { background:#fff; } main { padding:0; max-width:none; } section { border:0; padding:0; break-inside:avoid-page; } details { border:0; } nav.toc a { border:0; }
   .map-wrap { overflow:visible; } .map { zoom:.68; } }
-</style></head><body><main>
+</style><!--layout--><style>
+/* left menu: wide screens only; nothing clicked = the whole page, a menu click = that section only */
+.side { display:none; }
+@media (min-width:1024px) {
+  body.withnav main { margin-left:250px; }
+  .side { display:block; position:fixed; top:0; left:0; bottom:0; width:230px; overflow-y:auto; padding:24px 10px 24px 16px;
+          border-right:1px solid var(--line); background:var(--card); font-size:13px; }
+  .side a { display:block; color:var(--ink); text-decoration:none; padding:3px 6px; border-radius:4px; }
+  .side a:hover { background:var(--soft); }
+  .side .t { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 6px 6px; }
+  .side .sub { display:none; }
+  .side .sub a { padding-left:18px; font-family:"IBM Plex Mono",Consolas,monospace; font-size:12px; color:var(--muted); }
+  
+  body:has(main section:target, main section details[id]:target) main > section:not(:target):not(:has(:target)),
+  body:has(main section:target, main section details[id]:target) main > :not(section):not(h1):not(.eyebrow) { display:none; }
+  main section:has(> details[id]:target) > details[id]:not(:target),
+  main section:has(> details[id]:target) > :not(details):not(h2) { display:none; }
+}
+section[id], details[id] { scroll-margin-top:12px; }
+details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; font-weight:600; color:var(--blue); }
+.purpose { margin:8px 0 10px; padding:9px 12px; border-left:4px solid var(--teal-ink, #1C5C57); background:var(--teal, #DDF0EE); border-radius:6px; font-size:15px; line-height:1.5; }
+.purpose b { display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--teal-ink, #1C5C57); }
+.fd { margin:10px 0 14px; overflow-x:auto; } .fd svg { display:block; max-width:100%; height:auto; }
+/* journey examples */
+.exj { margin:12px 0 18px; border:1px solid var(--line); border-left:4px solid var(--green); border-radius:8px; background:var(--card); padding:10px 12px 8px; }
+.exj.warn { border-left-color:var(--amber-ink); } .exj.block { border-left-color:var(--red); }
+.exj .hd { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin-bottom:8px; }
+.exj .hd b { font-size:14.5px; }
+.exj .oc { font-family:"IBM Plex Mono",Consolas,monospace; font-size:10.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--green); white-space:nowrap; }
+.exj.warn .oc { color:var(--amber-ink); } .exj.block .oc { color:var(--red); }
+.exj .js { display:flex; align-items:stretch; }
+.exj .st { flex:1 1 0; min-width:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.exj .st .h { padding:5px 9px; background:var(--soft); border-bottom:1px solid var(--line); }
+.exj .st .h b { display:block; font-size:12.5px; } .exj .st .h small { font-size:11px; color:var(--muted); }
+.exj .ar { flex:0 0 26px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:17px; }
+.exj .tw { overflow-x:auto; }
+.exj table { margin:0; border:0; font-size:11.5px; border-collapse:collapse; width:100%; }
+.exj th, .exj td { border:0; border-bottom:1px solid var(--line); padding:3px 8px; font-family:"IBM Plex Mono",Consolas,monospace; white-space:nowrap; text-align:left; }
+.exj th { color:var(--muted); font-weight:600; font-size:11px; }
+.exj td.rn { color:var(--muted); }
+.exj td.kv { color:var(--muted); font-size:11px; width:1%; } .exj td.kv + td { white-space:normal; }
+.exj td.hl { background:var(--amber); color:var(--amber-ink); font-weight:600; }
+.exj .msg { margin:8px; border-radius:6px; padding:7px 9px; font-size:12.5px; line-height:1.45; background:#E4F2E9; color:var(--green); }
+.exj .msg.warn { background:var(--amber); color:var(--amber-ink); } .exj .msg.block { background:#F6DCDC; color:var(--red); } .exj .msg.plain { background:var(--soft); color:var(--ink); }
+.tblwrap { overflow-x:auto; } .src { overflow-wrap:anywhere; }
+.exj .why { margin:8px 0 0; font-size:13px; } .exj .why b { color:var(--muted); font-weight:600; }
+@media (max-width:820px) { .exj .js { flex-direction:column; } .exj .ar { transform:rotate(90deg); height:24px; } }
+@media print { .side { display:none !important; } body.withnav main { margin-left:0; } main > *, main section > * { display:revert !important; } details.fold > * { display:block; } }
+</style><!--/layout--></head><body class="withnav"><!--layout--><nav class="side" aria-label="Sections"><div class="t">Snowflake access explorer</div><a href="#big-picture">Big picture</a><a href="#what">What it is</a><a href="#scenario">Example: an auditor asks who can read customer data</a><a href="#examples">More examples</a><a href="#checks">What the 29 checks look for</a><a href="#run">Two ways to run the app</a><a href="#no-app">Answers without the app</a><a href="#read-only">Read-only promise</a><a href="#risks">Costs and risks</a><a href="#decision">Known issues, assumptions, and decisions needed</a></nav><!--/layout--><main>
 <div class="eyebrow">Overview · for business and newcomers</div><h1>Snowflake access explorer</h1>
-<nav class="toc" aria-label="Contents"><a href="#big-picture">Big picture</a><a href="#what">What it is</a><a href="#scenario">Example: who can read customer data</a><a href="#examples">More examples</a><a href="#checks">What the 29 checks look for</a><a href="#run">Two ways to run the app</a><a href="#no-app">Answers without the app</a><a href="#read-only">Read-only promise</a><a href="#risks">Costs and risks</a><a href="#decision">Decision needed</a></nav>
+<p class="lede">Shows who can reach which data in Snowflake, through which roles, and which of those paths are a risk. It only reads.</p>
+<div class="tabs" role="group" aria-label="What it does, does not do, its limits and its top issues">
+<input type="radio" name="tb" id="tb1" checked><input type="radio" name="tb" id="tb2"><input type="radio" name="tb" id="tb3"><input type="radio" name="tb" id="tb4">
+<div class="tl"><label for="tb1">Does</label><label for="tb2">Doesn't</label><label for="tb3">Limitations</label><label for="tb4">Top issues</label></div>
+<div class="tp tp1"><h3>Does</h3><ul>
+<li>Answers who can reach a table, a person or a role, with the full chain of roles.</li>
+<li>Runs 29 risk checks and writes the fix text for the change team.</li>
+<li>Shows who would lose access before anything is changed (Change plan).</li>
+<li>Shows who used which tables over the last 7 or 30 days or the 60-day window.</li>
+<li>Shows where a Streamlit app runs and when its owner role cannot use it.</li>
+</ul></div>
+<div class="tp tp2"><h3>Doesn't</h3><ul>
+<li>Never changes a permission: no GRANT, REVOKE, CREATE, ALTER or DROP.</li>
+<li>Never reads business data, only descriptions of access and query history.</li>
+<li>Has no schedule of its own for the shared copy: the team schedules the daily refresh.</li>
+<li>Is not live: an answer is as old as the last read.</li>
+</ul></div>
+<div class="tp tp3"><h3>Limitations</h3><ul>
+<li>Data is as old as the last read, plus Snowflake's own delay of up to about 2 hours.</li>
+<li>A reading role without enough rights gives incomplete answers; the "Incomplete" box says what is missing.</li>
+<li>Sensitive labels need Snowflake's Enterprise edition.</li>
+<li>Inside Snowflake there is no My access and no What changed.</li>
+<li>Without read rights on the whole account, query history is read one day at a time, up to 10,000 queries a day; the page says so.</li>
+</ul></div>
+<div class="tp tp4"><h3>Top issues</h3><ul>
+<li>No known issues.</li>
+</ul></div>
+</div>
+<nav class="toc" aria-label="Contents"><a href="#big-picture">Big picture</a><a href="#what">What it is</a><a href="#scenario">Example: who can read customer data</a><a href="#examples">More examples</a><a href="#checks">What the 29 checks look for</a><a href="#run">Two ways to run the app</a><a href="#no-app">Answers without the app</a><a href="#read-only">Read-only promise</a><a href="#risks">Costs and risks</a><a href="#decision">Known issues and decisions</a></nav>
 
 <section id="big-picture"><h2>Big picture</h2>
-<div class="map-wrap"><div class="map" style="width:1000px;height:310px"><svg width="1000" height="310" aria-hidden="true"><defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#17191D"/></marker></defs><polyline points="150,80 370,80" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#h)"/><polyline points="790,80 540,80" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="420,120 420,150 270,150 270,210" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="490,120 490,150 570,150 570,210" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="655,245 790,245" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="895,200 895,130" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#h)"/></svg><div class="b c actor" style="left:0px;top:25px;width:150px;height:110px"><span class="tag">PEOPLE</span><span class="t">People with a question</span><span class="sub">who has what, and how</span></div><div class="b c entry" style="left:370px;top:40px;width:170px;height:80px"><span class="tag">ENTRY</span><span class="t">Access explorer</span><span class="sub">read-only</span></div><div class="b c data" style="left:790px;top:25px;width:210px;height:105px"><span class="tag">DATA</span><span class="t">Snowflake account</span><span class="sub">people · roles · permissions · data labels · hiding rules</span></div><div class="b c " style="left:170px;top:210px;width:200px;height:70px"><span class="t">Answers with the full path</span></div><div class="b c " style="left:485px;top:210px;width:170px;height:70px"><span class="t">Risk checks with written fixes</span></div><div class="b c actor ext" style="left:790px;top:200px;width:210px;height:90px"><span class="tag">OUTSIDE THE APP</span><span class="t">Change team</span><span class="sub">reviewed change scripts</span></div><span class="num" style="left:260px;top:80px">1</span><span class="lbl" style="left:260px;top:62px">asks</span><span class="lbl chip" style="left:260px;top:102px">Who can read customer data?</span><span class="num" style="left:665px;top:80px">2</span><span class="lbl" style="left:665px;top:62px">permissions and labels</span><span class="lbl chip" style="left:665px;top:102px">metadata only</span><span class="num" style="left:345px;top:150px">3</span><span class="lbl" style="left:345px;top:132px">answer</span><span class="lbl chip" style="left:150px;top:180px">5 people · each with its path</span><span class="num" style="left:530px;top:150px">4</span><span class="lbl" style="left:530px;top:132px">findings</span><span class="lbl chip" style="left:478px;top:180px">62 findings · 20 High</span><span class="num" style="left:722px;top:245px">5</span><span class="lbl" style="left:722px;top:226px">fix text</span><span class="num" style="left:895px;top:175px">6</span><span class="lbl" style="left:748px;top:165px">applies approved changes (not the app)</span></div></div>
+<div class="map-wrap"><div class="map" style="width:1000px;height:310px"><svg width="1000" height="310" aria-hidden="true"><defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#17191D"/></marker></defs><polyline points="150,80 370,80" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#h)"/><polyline points="790,80 540,80" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="420,120 420,150 270,150 270,210" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="490,120 490,150 570,150 570,210" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="655,245 790,245" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#h)"/><polyline points="895,200 895,130" fill="none" stroke="#17191D" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#h)"/></svg><div class="b c actor" style="left:0px;top:25px;width:150px;height:110px"><span class="tag">PEOPLE</span><span class="t">People with a question</span><span class="sub">who has what, and how</span></div><div class="b c entry" style="left:370px;top:40px;width:170px;height:80px"><span class="tag">ENTRY</span><span class="t">Access explorer</span><span class="sub">read-only</span></div><div class="b c data" style="left:790px;top:25px;width:210px;height:105px"><span class="tag">DATA</span><span class="t">Snowflake account</span><span class="sub">people · roles · permissions · data labels · hiding rules</span></div><div class="b c " style="left:170px;top:210px;width:200px;height:70px"><span class="t">Answers with the full path</span></div><div class="b c " style="left:485px;top:210px;width:170px;height:70px"><span class="t">Risk checks with written fixes</span></div><div class="b c actor ext" style="left:790px;top:200px;width:210px;height:90px"><span class="tag">OUTSIDE THE APP</span><span class="t">Change team</span><span class="sub">reviewed change scripts</span></div><span class="num" style="left:260px;top:80px">1</span><span class="lbl" style="left:260px;top:62px">asks</span><span class="lbl chip" style="left:260px;top:102px">Who can read customer data?</span><span class="num" style="left:665px;top:80px">2</span><span class="lbl" style="left:665px;top:62px">permissions and labels</span><span class="lbl chip" style="left:665px;top:102px">metadata only</span><span class="num" style="left:345px;top:150px">3</span><span class="lbl" style="left:345px;top:132px">answer</span><span class="lbl chip" style="left:150px;top:180px">5 people · each with its path</span><span class="num" style="left:530px;top:150px">4</span><span class="lbl" style="left:530px;top:132px">findings</span><span class="lbl chip" style="left:478px;top:180px">68 findings · 5 Critical</span><span class="num" style="left:722px;top:245px">5</span><span class="lbl" style="left:722px;top:226px">fix text</span><span class="num" style="left:895px;top:175px">6</span><span class="lbl" style="left:748px;top:165px">applies approved changes (not the app)</span></div></div>
 <p class="key">Key: pill = people · grey = data · solid = action · dashed = information moves · numbers = order · dashed outline = outside the app</p>
 <p class="cap">The app only reads; every change still goes through the change team's reviewed process.</p>
 <div class="tblwrap"><table>
@@ -112,7 +201,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <tr><td class="v">1</td><td>A person asks a question</td><td class="v">Who can read customer data?</td></tr>
 <tr><td class="v">2</td><td>The app reads permissions and labels</td><td class="v">metadata only</td></tr>
 <tr><td class="v">3</td><td>Answer with the full path</td><td class="v">5 people · each with its path</td></tr>
-<tr><td class="v">4</td><td>Risk check findings</td><td class="v">62 findings · 20 High</td></tr>
+<tr><td class="v">4</td><td>Risk check findings</td><td class="v">68 findings · 5 Critical, 18 High</td></tr>
 <tr><td class="v">5</td><td>Fix text for the change team</td><td class="v">stop PUBLIC (everyone) using warehouse WH_SALES_XS</td></tr>
 <tr><td class="v">6</td><td>Change team applies approved changes</td><td class="v">not the app</td></tr>
 </table></div>
@@ -120,7 +209,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>Reads only descriptions of access (metadata), never the business data itself.</li>
 <li>Hand-made permission changes are removed again by the change process.</li>
 </ul>
-<p class="src">README.md:9-14, 350 · CLAUDE.md:6-7 · example values: fake data run, see the example sections below</p></section>
+<p class="src">README.md:7-24 · CLAUDE.md:5-27 · example values: a FAKE=1 run, see the example sections below</p></section>
 
 <section id="what"><h2>What it is</h2>
 <div class="strip"><div class="s">Person</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s">Group role</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s">Job role</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s">Data access role</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s d">Table</div></div>
@@ -136,20 +225,23 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>No app allowed? Five ready queries give the same answers in Snowflake.</li>
 <li>Why: access is inherited role by role, hard to trace by hand.</li>
 <li>My access: your own access, local version with your own sign-in only.</li>
-<li>Who uses which screen: Not defined in source — confirm with owner.</li>
-<li>Named owners or approvers of the tool: Not defined in source — confirm with owner.</li>
+<li>Who uses which screen: Not yet defined — owner to decide.</li>
+<li>Named owners or approvers of the tool: Not yet defined — owner to decide.</li>
 </ul>
 <h3>Value</h3>
 <ul>
 <li>Full path for every answer, e.g. person &gt; group &gt; job role &gt; data role &gt; table.</li>
 <li>29 automatic checks, each with fix text for the change team.</li>
-<li>"What if" shows who would lose access before anything is changed.</li>
+<li>Change plan shows who would lose access before anything is changed; it is a simulation and prints the text for the change team.</li>
 <li>Sensitive data view: who reads labelled columns, and which are hidden (masked).</li>
 <li>Activity tab on a table, a person or a role: who used which tables in the last 60 days, with which role and client, and how much of it outside business hours; query metadata only, never the query text. It follows the object: for a Streamlit app, who opened it and who saw data they cannot read themselves; for a database or schema, everything in it; for a warehouse, who ran queries on it and who can use it but did not.</li>
+<li>Activity page for the whole account: who used what in the last 7 or 30 days or the 60-day window, by person, role, client and table, with the busiest combinations and a cross table of any two.</li>
+<li>A Streamlit app's page says where it runs (compute pool or warehouse) and turns red when its owner role cannot use them, so the app fails to start or to query.</li>
+<li>One heavy page does not hold up the others: a new page waits its turn, and a page someone left before it started is skipped.</li>
 <li>SQL behind every page and card: a <code>&lt;/&gt;</code> mark in each card's corner, the top-bar button or a right-click lists the read-only queries behind what the page shows, ready to copy and run in Snowflake with your own role; the app never runs them.</li>
 <li>Stays quick on big accounts: long tables come a page at a time (CSV still exports every row) and crowded graph boxes open on click. On a test account with 4,041 roles and 5,941 users, the access graph answers 0.29 MB instead of 52 MB.</li>
 </ul>
-<p class="src">README.md:3, 17-23, 32-41 · CLAUDE.md:3, 6, 57, 86 · server.py:126-143 · access_queries/README.md:3-4</p></section>
+<p class="src">README.md:3, 17-25 · CLAUDE.md:3, 5-27, 50-53 · server.py:4627-4647 (queue), 3101-3160 (Activity page) · access.py:6759-6770 (app runtime) · access_queries/README.md:3-4</p></section>
 
 <section id="scenario"><h2>Example: an auditor asks who can read customer data</h2>
 <ul><li>Question: who can read the customer table <code>SALES.CORE.TBL_CUSTOMER</code>, and how? (fake data)</li></ul>
@@ -165,7 +257,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <tr><td class="v">ANALYST_01</td><td class="v">ANALYST_01 &gt; GRP_ANALYSTS &gt; F_ANALYST &gt; T_SALES_CORE_READ</td><td class="v">1</td></tr>
 <tr><td class="v">ANALYST_02</td><td class="v">ANALYST_02 &gt; GRP_ANALYSTS &gt; F_ANALYST &gt; T_SALES_CORE_READ</td><td class="v">1</td></tr>
 </table></div>
-<p class="src">access.who_users("SALES.CORE.TBL_CUSTOMER"), SELECT rows, on a.fake() — access.py:1956-1977, fake data access.py:130</p>
+<p class="src">access.who_users("SALES.CORE.TBL_CUSTOMER"), SELECT rows, on a.fake() — access.py:3295-3313, fake data access.py:222</p>
 <h3>What the auditor also learns</h3>
 <ul>
 <li>Columns BIRTH_DATE and PHONE are labelled sensitive but not hidden (check 6).</li>
@@ -175,66 +267,70 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>"Can they?" for ANALYST_01: Yes, 1 path.</li>
 <li>Places to cut that path: GRP_ANALYSTS, F_ANALYST or T_SALES_CORE_READ.</li>
 </ul>
-<p class="src">fake data, a.fake() access.py:130 · a.checks() access.py:4476, rules 6/7/10 access.py:4649-4682 · a.can("ANALYST_01","SELECT","SALES.CORE.TBL_CUSTOMER") access.py:3411 · a.who_can("SALES.CORE.TBL_CUSTOMER") for ENGINEER_01 paths · run 2026-11-10 with FAKE=1</p></section>
+<p class="src">fake data, a.fake() access.py:222 · a.checks() access.py:7655, rules 6/7/10 rules_sensitive access.py:7836-7891 · a.can("ANALYST_01","SELECT","SALES.CORE.TBL_CUSTOMER") access.py:5249 · a.who_can("SALES.CORE.TBL_CUSTOMER") for ENGINEER_01 paths · run 2026-11-30 with FAKE=1</p></section>
 
 <section id="examples"><h2>More examples</h2>
 <div class="exset">
-<div class="ex edge"><div class="h"><span class="verdict">WHAT IF</span><b>Who loses access if a role is removed</b></div>
+<div class="ex edge"><div class="h"><span class="verdict">CHANGE PLAN</span><b>Who loses access if a role is removed</b></div>
 <div class="lbl2">IN</div><div class="res"><code>Remove group role GRP_ANALYSTS from ANALYST_01</code></div>
 <div class="lbl2">OUT</div>
 <table><tr><td>loses</td><td>ANALYST_01: 9 objects</td></tr><tr><td>keeps</td><td>ANALYST_01 still uses warehouse WH_SALES_XS, via PUBLIC</td></tr><tr><td>findings</td><td>1 fixed · 0 new</td></tr></table>
 <div class="lbl2">TEXT FOR THE CHANGE TEAM</div><div class="res"><code>REVOKE ROLE GRP_ANALYSTS FROM USER ANALYST_01;</code><br>Remove in the infrastructure-as-code repo: role GRP_ANALYSTS granted to user ANALYST_01</div>
-<p class="src">a.what_if([...]) on a.fake() — access.py:3921; test_access.py:1000</p></div>
-<div class="ex edge"><div class="h"><span class="verdict">WHAT IF · WIDER CUT</span><b>A data role removed from a job role</b></div>
+<p class="src">a.what_if([...]) on a.fake() — access.py:6042-6231; test_access.py:1597 (test_what_if)</p></div>
+<div class="ex edge"><div class="h"><span class="verdict">CHANGE PLAN · WIDER CUT</span><b>A data role removed from a job role</b></div>
 <div class="lbl2">IN</div><div class="res"><code>Remove T_SALES_CORE_READ from job role F_ANALYST</code></div>
 <div class="lbl2">OUT</div>
 <table><tr><td>loses</td><td>2 users: 3 objects</td></tr><tr><td>keeps</td><td>3 users, another path (most via T_SALES_MART_READ)</td></tr><tr><td>findings</td><td>0 fixed · 0 new · 2 changed</td></tr></table>
-<p class="src">a.what_if([...]) on a.fake() — access.py:3921; test_access.py:995</p></div>
+<p class="src">a.what_if([...]) on a.fake() — access.py:6042-6231; run 2026-11-30 with FAKE=1</p></div>
 <div class="ex bad"><div class="h"><span class="verdict">HIGH RISK</span><b>Permission given to everyone (PUBLIC)</b></div>
 <div class="lbl2">IN</div><div class="res"><code>PUBLIC holds USAGE on WAREHOUSE WH_SALES_XS</code><br>Plain: every user can use this compute.</div>
 <div class="lbl2">OUT</div><div class="res">Check 9 "Privilege granted to PUBLIC", severity High. Why: "Every user, present and future, gets it."</div>
 <div class="lbl2">FIX TEXT</div><div class="res"><code>REVOKE USAGE ON WAREHOUSE WH_SALES_XS FROM ROLE PUBLIC;</code><br>Remove in the infrastructure-as-code repo: USAGE on warehouse WH_SALES_XS granted to role PUBLIC</div>
-<p class="src">a.rule_rows() rule 9 on a.fake() — RULES access.py:87, check access.py:4631-4636</p></div>
+<p class="src">a.rule_rows() rule 9 on a.fake() — RULES access.py:152, check rules_admin access.py:7822</p></div>
+<div class="ex bad"><div class="h"><span class="verdict">APP RUNTIME</span><b>A Streamlit app its owner cannot run</b></div>
+<div class="lbl2">IN</div><div class="res"><code>SALES.PIPELINE.ST_ORDER_BOARD</code> runs on warehouse WH_FINANCE_XS, no compute pool.</div>
+<div class="lbl2">OUT</div><div class="res">The app's page says "Runs on warehouse WH_FINANCE_XS" in red: its owner role T_SALES_PIPELINE_OWNER can't use WH_FINANCE_XS, so the app fails to start or to query. SALES.MART.ST_CUSTOMER_LOOKUP (compute pool SYSTEM_COMPUTE_POOL_CPU, queries on WH_SALES_XS) shows no warning.</div>
+<p class="src">a.app_run() on a.fake() — access.py:6759-6770; run 2026-11-30 with FAKE=1</p></div>
 <div class="ex ok"><div class="h"><span class="verdict">MY ACCESS</span><b>An employee checks their own access</b></div>
 <div class="lbl2">IN</div><div class="res">My access, logged in as ENGINEER_01 (fake demo user)</div>
 <div class="lbl2">OUT</div>
-<table><tr><td>read</td><td>6</td></tr><tr><td>change</td><td>5</td></tr><tr><td>own</td><td>2</td></tr><tr><td>admin</td><td>0</td></tr><tr><td>use</td><td>8</td></tr><tr><td>can run</td><td>4</td></tr><tr><td>account-level</td><td>3</td></tr></table>
-<p class="src">server.home_page(view="mine") after load_mine — server.py:1044-1065, DEMO_USER server.py:23</p></div>
+<table><tr><td>read</td><td>5</td></tr><tr><td>change</td><td>5</td></tr><tr><td>own</td><td>2</td></tr><tr><td>admin</td><td>0</td></tr><tr><td>future grants</td><td>1</td></tr><tr><td>use</td><td>9</td></tr><tr><td>can run</td><td>6</td></tr><tr><td>account-level</td><td>4</td></tr></table>
+<p class="src">server.home_page(view="mine") after load_mine — server.py:1909-1922, DEMO_USER server.py:34</p></div>
 </div>
 <ul>
-<li>What if is a simulation only: nothing is revoked; the text goes to the change team.</li>
+<li>Change plan is a simulation only: nothing is revoked; the text goes to the change team.</li>
 <li>My access reads with the person's own login and writes nothing.</li>
 <li>My access is off inside Snowflake, on a shared server (also behind a proxy or tunnel named in ALLOWED_HOSTS) and with a key-pair login.</li>
 <li>MY_ACCESS=1 turns it on when the key pair is your own user.</li>
 </ul>
-<p class="src">CLAUDE.md:63 · README.md:20, 237-238 · access.py:3921-4097 (restore in finally) · server.py:126-143</p>
+<p class="src">CLAUDE.md:43-44, 67 · README.md:20, 85-103 · access.py:6042-6231 (restore in finally) · server.py:273-291 (mine_off)</p>
 <details><summary>One more check example: admin role as someone's starting role</summary>
 <div class="exset"><div class="ex bad"><div class="h"><span class="verdict">ADMIN</span><b>Admin role as default role</b></div>
 <div class="lbl2">IN</div><div class="res"><code>OPS_01 default role SYSADMIN</code></div>
 <div class="lbl2">OUT</div><div class="res">Check 12, High: "Every session starts with admin rights."</div>
 <div class="lbl2">FIX TEXT</div><div class="res"><code>ALTER USER OPS_01 SET DEFAULT_ROLE = &lt;functional role&gt;;</code></div>
-<p class="src">a.rule_rows() rule 12 — access.py:4637-4642</p></div></div></details></section>
+<p class="src">a.rule_rows() rule 12 — rules_admin access.py:7830</p></div></div></details></section>
 
 <section id="checks"><h2>What the 29 checks look for</h2>
 <div class="bars"><div class="bar"><span class="bl">Sensitive data exposure</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">29</span></div><div class="bar"><span class="bl">Role design that is hard to review</span><span class="bt"><span class="bf" style="width:65.5%"></span></span><span class="bv">19</span></div><div class="bar"><span class="bl">Too much power in a person&#x27;s hands</span><span class="bt"><span class="bf" style="width:31.0%"></span></span><span class="bv">9</span></div><div class="bar"><span class="bl">Leftover and shared access</span><span class="bt"><span class="bf" style="width:20.7%"></span></span><span class="bv">6</span></div><div class="bar"><span class="bl">What people did on tables</span><span class="bt"><span class="bf" style="width:17.2%"></span></span><span class="bv">5</span></div></div>
 <p class="key">Key: bar = number of findings on the fake account (68 in total)</p>
 <p class="cap">Most findings on the fake account concern sensitive data.</p>
-<div class="chips"><span>High 23 findings · 12 checks</span><span>Medium 33 findings · 10 checks</span><span>Low 12 findings · 7 checks</span></div>
+<div class="chips"><span>Critical 5 findings · 2 checks</span><span>High 18 findings · 10 checks</span><span>Medium 33 findings · 10 checks</span><span>Low 12 findings · 7 checks</span></div>
 <div class="tblwrap"><table>
 <tr><th>Group</th><th>What it looks for</th><th>Checks</th><th>Example from fake data</th></tr>
 <tr><td>Too much power in a person&#x27;s hands</td><td>Admin roles on people or as start role; owner rights outside the build; control of scheduled jobs or compute</td><td class="v">4, 5, 12, 19, 20, 21</td><td>ADMIN_01 reaches SYSADMIN via F_SECURITY (5)</td></tr><tr><td>Sensitive data exposure</td><td>Unhidden sensitive columns; inactive readers; people writing; group access; unlabelled new tables; change feeds; Streamlit apps that show their owner&#x27;s data</td><td class="v">6, 7, 10, 11, 15, 22, 29</td><td>F_SUPPORT reads stream SALES.PIPELINE.STR_CUSTOMER but not the table (22); SUPPORT_01 opens SALES.MART.ST_CUSTOMER_LOOKUP, which reads SALES.MART.VW_CUSTOMER as its owner (29)</td></tr><tr><td>Leftover and shared access</td><td>Grants to everyone; disabled or 90-day inactive users with roles; unused roles</td><td class="v">8, 9, 13, 16</td><td>FIN_14 disabled, still holds GRP_EMEA_ALL (8)</td></tr><tr><td>Role design that is hard to review</td><td>Roles out of their layer; duplicate access; chains over 5 roles; read-only roles that write; odd permission sets</td><td class="v">1, 2, 3, 14, 17, 18, 23</td><td>GRP_EMEA_ALL is 10 roles deep to FINANCE.REPORT.TBL_REVENUE (14)</td></tr><tr><td>What people did on tables</td><td>People changing tables; service users used from Snowsight or SnowSQL; admin roles used on data; first access to a table; unusual volume</td><td class="v">24, 25, 26, 27, 28</td><td>ENGINEER_01 changed SALES.CORE.TBL_CUSTOMER as F_ENGINEER (24)</td></tr>
 </table></div>
-<p class="src">RULES access.py:90-130, SEVERITY access.py:131-135 · counts from a.checks() on a.fake(), per check: 1:2 2:2 3:3 4:1 5:3 6:3 7:4 8:1 9:1 10:17 11:2 12:1 13:1 14:1 15:1 16:3 17:4 18:3 19:2 20:1 21:1 22:1 23:4 24:1 25:1 26:1 27:1 28:1 29:1 · grouping is for this overview; the app lists checks by its own areas</p>
+<p class="src">RULES access.py:143-183, SEVERITY access.py:184-187 · counts from a.checks() on a.fake(), per check: 1:2 2:2 3:3 4:1 5:3 6:3 7:4 8:1 9:1 10:17 11:2 12:1 13:1 14:1 15:1 16:3 17:4 18:3 19:2 20:1 21:1 22:1 23:4 24:1 25:1 26:1 27:1 28:1 29:1 · grouping is for this overview; the app lists checks by its own areas</p>
 <ul>
 <li>Each finding comes with fix text for the change team and, where one fits, the SQL.</li>
 <li>Snowflake's own built-in permissions given to everyone are not reported.</li>
 <li>"Read-only role can write" (17) is a best guess from names or usage: review before acting.</li>
 </ul>
-<p class="src">README.md:19 · access.py:4452-4473 · CLAUDE.md:60-61 · README.html:713</p>
+<p class="src">README.md:24 · access.py:7628-7652 (rule_rows) · CLAUDE.md:64-66, 107-116</p>
 <details><summary>All 29 checks</summary>
 <div class="tblwrap"><table>
 <tr><th>#</th><th>Check</th><th>Severity</th><th>Why it matters</th></tr>
-<tr><td class="v">1</td><td>Technical role granted to a user or group role</td><td><span class="sev medium">Medium</span></td><td>Technical roles belong under functional roles only.</td></tr><tr><td class="v">2</td><td>Direct privilege on a functional role</td><td><span class="sev medium">Medium</span></td><td>Privileges sit on technical roles, so the role model stays reviewable.</td></tr><tr><td class="v">3</td><td>READ held directly and through another role</td><td><span class="sev low">Low</span></td><td>The direct grant is redundant and survives when the other one is removed.</td></tr><tr><td class="v">4</td><td>OWNER role held by a consumer</td><td><span class="sev high">High</span></td><td>Owners can drop and re-grant objects; only the build identity should own.</td></tr><tr><td class="v">5</td><td>Admin role held by a person</td><td><span class="sev high">High</span></td><td>Admin roles bypass the role model; use them for emergencies only (break-glass).</td></tr><tr><td class="v">6</td><td>Sensitive column without a masking policy</td><td><span class="sev medium">Medium</span></td><td>Everyone who can read the object sees the value in clear.</td></tr><tr><td class="v">7</td><td>Dormant or disabled person can read sensitive data</td><td><span class="sev high">High</span></td><td>Unused access to sensitive data is pure risk.</td></tr><tr><td class="v">8</td><td>Disabled user still holds roles</td><td><span class="sev low">Low</span></td><td>Re-enabling the user brings all access back at once.</td></tr><tr><td class="v">9</td><td>Privilege granted to PUBLIC</td><td><span class="sev high">High</span></td><td>Every user, present and future, gets it.</td></tr><tr><td class="v">10</td><td>Person can write to a sensitive object</td><td><span class="sev medium">Medium</span></td><td>Writes to sensitive data should come from the build or a service user.</td></tr><tr><td class="v">11</td><td>Sensitive object reachable through a group role</td><td><span class="sev low">Low</span></td><td>Group membership is managed outside Snowflake, so reviews miss it.</td></tr><tr><td class="v">12</td><td>Admin role is a user&#x27;s default role</td><td><span class="sev high">High</span></td><td>Every session starts with admin rights.</td></tr><tr><td class="v">13</td><td>Orphan role: no users and no parent roles</td><td><span class="sev low">Low</span></td><td>Unused roles hide access that nobody reviews.</td></tr><tr><td class="v">14</td><td>Chain deeper than 5 roles</td><td><span class="sev low">Low</span></td><td>Long chains are hard to review and hide where access comes from.</td></tr><tr><td class="v">15</td><td>Future grant in a schema that holds sensitive data</td><td><span class="sev medium">Medium</span></td><td>New tables there are readable before anyone classifies them.</td></tr><tr><td class="v">16</td><td>Dormant user (no login for 90 days) still holds roles</td><td><span class="sev medium">Medium</span></td><td>Unused accounts are an easy way in.</td></tr><tr><td class="v">17</td><td>Read-only role can write</td><td><span class="sev high">High</span></td><td>The role name or its use says read-only, but it can change data.</td></tr><tr><td class="v">18</td><td>Unusual privilege set</td><td><span class="sev low">Low</span></td><td>Its privileges don't match its READ / WRITE label, so the name misleads.</td></tr><tr><td class="v">19</td><td>EXECUTE TASK held by a person or consumer role</td><td><span class="sev medium">Medium</span></td><td>Running tasks belongs to the build or a service user.</td></tr><tr><td class="v">20</td><td>OPERATE on a task outside owner/build roles</td><td><span class="sev high">High</span></td><td>Whoever starts the task borrows its owner&#x27;s privileges.</td></tr><tr><td class="v">21</td><td>Warehouse MODIFY or OPERATE outside owner/build roles</td><td><span class="sev medium">Medium</span></td><td>Resizing or stopping compute changes cost and availability for everyone.</td></tr><tr><td class="v">22</td><td>Stream on sensitive table readable without the table</td><td><span class="sev high">High</span></td><td>A stream returns the table&#x27;s changed rows, so it leaks the table.</td></tr><tr><td class="v">23</td><td>CREATE privilege on a schema held by a read-only role</td><td><span class="sev high">High</span></td><td>A read-only role that can create objects can copy data or change the schema.</td></tr><tr><td class="v">24</td><td>Person changed data or a table&#x27;s definition</td><td><span class="sev medium">Medium</span></td><td>Changes should come from the build or a pipeline&#x27;s service user, so they are reviewed and repeatable.</td></tr><tr><td class="v">25</td><td>Service user used from an interactive client</td><td><span class="sev high">High</span></td><td>A person is typing queries with the service user&#x27;s credentials: nobody can tell who did what.</td></tr><tr><td class="v">26</td><td>Admin role used to read or change data</td><td><span class="sev high">High</span></td><td>Admin roles bypass the role model; data work belongs to functional roles.</td></tr><tr><td class="v">27</td><td>First access to a table in the last 7 days</td><td><span class="sev low">Low</span></td><td>New use of a table nobody expected is worth a look, most of all on sensitive data.</td></tr><tr><td class="v">28</td><td>Unusual volume on a table</td><td><span class="sev medium">Medium</span></td><td>A day far above the usual can be an export, a runaway job or misuse.</td></tr><tr><td class="v">29</td><td>Streamlit app shows its owner&#x27;s sensitive data to people who cannot read it</td><td><span class="sev high">High</span></td><td>The app runs with its owner&#x27;s rights, so everyone who can open it sees what the owner role reads, not what their own roles read.</td></tr>
+<tr><td class="v">1</td><td>Technical role granted to a user or group role</td><td><span class="sev medium">Medium</span></td><td>Technical roles belong under functional roles only.</td></tr><tr><td class="v">2</td><td>Direct privilege on a functional role</td><td><span class="sev medium">Medium</span></td><td>Privileges sit on technical roles, so the role model stays reviewable.</td></tr><tr><td class="v">3</td><td>READ held directly and through another role</td><td><span class="sev low">Low</span></td><td>The direct grant is redundant and survives when the other one is removed.</td></tr><tr><td class="v">4</td><td>OWNER role held by a consumer</td><td><span class="sev high">High</span></td><td>Owners can drop and re-grant objects; only the build identity should own.</td></tr><tr><td class="v">5</td><td>Admin role held by a person</td><td><span class="sev high">High</span></td><td>Admin roles bypass the role model; use them for emergencies only (break-glass).</td></tr><tr><td class="v">6</td><td>Sensitive column without a masking policy</td><td><span class="sev medium">Medium</span></td><td>Everyone who can read the object sees the value in clear.</td></tr><tr><td class="v">7</td><td>Dormant or disabled person can read sensitive data</td><td><span class="sev critical">Critical</span></td><td>Unused access to sensitive data is pure risk.</td></tr><tr><td class="v">8</td><td>Disabled user still holds roles</td><td><span class="sev low">Low</span></td><td>Re-enabling the user brings all access back at once.</td></tr><tr><td class="v">9</td><td>Privilege granted to PUBLIC</td><td><span class="sev high">High</span></td><td>Every user, present and future, gets it.</td></tr><tr><td class="v">10</td><td>Person can write to a sensitive object</td><td><span class="sev medium">Medium</span></td><td>Writes to sensitive data should come from the build or a service user.</td></tr><tr><td class="v">11</td><td>Sensitive object reachable through a group role</td><td><span class="sev low">Low</span></td><td>Group membership is managed outside Snowflake, so reviews miss it.</td></tr><tr><td class="v">12</td><td>Admin role is a user&#x27;s default role</td><td><span class="sev high">High</span></td><td>Every session starts with admin rights.</td></tr><tr><td class="v">13</td><td>Orphan role: no users and no parent roles</td><td><span class="sev low">Low</span></td><td>Unused roles hide access that nobody reviews.</td></tr><tr><td class="v">14</td><td>Chain deeper than 5 roles</td><td><span class="sev low">Low</span></td><td>Long chains are hard to review and hide where access comes from.</td></tr><tr><td class="v">15</td><td>Future grant in a schema that holds sensitive data</td><td><span class="sev medium">Medium</span></td><td>New tables there are readable before anyone classifies them.</td></tr><tr><td class="v">16</td><td>Dormant user (no login for 90 days) still holds roles</td><td><span class="sev medium">Medium</span></td><td>Unused accounts are an easy way in.</td></tr><tr><td class="v">17</td><td>Read-only role can write</td><td><span class="sev high">High</span></td><td>The role name or its use says read-only, but it can change data.</td></tr><tr><td class="v">18</td><td>Unusual privilege set</td><td><span class="sev low">Low</span></td><td>Its privileges don't match its READ / WRITE label, so the name misleads.</td></tr><tr><td class="v">19</td><td>EXECUTE TASK held by a person or consumer role</td><td><span class="sev medium">Medium</span></td><td>Running tasks belongs to the build or a service user.</td></tr><tr><td class="v">20</td><td>OPERATE on a task outside owner/build roles</td><td><span class="sev high">High</span></td><td>Whoever starts the task borrows its owner&#x27;s privileges.</td></tr><tr><td class="v">21</td><td>Warehouse MODIFY or OPERATE outside owner/build roles</td><td><span class="sev medium">Medium</span></td><td>Resizing or stopping compute changes cost and availability for everyone.</td></tr><tr><td class="v">22</td><td>Stream on sensitive table readable without the table</td><td><span class="sev high">High</span></td><td>A stream returns the table&#x27;s changed rows, so it leaks the table.</td></tr><tr><td class="v">23</td><td>CREATE privilege on a schema held by a read-only role</td><td><span class="sev high">High</span></td><td>A read-only role that can create objects can copy data or change the schema.</td></tr><tr><td class="v">24</td><td>Person changed data or a table&#x27;s definition</td><td><span class="sev medium">Medium</span></td><td>Changes should come from the build or a pipeline&#x27;s service user, so they are reviewed and repeatable.</td></tr><tr><td class="v">25</td><td>Service user used from an interactive client</td><td><span class="sev high">High</span></td><td>A person is typing queries with the service user&#x27;s credentials: nobody can tell who did what.</td></tr><tr><td class="v">26</td><td>Admin role used to read or change data</td><td><span class="sev critical">Critical</span></td><td>Admin roles bypass the role model; data work belongs to functional roles.</td></tr><tr><td class="v">27</td><td>First access to a table in the last 7 days</td><td><span class="sev low">Low</span></td><td>New use of a table nobody expected is worth a look, most of all on sensitive data.</td></tr><tr><td class="v">28</td><td>Unusual volume on a table</td><td><span class="sev medium">Medium</span></td><td>A day far above the usual can be an export, a runaway job or misuse.</td></tr><tr><td class="v">29</td><td>Streamlit app shows its owner&#x27;s sensitive data to people who cannot read it</td><td><span class="sev high">High</span></td><td>The app runs with its owner&#x27;s rights, so everyone who can open it sees what the owner role reads, not what their own roles read.</td></tr>
 </table></div></details></section>
 
 <section id="run"><h2>Two ways to run the app</h2>
@@ -245,7 +341,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>Logs in with your own sign-in (SSO) or a key pair; behind PrivateLink, SNOWFLAKE_HOST names the private host.</li>
 <li>My access only with your own SSO login (or MY_ACCESS=1).</li>
 <li>Shows What changed.</li>
-<li>Keeps a copy of what it read for 24 hours on your computer.</li>
+<li>Keeps a copy of what it read on your computer until you read again.</li>
 <li>A read that stops halfway picks up where it stopped; a refresh runs in the background while the pages keep working.</li>
 <li>Only your own computer can open it (web and Streamlit listen on 127.0.0.1 by default).</li>
 <li>Needs Python 3.10+ and git; no Node or npm.</li>
@@ -256,7 +352,7 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>Nobody installs anything; it opens in Snowflake's web page.</li>
 <li>Same screens except My access and What changed.</li>
 <li>Owner's rights, so no My access.</li>
-<li>Memory only (24 hours), so no What changed: it needs the previous copy on disk.</li>
+<li>Memory only, so no What changed: it needs the previous copy on disk.</li>
 </ul></div>
 </div>
 <p class="key">Key: arrows = who reads with whose login</p>
@@ -264,13 +360,13 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <h3>Where the data comes from</h3>
 <div class="tblwrap"><table>
 <tr><th></th><th>Read directly (default)</th><th>Shared copy (snapshot)</th></tr>
-<tr><td>Creates in Snowflake</td><td>Nothing</td><td>Snapshot tables, 2 procedures, 3 table functions; you schedule the daily CALL yourself (no task in the repo)</td></tr>
+<tr><td>Creates in Snowflake</td><td>Nothing</td><td>12 snapshot tables, 2 procedures, 3 table functions; you schedule the daily CALL yourself (no task in the repo)</td></tr>
 <tr><td>Reads with</td><td>Your role (or app owner's role inside Snowflake)</td><td>A procedure with its owner's rights</td></tr>
 <tr><td>Best when</td><td>Trying it, or objects can't be created</td><td>A team wants one shared, scheduled copy and low-rights viewers</td></tr>
 </table></div>
 <ul><li>With only a warehouse role you see only your own access.</li>
 <li>With read rights on the whole account you see everyone.</li></ul>
-<p class="src">README.md:11-12, 72, 107-112, 120, 156, 181-196, 228-233, 238, 251, 289-298 · sql/2_snapshot.sql:1 · CLAUDE.md:9, 33-36 · server.py:126-143 · README.html:528</p></section>
+<p class="src">README.md:85-128, 271-303 · sql/2_snapshot.sql:1 · CLAUDE.md:8-26, 30-44 · server.py:273-291 (mine_off)</p></section>
 
 <section id="no-app"><h2>Answers without the app</h2>
 <div class="strip"><div class="s">Person with a question</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s e">Snowflake's SQL page or notebook</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s d">Snowflake account history (read only)</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s">Answer table</div></div>
@@ -299,12 +395,12 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <div class="lbl2">IN</div><div class="res">Question 5, who can use <code>SALES.CORE.TBL_CUSTOMER</code>, privilege <code>SELECT</code> (read)<br>Plain: use Snowflake's privilege name; <code>READ</code> gives 0 rows, empty <code>''</code> = any (28 rows).</div>
 <div class="lbl2">OUT (3 of 12 rows)</div>
 <table><tr><td>ANALYST_01</td><td>via GRP_ANALYSTS &gt; F_ANALYST &gt; T_SALES_CORE_READ · 1 path</td></tr><tr><td>ENGINEER_01</td><td>via F_ANALYST &gt; T_SALES_CORE_READ · 3 paths (shortest shown)</td></tr><tr><td>F_ANALYST</td><td>a role, not a person · T_SALES_CORE_READ · 1 path</td></tr></table>
-<p class="src">access_queries/README.md:25, 33-36, 113-117, 139-145 · 5_object_users.sql on access.fake(), DuckDB: SELECT 12 rows, '' 28, READ 0 · run 2026-11-10</p></div></div>
+<p class="src">access_queries/README.md:25, 33-36, 117-121, 143-149 · 5_object_users.sql on access.fake(), DuckDB: SELECT 12 rows, '' 28, READ 0 · run 2026-11-30</p></div></div>
 <h3>When to use which</h3>
 <div class="tblwrap"><table>
 <tr><th>Need</th><th>Use</th></tr>
 <tr><td>A quick answer, no install, or the app is not allowed</td><td>The 5 queries in Snowflake's SQL page or notebook</td></tr>
-<tr><td>Browse a picture of the paths, ask "what if", run the 29 checks</td><td>The app</td></tr>
+<tr><td>Browse a picture of the paths, try a change plan, run the 29 checks</td><td>The app</td></tr>
 <tr><td>Both</td><td>Same answers; start with the queries, open the app when you need the picture or the checks</td></tr>
 </table></div>
 <h3>Limits</h3>
@@ -313,20 +409,20 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>Only grants on that exact table count; ask again for its schema or database.</li>
 <li>Future grants are not included; no masking or row rules.</li>
 </ul>
-<p class="src">access_queries/README.md:3-4, 17-36, 85-118 · test_queries.py</p></section>
+<p class="src">access_queries/README.md:3-4, 17-36, 85-119 · test_queries.py</p></section>
 
 <section id="read-only"><h2>Read-only promise</h2>
 <div class="two">
 <div class="card does"><h3>Does</h3><ul>
 <li>Reads permissions, users, labels, hiding (masking) rules, query history.</li>
 <li>May run the snapshot procedure that fills its own copy tables (shared-copy mode).</li>
-<li>Keeps a local copy for a day.</li>
+<li>Keeps a local copy until it reads again; inside Snowflake nothing is kept on disk.</li>
 </ul></div>
 <div class="card never"><h3>Never</h3><ul>
 <li>Runs GRANT, REVOKE, CREATE, ALTER or DROP.</li>
 <li>Reads business data.</li>
 <li>Stores passwords.</li>
-<li>Applies a "what if" or a fix.</li>
+<li>Applies a change plan or a fix.</li>
 </ul></div>
 </div>
 <p class="key">Key: left = allowed · right = never</p>
@@ -338,13 +434,13 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>CSV downloads cannot run spreadsheet formulas: a cell starting with = + - @ is marked as text.</li>
 <li>The queries without the app also only read Snowflake's account history.</li>
 </ul>
-<p class="src">test_server.py:322-342 test_read_only · README.md:22, 350 · CLAUDE.md:6, 9-13, 15, 24, 63 · access_queries/README.md:4, 90</p></section>
+<p class="src">test_server.py:661-704 test_read_only · README.md:24 · CLAUDE.md:6-14, 48-49 · access_queries/README.md:4, 90</p></section>
 
 <section id="risks"><h2>Costs and risks</h2>
 <h3>Top 3 risks</h3>
 <ol>
 <li><b>Answers can be a few hours old.</b><ul>
-<li>What: data as of the last read, plus up to ~2 h Snowflake delay; kept 24 h.</li>
+<li>What: data as of the last read, plus up to ~2 h Snowflake delay; kept until you read again.</li>
 <li>Impact: a just-removed permission may still show.</li>
 <li>Fix: Read Snowflake again (direct), or Rebuild snapshot (shared copy).</li>
 <li>Snowflake's own delay of up to ~2 h remains either way.</li></ul></li>
@@ -359,24 +455,38 @@ summary { cursor:pointer; font-weight:600; font-size:14px; padding:4px 0; }
 <li>Impact: a wrong finding gets acted on.</li>
 <li>Fix: review before acting; unclear hiding rules show "unknown".</li></ul></li>
 </ol>
-<p class="src">README.html:165, 713 · README.md:118, 120, 235, 251</p>
+<p class="src">README.md:146, 271-283 · CLAUDE.md:84-85</p>
 <details><summary>Costs</summary>
 <div class="tblwrap"><table>
 <tr><th>Item</th><th>What it is</th><th>Source</th></tr>
-<tr><td>Snowflake compute</td><td>Reads run on a warehouse (Snowflake compute, SNOWFLAKE_WAREHOUSE); amount: Not defined in source — confirm with owner</td><td class="v">README.md:153</td></tr>
-<tr><td>Setup in Snowflake</td><td>Read directly: nothing created. Shared copy: snapshot tables, 2 procedures, 3 table functions; you schedule the daily CALL (no task in the repo)</td><td class="v">README.md:109, 251 · sql/2_snapshot.sql:1</td></tr>
-<tr><td>Install effort</td><td>Laptop: Python 3.10+ and git; no Node or npm. Inside Snowflake: none for viewers</td><td class="v">README.md:72, 122, 268</td></tr>
-<tr><td>Licence</td><td>MIT or Apache-2.0</td><td class="v">README.md:408-411</td></tr>
+<tr><td>Snowflake compute</td><td>Reads run on a warehouse (Snowflake compute, SNOWFLAKE_WAREHOUSE); amount: Not yet defined — owner to decide</td><td class="v">README.md:209-240</td></tr>
+<tr><td>Setup in Snowflake</td><td>Read directly: nothing created. Shared copy: 12 snapshot tables, 2 procedures, 3 table functions; you schedule the daily CALL (no task in the repo)</td><td class="v">README.md:284-303 · sql/2_snapshot.sql:1</td></tr>
+<tr><td>Install effort</td><td>Laptop: Python 3.10+ and git; no Node or npm. Inside Snowflake: none for viewers</td><td class="v">README.md:148-158</td></tr>
+<tr><td>Licence</td><td>MIT or Apache-2.0</td><td class="v">README.md:497-499</td></tr>
 </table></div></details></section>
 
-<section id="decision"><h2>Decision needed</h2>
+<section id="decision"><h2>Known issues, assumptions, and decisions needed</h2>
+<h3>Known issues</h3>
 <ul>
-<li>Choose how the team runs it: laptops (default) or inside Snowflake.</li>
-<li>Choose the data source: read directly (nothing created) or a shared copy.</li>
-<li>A shared copy needs a daily refresh you schedule; the repo has none.</li>
-<li>Choose the reading role: wider read rights show the whole account, faster.</li>
-<li>Choose whether auditors get the queries without the app.</li>
-<li>Who approves these choices: Not defined in source — confirm with owner.</li>
+<li><b>Confirmed.</b> Without read rights on the whole account, query history is read one day at a time and cut at 10,000 queries a day; the page notes it. A busy day then looks smaller than it was.</li>
+<li><b>Confirmed.</b> Tests and web bundle rebuilds are run by hand: the repo has no automated pipeline. A stale bundle is caught by a test, but only when someone runs it.</li>
+<li><b>Not verified.</b> The ready queries and the table functions are tested on fake data only. A real account may refuse the table functions (the setup then skips them).</li>
+<li><b>Not verified.</b> Where a Streamlit app created from a stage or repository keeps its files is read from columns that are not yet checked on a real account; that one field can stay empty.</li>
+<li><b>Confirmed.</b> An older setup has no app table: the app page then shows no runtime line, until the setup script is run again.</li>
 </ul>
-<p class="src">README.md:107-112, 228-233, 251, 289 · sql/2_snapshot.sql:1 · access_queries/README.md:3-4</p></section>
-</main></body></html>
+<h3>Assumptions</h3>
+<ul>
+<li>The change team applies every fix through infrastructure as code; hand-made changes are removed again.</li>
+<li>The reading role can see the whole account; with less, answers cover only what it sees and say so.</li>
+</ul>
+<h3>Decisions needed</h3>
+<ul>
+<li><b>How the team runs it:</b> laptops (default, recommended) or inside Snowflake. Waiting keeps laptops; inside Snowflake there is no My access and no What changed.</li>
+<li><b>Data source:</b> read directly (nothing created, recommended to start) or a shared copy. Waiting keeps the direct read.</li>
+<li><b>Refresh of a shared copy:</b> the team schedules the daily CALL; the repo has no task. Without it the copy ages until someone presses Rebuild.</li>
+<li><b>Reading role:</b> wider read rights show the whole account, faster. With a narrow role the answers stay incomplete.</li>
+<li><b>Auditors:</b> give them the queries without the app, or not. Waiting means they ask the team for every answer.</li>
+<li>Who approves these choices: Not yet defined — owner to decide.</li>
+</ul>
+<p class="src">sql/1_setup.sql:546-579 (usage), 868-890 (app_info) · access.py:1147-1169 (app_info) · README.md:85-128, 284-303 · sql/2_snapshot.sql:1 · access_queries/README.md:3-4</p></section>
+</main><!--layout--><script>function o(){var t=location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='DETAILS')t.open=true}addEventListener('hashchange',o);o()</script><!--/layout--></body></html>
