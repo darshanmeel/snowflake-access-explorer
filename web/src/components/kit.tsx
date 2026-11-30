@@ -73,6 +73,23 @@ export function FilterChips({ items, value, onPick, label }: { items: FilterItem
   );
 }
 
+const KINDS = [["read", "Read"], ["dml", "DML"], ["ddl", "DDL"], ["execute", "Execute"]] as const;
+const KIND_HELP: Record<string, string> = { read: "SELECT, REFERENCES", dml: "INSERT, UPDATE, DELETE, TRUNCATE", ddl: "OWNERSHIP, CREATE, MODIFY, APPLY", execute: "procedures, functions, tasks" };
+
+/** The access-kind filter (kinds=read,dml,...): any combination, none picked = all. The same on every page that has it. */
+export function KindChips({ value, onPick }: { value?: string | null; onPick: (v: string | null) => void }) {
+  const on = new Set((value ?? "").split(",").filter(Boolean));
+  const flip = (k: string) => { const n = new Set(on); if (n.has(k)) n.delete(k); else n.add(k); onPick(KINDS.map(([x]) => x).filter((x) => n.has(x)).join(",") || null); };
+  return (
+    <div className="ae-seg2" role="group" aria-label="Access kind">
+      <button type="button" aria-pressed={!on.size} className={on.size ? "" : "on"} onClick={() => onPick(null)}>All</button>
+      {KINDS.map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={on.has(k)} className={on.has(k) ? "on" : ""} title={KIND_HELP[k]} onClick={() => flip(k)}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
 /** Filter chips · search · toggles · CSV, the same on every list. */
 export function ListToolbar({ children, search, onSearch, onCsv }: {
   children?: ReactNode; search?: string; onSearch?: (s: string) => void; onCsv?: () => void;

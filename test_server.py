@@ -146,6 +146,21 @@ def test_paged():
     assert own["total"] and all(o["level"] in ("own", "admin") for o in own["objects"])
     grp = js("/api/access?user=SVC_DEPLOY&group=schema")
     assert sum(grp["groups"].values()) == grp["total"]
+    # access kinds: any combination; execute brings what they can run into the list
+    kinds = lambda xs, ks: {a.access_kind(pv, o["type"]) for o in xs for pv in o["privileges"]} & ks
+    rd = js("/api/access?user=SVC_DEPLOY&kinds=read&limit=500")
+    dml = js("/api/access?user=SVC_DEPLOY&kinds=dml&limit=500")
+    both = js("/api/access?user=SVC_DEPLOY&kinds=read,dml&limit=500")
+    assert 0 < rd["total"] <= both["total"] <= rd["total"] + dml["total"] and dml["total"] < d["total"]
+    assert all(kinds([o], {"dml"}) for o in dml["objects"])
+    ex = js("/api/access?user=SVC_DEPLOY&kinds=execute&limit=500")
+    assert all(o["category"] in ("data", "runnable") and kinds([o], {"execute"}) for o in ex["objects"])
+    w, wd = js("/api/who?name=SALES.CORE.TBL_CUSTOMER"), js("/api/who?name=SALES.CORE.TBL_CUSTOMER&kinds=ddl")
+    assert wd["kinds"] == ["ddl"] and wd["shown"]["people"] < w["shown"]["people"]
+    ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
+    assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
+    ck = js("/api/check?name=SVC_DEPLOY&obj=SALES.CORE.TBL_CUSTOMER")
+    assert {x["kind"] for x in ck["held"] if x["privilege"] in ("SELECT", "INSERT", "OWNERSHIP")} <= {"read", "dml", "ddl"}
     cv = get("/api/access.csv?user=SVC_DEPLOY&filter=own").text.strip().splitlines()
     assert len(cv) == own["total"] + 1 and "Findings" in cv[0]
 

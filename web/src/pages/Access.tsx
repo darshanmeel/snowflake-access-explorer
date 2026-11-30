@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import type { AccessObject, AccessPage, ListItem, RolePage } from "../api/types";
-import { Card, Figs, Tabs, EmptyState, FilterChips, FindingChip, IdentityCard, ListToolbar, Pager, Toggle } from "../components";
+import { Card, Figs, Tabs, EmptyState, FilterChips, FindingChip, KindChips, IdentityCard, ListToolbar, Pager, Toggle } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { ActivityTab } from "./Activity";
 import { ChangeFeed } from "./Changes";
@@ -71,7 +71,7 @@ function Body({ d }: { d: AccessPage }) {
   useEffect(() => { const t = setTimeout(() => setSq2(hq), 250); return () => clearTimeout(t); }, [hq]);
   const hs = useApi<AccessPage>(sq2 ? "access" : null, { ...subjectOf(c), hq: sq2 });
   const heat = sq2 ? hs.data ?? d : d;
-  useEffect(() => setPage(0), [lvl, sq, usage, group, sort, cell, otype, rest]);
+  useEffect(() => setPage(0), [lvl, sq, usage, group, sort, cell, otype, rest, c.params.kinds]);
   const w = d.who, n = d.counts, tb = n.tables ?? { read: n.read, change: n.change, own: n.own, clear: n.sensitive }, nm = n.names ?? { clear: [], change: [], schemas: [] }, user = w.kind === "user";
   const adm = d.admin_roles ?? [], adminRole = !user && adm.includes(w.name); // admin role links are dropped: zero would read as safe
   useEffect(() => { if (c.view === "shared") remember({ page: user ? "user" : "role", id: w.id, label: w.name }); }, [w.id, user, w.name, c.view]);
@@ -81,7 +81,7 @@ function Body({ d }: { d: AccessPage }) {
   const keys = ["overview", "summary", "privs", "detail", "runs", "history", "activity", ...(user ? [] : ROLE_PARTS)];
   const show = keys.includes(part) ? part : c.params.filter ? "overview" : "detail"; // the graph first, the long lists on their own tabs
   // the list is filtered, sorted and paged on the server: a big user has 100k+ objects
-  const ask = { ...subjectOf(c), filter: lvl === "all" ? null : lvl, q: sq || null, usage: usage ? "1" : null, group: group === "none" ? null : group,
+  const ask = { ...subjectOf(c), filter: lvl === "all" ? null : lvl, kinds: c.params.kinds ?? null, q: sq || null, usage: usage ? "1" : null, group: group === "none" ? null : group,
     sort: sort === "risk" ? null : sort, otype: otype || null, short: "1", more: rest ? "1" : null, cell: cell?.schema, min: cell?.min, offset: page ? String(page * d.limit) : null };
   const first = Object.entries(ask).every(([k, v]) => v == null || k === "view" || k === "user" || k === "role" || k === "short");
   const l = useApi<AccessPage>(first ? null : "access", ask);
@@ -97,11 +97,12 @@ function Body({ d }: { d: AccessPage }) {
   const all = lvl === "all" && !q && !otype && !cell && !usage && !rest ? list.total : 0; // stages, streams, tasks: in the list, not tables or views
   const objects_ = (
       <Card title={tagsOff || !tb.clear ? (user ? "What they can access" : "What it opens") : `${tb.clear.toLocaleString("en-US")} of ${tb.read.toLocaleString("en-US")} show sensitive columns in clear`}>
-        <details className="ae-filter" open={lvl !== "all" || !!q || usage || group !== "none" || !!otype || !!cell || undefined}><summary>Filter, group, CSV</summary>
+        <details className="ae-filter" open={lvl !== "all" || !!c.params.kinds || !!q || usage || group !== "none" || !!otype || !!cell || undefined}><summary>Filter, group, CSV</summary>
         <ListToolbar search={q} onSearch={setQ} onCsv={() => saveCsv("access.csv", { ...ask, offset: null }, `${w.name}_access.csv`)}>
           <FilterChips label="Filter by access" value={lvl} onPick={setLvl} items={[
             { key: "all", label: "All", count: list.data }, { key: "read", label: "Read only" }, { key: "change", label: "Can change" },
             { key: "own", label: "Owns" }, { key: "multi", label: "More than one way" }]} />
+          <KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v })} />
           <Toggle label={`Show ${n.usage} database/schema USAGE grants`} on={usage} onPick={setUsage} />
           <Sel label="Type" value={otype} onPick={setOtype}
             options={[["", "Every type"], ...(list.types ?? d.types ?? []).map((t): [string, string] => [t.type, `${t.type.toLowerCase()} (${t.n})`])]} />

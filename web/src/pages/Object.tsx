@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import type { ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, GroupedGrantees, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
 import { ActivityTab, UseLine } from "./Activity";
@@ -29,7 +29,7 @@ export function ObjectPageView() {
   // a big object sends the first people matching the search (wq), plus the person picked (as, sel)
   const none = !admin && !c.params.name && c.view === "shared"; // nothing picked yet
   const s = useApi<WhoPage>(none ? null : "who", { view: c.view, builtin: c.params.builtin, ...(admin ? { preset: "admin" } : { name: c.params.name ?? "" }),
-    q: c.params.wq, st: c.params.st, as: c.params.as, sel: c.params.sel });
+    q: c.params.wq, st: c.params.st, as: c.params.as, sel: c.params.sel, kinds: c.params.kinds });
   const id = s.data?.object.id ?? c.params.name ?? "";
   const types = useApi<{ items: ListItem[] }>("list", { what: "types", view: c.view, builtin: c.params.builtin });
   const type = c.params.type || undefined; // narrows the Object search only
@@ -244,29 +244,36 @@ function List({ d, only }: { d: WhoPage; only: "trace" | "table" }) {
   const used = (x: WhoPerson) => (x.queries == null ? null : groupOf(x)?.queries ?? x.queries);
   const clear = (x: WhoPerson) => x.columns.filter((k) => k.state !== "masked").map((k) => k.column);
   const list2 = [...list.filter((x) => x.level !== "admin"), ...list.filter((x) => x.level === "admin")];
+  const mates = sel && !roles ? groupOf(sel)?.names : undefined; // the picked row stands for a group: name them all
+  const on = (x: WhoEntry) => sel?.name === x.name || (!!mates && mates[0] === x.name);
   if (only === "trace") return (
-      <Card title={roles ? "Pick a role to see how it gets in" : "Pick a person to see how they get in"}>
+      <Card title={roles ? "Pick a role to see how it gets in" : "Pick a person to see how they get in"}
+        right={<KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v, sel: null })} />}>
         <div className="ae-who2">
           <ul className="ae-who2-list" aria-label={roles ? "Roles" : "People"}>
             {list2.slice(0, 40).map((x) => (
-              <li key={x.name}><button type="button" aria-pressed={sel?.name === x.name} className={sel?.name === x.name ? "on" : ""} onClick={() => pick(x.name)}>
+              <li key={x.name}><button type="button" aria-pressed={on(x)} className={on(x) ? "on" : ""} onClick={() => pick(x.name)}>
                 <span className="ae-mono">{label(x)}</span><span className={`ae-lvl ae-lvl-${x.level}`}>{TITLE[x.level]}</span></button></li>
             ))}
             {list.length > 40 && <li className="ae-muted">+{(list.length - 40).toLocaleString("en-US")} more on the Who tab</li>}
           </ul>
-          {sel ? <How e={sel} d={d} role={roles} onOpen={o.open} /> : <p className="ae-muted">Nobody reaches it.</p>}
+          {sel ? <div>
+            {mates && <div className="ae-who2-mates"><span className="ae-muted">{mates.length.toLocaleString("en-US")} people on this route, the same way in (pick one for their path):</span>
+              <NameList items={mates.map((m) => ({ key: m, label: m === sel.name ? `${m} (shown)` : m }))} max={5} onOpen={pick} /></div>}
+            <How e={sel} d={d} role={roles} onOpen={o.open} /></div> : <p className="ae-muted">Nobody reaches it.</p>}
         </div>
       </Card>
   );
   return (
     <>
       <Card title={roles ? `All ${n.roles.toLocaleString("en-US")} roles, side by side` : `All ${n.people.toLocaleString("en-US")}, side by side`}>
-        <Fold label="People or roles, status, search" on={roles || !!d.st || !!q || !!c.params.same}>
+        <Fold label="People or roles, status, access kind, search" on={roles || !!d.st || !!q || !!c.params.same || !!c.params.kinds}>
           <div className="ae-row">
             <FilterChips label="Show" value={roles ? "roles" : "people"} onPick={(k) => c.set({ by: k === "roles" ? k : null, sel: null })}
               items={[{ key: "people", label: "People", count: n.people }, { key: "roles", label: "Roles", count: n.roles }]} />
             {!roles && n.people > 0 && <FilterChips label="People" value={d.st} onPick={(k) => c.set({ st: k || null, sel: null })}
               items={[{ key: "", label: "Everyone", count: n.people }, ...STATES.filter(([k]) => n.states[k]).map(([key, l]) => ({ key, label: l, count: n.states[key] ?? 0 }))]} />}
+            <KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v, sel: null })} />
           </div>
           <ListToolbar search={q} onSearch={setQ}>
             {!roles && <Toggle label="Group people with the same path" on={same} onPick={(v) => c.set({ same: v ? "1" : "0" })} />}

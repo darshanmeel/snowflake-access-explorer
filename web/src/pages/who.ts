@@ -43,7 +43,7 @@ export function stepsOf(e: WhoEntry, kinds: Record<string, string>, disabled = f
 
 /** "12 people via PUBLIC", "ENGINEER_01 via F_ENGINEER". */
 export function sameLabel(names: string[], route: string[]): string {
-  const via = route[0] ?? "";
+  const via = route[0] ?? "", holder = route.length > 2 ? route[route.length - 2] : via; // the route ends at the object
   const who = names.length === 1 ? names[0] : `${names.length} people`;
-  return via ? `${who} via ${via === "PUBLIC" ? "PUBLIC (everyone)" : via}` : who;
+  return via ? `${who} via ${via === "PUBLIC" ? "PUBLIC (everyone)" : via}${holder !== via ? ` → ${holder}` : ""}` : who;
 }

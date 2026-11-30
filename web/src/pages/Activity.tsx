@@ -7,7 +7,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive } from "../api/types";
-import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, NameList, Pager } from "../components";
+import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, Pager } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
 
@@ -63,7 +63,7 @@ const initials = (n?: string | null) => { const w = (n ?? "").split(/[_\s.]+/).f
 
 export function ActivityTab({ what, name, user }: { what: "object" | "user" | "role"; name: string; user?: string }) {
   const c = useApp();
-  const s = useApi<ActivityPage>("activity", { view: c.view, builtin: c.params.builtin, [what === "object" ? "name" : what]: name, as: user, focus: c.params.afocus });
+  const s = useApi<ActivityPage>("activity", { view: c.view, builtin: c.params.builtin, [what === "object" ? "name" : what]: name, as: user, focus: c.params.afocus, kinds: c.params.kinds });
   return <Load s={s}>{(d) => <>{d.user && <Only d={d} />}<Activity d={d} /></>}</Load>;
 }
 
@@ -81,7 +81,7 @@ function Only({ d }: { d: ActivityPage }) {
 /** One line for the "Access for" strip: what this person did on the object in the activity window. */
 export function UseLine({ name, user }: { name: string; user: string }) {
   const c = useApp();
-  const s = useApi<ActivityPage>(user ? "activity" : null, { view: c.view, builtin: c.params.builtin, name, as: user });
+  const s = useApi<ActivityPage>(user ? "activity" : null, { view: c.view, builtin: c.params.builtin, name, as: user, kinds: c.params.kinds });
   const d = s.data;
   if (!d || d.what === "warehouse") return null;
   if (!d.available) return <span className="ae-muted" title={d.reason ?? ""}>Use: –</span>;
@@ -170,7 +170,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   return (
     <SectionSql.Provider value={secSql}>
     <div className="ae-log">
-      {periods}
+      <div className="ae-row">{periods}<KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v })} /></div>
       {d.note && <Banner title="Activity partly read" lines={[d.note]} />}
       {rows.length < (d.total ?? 0) && <Banner tone="warn" title={`Detail uses the ${fmt(rows.length)} busiest of ${fmt(d.total!)} rows`}
         lines={["Off-hours, who touched what, hours, the matrix, clients and the object detail count only these rows, so quiet use (often the odd-hours rows) may be missing. Moving the business time recounts the days from them too. The DDL list has every change."]} />}

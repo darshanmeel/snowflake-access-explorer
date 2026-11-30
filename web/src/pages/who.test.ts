@@ -20,6 +20,6 @@ describe("who has access", () => {
   });
   it("names a group of people with the same route", () => {
     expect(sameLabel(["A", "B", "C"], ["PUBLIC", "WH"])).toBe("3 people via PUBLIC (everyone)");
-    expect(sameLabel(["A"], ["F_X", "T_Y", "WH"])).toBe("A via F_X");
+    expect(sameLabel(["A"], ["F_X", "T_Y", "WH"])).toBe("A via F_X → T_Y");
   });
 });

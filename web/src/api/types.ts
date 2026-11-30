@@ -701,7 +701,7 @@ export interface CheckPage {
   layers: { step: string; ok: boolean; result: string; reason: string }[] | null;
   roles_count: number;
   ask_priv: string;
-  held: { privilege: string; held: boolean }[];
+  held: { privilege: string; held: boolean; kind: "read" | "dml" | "ddl" | "execute" | null }[]; // kind: the access-kind chips
   usage: { type: "DATABASE" | "SCHEMA"; name: string; held: boolean }[]; // USAGE Snowflake checks before the privilege
   inside: Inside | null; // a database or schema: the tables and views in it
   lanes: { path: Path; privileges: string[] }[];

@@ -2219,6 +2219,25 @@ def priv_cat(pv, kind=""):
     return c if c in ("read", "write") else "manage"
 
 
+KINDS = ("read", "dml", "ddl", "execute")  # the access-kind filter on Access, An object and Activity
+
+
+def access_kind(pv, kind=""):
+    """read | dml (changes rows) | ddl (owns, creates or alters) | execute (runs a function, procedure or task), else
+    None (USAGE on a container or warehouse, a role held): the access-kind filter."""
+    return {"read": "read", "write": "dml", "own": "ddl", "manage": "ddl", "execute": "execute"}.get(priv_cat(pv, kind))
+
+
+def act_kind(action, query_type):
+    """The access kind of an ACTIVITY row: a CALL is execute, else its action (READ, WRITE, DDL)."""
+    return "execute" if (query_type or "").upper() == "CALL" else {"READ": "read", "WRITE": "dml", "DDL": "ddl"}.get(action)
+
+
+def kinds_of(v):
+    """The access kinds a page asks for (kinds=read,dml): a set, empty = all."""
+    return {k for k in (v or "").split(",") if k in KINDS}
+
+
 LEVELS = ("names", "read", "change", "own", "admin")  # access ladder, low to high power
 RUN_TYPES = {"WAREHOUSE", "FUNCTION", "PROCEDURE", "TASK", "PIPE", "ALERT", "COMPUTE POOL", "INTEGRATION", "NOTEBOOK",
              "STREAMLIT", "SEQUENCE"}
@@ -6277,10 +6296,11 @@ def client_label(c):
     return CLIENTS.get(c, c) if c else "–"
 
 
-def activity(name, what, user=None):
+def activity(name, what, user=None, kinds=frozenset()):
     """Activity tab: name's table use over ACTIVITY_DAYS up to the snapshot. what: object | user | role | app (the
     queries a Streamlit app ran for its viewers) | scope (a database or schema: every object in it, and every query an
-    app in it ran); user: only that user's use (the object page's "Access for").
+    app in it ran); user: only that user's use (the object page's "Access for"); kinds: only rows of those access
+    kinds (act_kind), empty = all.
     dict(first, last (days), daily [queries per day, oldest first], by {user|role|client|type|object: [dict(key, read,
     write, ddl, last, daily)], most first}, rows [one per user, role, client, object, statement and action: queries, days,
     first_day, last, daily, hours (weekday queries per UTC hour, 24), weekend (queries on Saturday or Sunday),
@@ -6306,6 +6326,8 @@ def activity(name, what, user=None):
             continue
         likely = not inside(x)
         if likely and not app_owner_run(x, own):
+            continue
+        if kinds and act_kind(x["ACTION"], x["QUERY_TYPE"]) not in kinds:
             continue
         if what == "app" and app_self(name, x["OBJECT_NAME"]):
             housekeeping += int(x["QUERIES"] or 0)

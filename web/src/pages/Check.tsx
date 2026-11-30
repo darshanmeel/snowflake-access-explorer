@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApi } from "../api/client";
 import type { CheckPage, Inside, ListItem, Path, Refs } from "../api/types";
-import { NameList, Fold, Banner, Card, CodeOutput, DataTable, EmptyState, FilterChips, MiniBar, Pager, Tabs } from "../components";
+import { NameList, Fold, Banner, Card, CodeOutput, DataTable, EmptyState, FilterChips, KindChips, MiniBar, Pager, Tabs } from "../components";
 import { apiParams, useApp, useOpen } from "../ctx";
 import { accessLines, cutLabel, cutTexts, cutWhatIf, needOf, nearestNote, nearestTitle, pickSubject, subjectIn, subjectLink, usedAnyway, verdictLine, warehouseNote } from "./verdict";
 import { BuiltinNote, col, CutBanner, GraphCard, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag } from "./common";
@@ -44,7 +44,9 @@ function Body({ d }: { d: CheckPage }) {
   const c = useApp();
   const show = c.params.show ?? "answer";
   const [all, setAll] = useState(false); // the privileges not held too
-  const lacks = d.held.filter((p) => !p.held && p.privilege !== d.priv).length;
+  const ks = (c.params.kinds ?? "").split(",").filter(Boolean);
+  const held = ks.length ? d.held.filter((p) => p.kind && ks.includes(p.kind)) : d.held;
+  const lacks = held.filter((p) => !p.held && p.privilege !== d.priv).length;
   const tabs = [
     ...(d.inside ? [{ key: "inside", label: "Inside", count: d.inside.total }] : []),
     { key: "answer", label: "Answer" },
@@ -72,10 +74,11 @@ function Body({ d }: { d: CheckPage }) {
             <UsedLine d={d} />
           </div>
         </div>
-        <Fold label="Privileges held, warehouses">
+        <Fold label="Privileges held, warehouses" on={!!c.params.kinds}>
         {d.verdict !== "na" && <WarehouseLine d={d} />}
+        <KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v })} />
         <ul className="ae-privrow" aria-label={`Privileges on ${d.object}`}>
-          {(all ? d.held : d.held.filter((p) => p.held || p.privilege === d.priv)).map((p) => (
+          {(all ? held : held.filter((p) => p.held || p.privilege === d.priv)).map((p) => (
             <li key={p.privilege} className={p.held ? "on" : ""}>
               <span aria-hidden>{p.held ? "✓" : "✕"}</span>{p.privilege}<span className="ae-sr">{p.held ? " held" : " not held"}</span>
             </li>

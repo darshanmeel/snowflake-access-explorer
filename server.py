@@ -1649,7 +1649,7 @@ def group_of(o, by):
 
 def access_list(p, objs):
     """The Access list entries the page asks for: data (usage=1: with database / schema USAGE), filter=read|change|own|
-    multi, q= in the name, otype= one object type, cell=<schema>&min=read|change|own|sensitive (a heat cell), sort=risk|name, group=schema|type
+    multi, kinds=read,dml,ddl,execute (any privilege of those access kinds; execute adds what they can run), q= in the name, otype= one object type, cell=<schema>&min=read|change|own|sensitive (a heat cell), sort=risk|name, group=schema|type
     (kept together, in that order)."""
     lvl, q, cell, low = p.get("filter", "all"), p.get("q", "").lower(), p.get("cell", ""), p.get("min", "")
     otype = p.get("otype", "")
@@ -1660,7 +1660,10 @@ def access_list(p, objs):
         and (not q or q in x["object"].lower()) and (not otype or x["type"] == otype) \
         and (not cell or (group_of(x, "schema") == cell and (x["sensitive"] if low == "sensitive" else step(x, low))))
     plain = lambda x: usage or lvl != "all" or q or otype or cell or p.get("more") or p.get("offset") or (not x["label"] and x["type"] not in ("SCHEMA", "DATABASE"))
-    xs = [x for x in objs if (x["category"] == "data" or (usage and x["category"] == "names")) and keep(x)]
+    ks = a.kinds_of(p.get("kinds"))
+    cats = {"data"} | ({"names"} if usage else set()) | ({"runnable"} if "execute" in ks else set())
+    xs = [x for x in objs if x["category"] in cats and keep(x)
+          and (not ks or any(a.access_kind(pv, x["type"]) in ks for pv in x["privileges"]))]
     if p.get("short"):  # the page's first list: tables, views and the like; schemas and future grants with more=1
         xs = [x for x in xs if plain(x)]
     if p.get("sort") == "name":
@@ -2602,8 +2605,11 @@ def who_page(p, view):
     q = p.get("q", "").lower()
     st = p.get("st") if p.get("st") in ("active", "dormant", "disabled", "service") else ""  # people: before the cap
     state = {e["name"]: e["state"] for e in x["people"]}
-    ok = lambda n: q in n.lower() and (not st or state.get(n) == st)
-    hit = lambda e: q in e["name"].lower()
+    ks, typ = a.kinds_of(p.get("kinds")), a.kinds.get(x["o"], "")
+    kind_ok = lambda e: not ks or any(a.access_kind(pv, typ) in ks for pv in e.get("privileges") or [])
+    has = {e["name"] for e in x["people"] if kind_ok(e)}
+    ok = lambda n: q in n.lower() and (not st or state.get(n) == st) and n in has
+    hit = lambda e: q in e["name"].lower() and kind_ok(e)
     du = None if view == "shared" else (a.users[0] if a.users else None)  # shared: nobody until one is picked
     every = [g | dict(names=[n for n in g["names"] if ok(n)]) for g in x["groups"]]
     every = [g for g in every if g["names"]]
@@ -2618,7 +2624,7 @@ def who_page(p, view):
     o, ps = x["o"], a.policies_of(x["o"]) if x["o"] else None
     by_role = bool(o and view == "shared" and a.is_data(a.kinds[o]) and (ps["rows"] or ps["columns"] or a.sensitive_cols(o)))  # object_page's sees
     return dict(view=view, object=x["head"], by_role=by_role, risks=object_risks(x["o"]) if x["o"] else None, people=sent, roles=roles[:MAX_WHO] + sel, groups=groups,
-                shown=dict(people=len(people), roles=len(roles), groups=len(every)), st=st,
+                shown=dict(people=len(people), roles=len(roles), groups=len(every)), st=st, kinds=sorted(ks, key=a.KINDS.index),
                 used=None if x["used"] is None else dict(days=a.ACTIVITY_DAYS, total=len(x["used"]), rows=x["used"][:MAX_WHO],
                                                          users=len({r["user"] for r in x["used"]})),
                 app=x["app"], counts=x["counts"], columns=x["columns"], default_user=du,
@@ -2692,6 +2698,8 @@ def check_page(p, view):
         if p.get("priv") == "USAGE":
             r |= container_usage(r, p.get("focus"))
     has = {x["privilege"] for x in r["held"] if x["held"]}
+    for x in r["held"]:
+        x["kind"] = a.access_kind(x["privilege"], r["type"])  # the page's access-kind chips
     r["access"] = dict(words=a.access_words(r["type"], has) if r["verdict"] in ("yes", "partly") else "",
                        share=a.can_share(r["user"], r["subject"]["user"], r["object"]) if has else {},
                        app=a.app_rights(r["object"]) if r["type"] == "STREAMLIT" and has and view != "mine" else None,
@@ -3141,7 +3149,7 @@ def activity_page(p, view):
                admin=bool(a.admin_users().get(name)) if what == "user" else what == "role" and name in a.ADMIN)
     if not ok:
         return out
-    x = a.activity(name, what, who)
+    x = a.activity(name, what, who, a.kinds_of(p.get("kinds")))
     g, gone = a.activity_graph(name, what, x["rows"]) if what not in ("app", "scope") else (None, [])
     data = what == "object" and a.is_data(a.kinds.get(name, ""))
     return out | x | dict(
