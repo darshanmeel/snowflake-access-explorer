@@ -234,14 +234,15 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>29 automatic checks, each with fix text for the change team.</li>
 <li>Change plan shows who would lose access before anything is changed; it is a simulation and prints the text for the change team.</li>
 <li>Sensitive data view: who reads labelled columns, and which are hidden (masked).</li>
-<li>Activity tab on a table, a person or a role: who used which tables in the last 60 days, with which role and client, and how much of it outside business hours; query metadata only, never the query text. It follows the object: for a Streamlit app, who opened it and who saw data they cannot read themselves; for a database or schema, everything in it; for a warehouse, who ran queries on it and who can use it but did not.</li>
+<li>Activity tab on a table, a person or a role: who used which tables in the last 60 days, with which role and client, and how much of it outside business hours; query metadata only, never the query text. It follows the object: for a Streamlit app, who opened it and who saw data they cannot read themselves, with the app's own runtime users listed apart from people (the role each ran as and who was active the same hour) and its housekeeping queries on itself left out; for a database or schema, everything in it; for a warehouse, who ran queries on it and who can use it but did not.</li>
+<li>Access-kind chips (Read, DML, DDL, Execute, any combination) narrow the Access list, an object's people, the Activity tab and the privilege list of Can they?; none picked shows everything. Picking a group on an object ("N people via ...") names everyone in it.</li>
 <li>Activity page for the whole account: who used what in the last 7 or 30 days or the 60-day window, by person, role, client and table, with the busiest combinations and a cross table of any two.</li>
-<li>A Streamlit app's page says where it runs (compute pool or warehouse) and turns red when its owner role cannot use them, so the app fails to start or to query.</li>
+<li>A Streamlit app's page says where it runs (compute pool or warehouse) and turns red when its owner role cannot use them, so the app fails to start or to query. Its Why lists the viewer roles and the sensitive objects one per line, the first 5, then +N more.</li>
 <li>One heavy page does not hold up the others: a new page waits its turn, and a page someone left before it started is skipped.</li>
 <li>SQL behind every page and card: a <code>&lt;/&gt;</code> mark in each card's corner, the top-bar button or a right-click lists the read-only queries behind what the page shows, ready to copy and run in Snowflake with your own role; the app never runs them.</li>
 <li>Stays quick on big accounts: long tables come a page at a time (CSV still exports every row) and crowded graph boxes open on click. On a test account with 4,041 roles and 5,941 users, the access graph answers 0.29 MB instead of 52 MB.</li>
 </ul>
-<p class="src">README.md:3, 17-25 · CLAUDE.md:3, 5-27, 50-53 · server.py:4627-4647 (queue), 3101-3160 (Activity page) · access.py:6759-6770 (app runtime) · access_queries/README.md:3-4</p></section>
+<p class="src">README.md:3, 17-25 · CLAUDE.md:3, 5-27, 50-53 · server.py:4627-4647 (queue), 3109-3168 (Activity page) · access.py:6803-6814 (app runtime), 2225-2238 (access kinds) · access_queries/README.md:3-4</p></section>
 
 <section id="scenario"><h2>Example: an auditor asks who can read customer data</h2>
 <ul><li>Question: who can read the customer table <code>SALES.CORE.TBL_CUSTOMER</code>, and how? (fake data)</li></ul>

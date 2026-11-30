@@ -328,7 +328,7 @@ are listed on Sensitive data) and `cards`. `counts` (users, roles, objects, sens
 | `objuse` | Object activity at 90 days: `ok`, `notes`, `unused` (no use in 90 days), `new`, `unused_new`, `types` `[{type, buckets}]`, `nodata` (types with no history), `read_only`, `write_only` |
 | `changes` | What changed: `counts` (`all`, `gain`, `lose`, `risk`, `sensitive`) and `high` once a compare is made (Home never compares: `counts` null until then), `before`, or `reason` when no earlier snapshot is kept |
 
-### GET /api/access?view=&user=|role=&filter=&q=&otype=&usage=0&cell=&min=&hq=&sort=risk|name&group=none|schema|type&offset=0&limit=50
+### GET /api/access?view=&user=|role=&filter=&kinds=&q=&otype=&usage=0&cell=&min=&hq=&sort=risk|name&group=none|schema|type&offset=0&limit=50
 
 A person or a role (My access with `view=mine`): `who` (name, kind, type, status, last login, default role, `default_warehouse`, a role's `owner` roles, holders),
 `counts` (read, change, own, runnable, account powers, admin, sensitive, schemas, usage), `objects` (one page of the
@@ -341,7 +341,7 @@ gives it, `kids` the first of `kids_total`; `why_more`: a role's holders past th
 `admin_roles` (admin roles held; a role: itself too), `risks` (the risk strip) and `refs`. An unknown role answers
 `404`.
 
-List filters (as the list's controls): `filter=read|change|own|multi`, `q` (in the name), `otype` (one object type), `usage=1` (with database /
+List filters (as the list's controls): `filter=read|change|own|multi`, `kinds=read,dml,ddl,execute` (the access-kind chips: any combination, empty = all; a row stays when any of its privileges is of a picked kind, `a.access_kind`; `execute` also lists what they can run), `q` (in the name), `otype` (one object type), `usage=1` (with database /
 schema USAGE), `cell=<DB.SCHEMA>&min=read|change|own|sensitive` (a heat cell), `sort=name` (else riskiest first),
 `group=schema|type` (rows of a group kept together). The whole list (entries, findings, counts, heat) is worked out
 once per data set and subject; each page picks from it. `GET /api/access.csv` with the same params: every matching row.
@@ -562,7 +562,7 @@ groupGrantees`), most users first; a group lists its first 100 users (`count` al
 ```
 `GET /api/grantees.csv` with the same params: every row of the tab.
 
-### GET /api/who?view=&name=|preset=admin
+### GET /api/who?view=&name=|preset=admin&kinds=
 
 Screen 2 (page key `object`): who has access to one object, or with `preset=admin` who holds an admin role.
 `access.who_has` / `admin_access` / `same_paths` / `column_view`. `risks`: the object's risk strip
@@ -582,13 +582,15 @@ Screen 2 (page key `object`): who has access to one object, or with `preset=admi
              // used_anyway): used it in the window, no grant reaches them; first 200, never in people, counts or the CSV;
              // SYSTEM left out; null for the admin preset, in mine, or when the activity is not read
   builtin,   // a.builtin_on: {grants, roles[]} left out on the object or its database and schema; null when none
-  default_user, refs }
+  default_user, refs, kinds }   // kinds: the access kinds asked for, in order (read, dml, ddl, execute), [] = all
 ```
+`kinds=read,dml,ddl,execute` keeps the people, roles and groups with a privilege of a picked kind (`a.kinds_of`, `a.access_kind`; empty = all).
+The page names a picked group row ("N people via ...") member by member, and labels a group "via first role → holder role".
 `app` is set for a Streamlit app (else null), from `a.app_exposure`: `{owner: [roles holding OWNERSHIP], sensitive: {object: [sensitive
 columns]} (the owner reads them; `[]` = the whole object), holders: {role holding USAGE on the app: [users reaching it]},
 exposed: {user: [sensitive objects they cannot read themselves]}, runs: {warehouse, pool, runtime, source, main_file,
 missing: [its warehouse or pool the owner roles can't use]} from DESCRIBE STREAMLIT (`a.app_run`), null when not read}`. An app runs with its owner's rights, so whoever opens
-it sees what the owner role reads; rule 29 is built from the same answer. The object page shows it as a banner.
+it sees what the owner role reads; rule 29 is built from the same answer. The object page shows it as a banner; its Why lists the viewer roles and the sensitive objects one per line, the first 5, then +N more.
 A user holding an admin role is `admin` and shown by its shortest path to the admin role. 404 for an unknown name.
 
 ### GET /api/check?view=&name=|user=|role=&obj=&priv=SELECT|&do=read|change|own|any&near=1&focus=&inside=read|dml|ddl&show_in=all|can|cannot&in_q=&offset=
@@ -646,7 +648,7 @@ reaches. A change of person or role keeps the object.
   "read": {"summary": "can read: all rows, EMAIL masked", "rows": {}, "columns": [], "role_only": "..."},  // or null
   "graph": { /* Graph, focus= narrows it */ },
   "capped": [], "refs": {},
-  "held": [{"privilege": "SELECT", "held": true}],      // every privilege Snowflake has on the type; OWNERSHIP or an admin role: all
+  "held": [{"privilege": "SELECT", "held": true, "kind": "read"}],      // every privilege Snowflake has on the type; OWNERSHIP or an admin role: all; kind = read | dml | ddl | execute | null (a.access_kind): the access-kind chips
   "lanes": [{"path": ["..."], "privileges": ["SELECT"]}], "lanes_total": 2,   // a.lanes: one per distinct route (first 20)
   "cut": ["F_ENGINEER"],                                 // roles on every lane: a place to cut
   "cuts": [{"iac": "...", "sql": "...", "people": ["..."], "lost": 19, "edges": [{"grantee", "to", "priv", "user"}]}],  // a.cut_points, shared only
@@ -1069,7 +1071,7 @@ boxes and a + or crossed-out link; `privilege` is `role` for a role grant). With
 `{"new": {"High": 4, ...}, "fixed": {...}}` for the strip of new against fixed findings (`null` with `subject`). Watched
 questions are kept in the browser (localStorage `ae-watch`) and asked again through `/api/check` and `/api/who`.
 
-### GET /api/activity?view=&name=|user=|role=&as=&focus=
+### GET /api/activity?view=&name=|user=|role=&as=&focus=&kinds=
 
 Activity tab of an object (`name`), a person (`user`) or a role (`role`): use over the last `days` (60,
 `ACTIVITY_DAYS`) from `TBL_ACCESS_ACTIVITY` (ACCESS_HISTORY, QUERY_HISTORY, SESSIONS: query metadata, never query
@@ -1081,7 +1083,7 @@ database or schema: every object in it, and what its apps ran), `warehouse` (see
 null for a person or role). Producers: `a.activity(name, what, user)`, `a.activity_graph`, `a.activity_sensitive`,
 `a.query_sql`, `a.app_use`, `a.warehouse_use`, `a.mark_sensitive`; the findings are the rule 24-28 rows of `a.rule_rows`
 for the subject. `as` (object and app only) keeps one person's use: the object page's "Access for"; without it the tab
-shows all users. `available` false (with `reason`) when the data has no
+shows all users. `kinds=read,dml,ddl,execute` keeps only rows of those access kinds (`a.act_kind`: a CALL is `execute`, else READ / WRITE / DDL map to `read` / `dml` / `ddl`; empty = all). `available` false (with `reason`) when the data has no
 activity: no Enterprise edition, a snapshot made before the table existed, or My access (it reads no ACCESS_HISTORY).
 `note` says when only part of it was read.
 
@@ -1119,7 +1121,7 @@ one number per day, oldest first, ending at `last`. `rows` is one row per user, 
 and action, the first 2000 (`MAX_ACTIVITY`); `total` counts all of them. `ddl` lists the DDL rows. In a row, `days` is
 the number of active days and `first_day` the first of them; `hours` is the weekday queries per UTC hour (24 numbers),
 `weekend` the queries on a Saturday or Sunday (by the UTC day) and `weekend_hours` those per UTC hour; `dh` is `[[day index, UTC hour, queries], ...]`, from which the page moves every query to its local day and hour for the business-time slider; `kind` is the
-user's `person`, `service` or `system`; `interactive` is true for a client where people type queries (Snowsight,
+user's `person`, `service`, `system` or `app` (a container-runtime Streamlit user, `a.is_runtime`); `interactive` is true for a client where people type queries (Snowsight,
 SnowSQL, ...). The page counts off-hours from these: `work` is `WORK_HOURS` (default 7-19, local time, start inclusive,
 end exclusive, Monday to Friday), and the UI shifts it from UTC with a business-time slider (UTC-12 to UTC+14). Nothing
 off-hours is stored. `objects` has the type (`kind`, lower case, `gone` for an object no longer in the snapshot) and
@@ -1136,7 +1138,11 @@ it, which the app never runs (else null). `findings` are the rule 24-28 findings
 have `WORK_START`, `WORK_END` and `TZ_HOURS` lines for business time. The app never runs them.
 `app` is set only for a Streamlit app (else null), from `a.app_use`: `{can: {user: role holding USAGE}, opened:
 {user: {queries, last, likely}}, never: [users who can open it and did not], saw: {user: [sensitive objects they opened it for
-but cannot read themselves]}}`. Opening an app without a table query leaves no row, so `opened` only has users whose
+but cannot read themselves]}, runtime: {runtime user: {queries, last, roles[], people[]}}}`. `runtime` holds the app's own
+runtime users (`STPLATSTREAMLIT*`, or the `RUNTIME_USERS` patterns; `a.is_runtime`): Snowflake runs a container-runtime app
+as its own user, so they are never in `opened`; `people` are those who can open the app or opened it and ran any query in the
+same UTC hour as that user. The page's `housekeeping` is the count of the app's queries on itself and its version stage
+(`a.app_self`), left out of `rows`. Rule 24 skips runtime users (`a.is_service`). Opening an app without a table query leaves no row, so `opened` only has users whose
 queries touched an object. A user in `opened` but not in `can` opened it without access now.
 When `available` is false, only the head fields are returned (`view` to `note`).
 
