@@ -881,7 +881,9 @@ def app_info(apps, many, text):
 
         def v(*keys):  # the first column the app has a value in
             return next((str(x[k]) for k in keys if x.get(k) not in (None, "", "null")), None)
-        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=v("query_warehouse"), COMPUTE_POOL=v("compute_pool"),
+        def name(k):  # a warehouse or pool as the grants name it: SHOW may quote it
+            return v(k) and v(k).replace('"', "")
+        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=name("query_warehouse"), COMPUTE_POOL=name("compute_pool"),
                         RUNTIME_NAME=v("runtime_name"), MAIN_FILE=v("main_file"),
                         SOURCE_LOCATION=v("root_location", "default_version_source_location_uri", "live_version_location_uri")))
     note = f"{len(bad)} of {len(apps)} apps not described: " + " | ".join(bad[:20]) if bad else None

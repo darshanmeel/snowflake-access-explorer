@@ -370,6 +370,10 @@ def test_demo_db():
         assert a.snapshot(query, "main", old=old) == s  # a pickle of older code: read again
     for t in a.TABLES + a.OPTIONAL:
         assert [{k: v for k, v in x.items() if k != "RUN_ID"} for x in s[t]] == d[t], t
+    con.execute("DROP TABLE TBL_ACCESS_APP")  # a setup from before the table: read as None, then the run is kept
+    t = a.snapshot(query, "main")
+    assert t["APP"] is None and a.snapshot(query, "main", old=t) is t
+    write(con, d)
     seen = []  # a new run finishes while we read: the read starts again on it, never mixes or keeps deleted rows
 
     def racing(sql):
@@ -2539,6 +2543,14 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     assert x["owner"] == [T + "SALES_MART_OWNER"] and x["exposed"] == {"SUPPORT_01": ["SALES.MART.VW_CUSTOMER"]}
     assert (x["runs"]["pool"], x["runs"]["warehouse"], x["runs"]["missing"]) == ("SYSTEM_COMPUTE_POOL_CPU", "WH_SALES_XS", [])
     assert a.app_exposure("SALES.PIPELINE.ST_ORDER_BOARD")["runs"]["missing"] == ["WH_FINANCE_XS"]  # its owner lacks USAGE
+    d = a.fake()  # the warehouse through a role below the owner: usable; a pool of its own nobody granted: missing
+    d["GRANT"].append(dict(GRANTEE_ROLE=T + "SALES_PIPELINE_OWNER", PRIVILEGE="USAGE", GRANTED_ON="ROLE",
+                           OBJECT_NAME=T + "WAREHOUSE_OWNER", IS_FUTURE=False))  # that role owns WH_FINANCE_XS
+    d["APP"][1] |= dict(COMPUTE_POOL="POOL_APPS")
+    a.build(d)
+    assert a.app_exposure("SALES.PIPELINE.ST_ORDER_BOARD")["runs"]["missing"] == ["POOL_APPS"]
+    got, _, _ = a.app_info(["D.S.APP"], lambda s: [[{"query_warehouse": '"wh x"', "compute_pool": None}]], str)
+    assert (got[0]["QUERY_WAREHOUSE"], got[0]["COMPUTE_POOL"]) == ("wh x", None)  # quotes off, as the grants name it
     a.build(dict(a.fake(), APP=None))  # a setup from before TBL_ACCESS_APP: nothing said about where it runs
     assert a.app_exposure(app)["runs"] is None
     a.build(a.fake())

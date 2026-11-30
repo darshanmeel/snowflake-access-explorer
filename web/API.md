@@ -586,7 +586,8 @@ Screen 2 (page key `object`): who has access to one object, or with `preset=admi
 ```
 `app` is set for a Streamlit app (else null), from `a.app_exposure`: `{owner: [roles holding OWNERSHIP], sensitive: {object: [sensitive
 columns]} (the owner reads them; `[]` = the whole object), holders: {role holding USAGE on the app: [users reaching it]},
-exposed: {user: [sensitive objects they cannot read themselves]}}`. An app runs with its owner's rights, so whoever opens
+exposed: {user: [sensitive objects they cannot read themselves]}, runs: {warehouse, pool, runtime, source, main_file,
+missing: [its warehouse or pool the owner roles can't use]} from DESCRIBE STREAMLIT (`a.app_run`), null when not read}`. An app runs with its owner's rights, so whoever opens
 it sees what the owner role reads; rule 29 is built from the same answer. The object page shows it as a banner.
 A user holding an admin role is `admin` and shown by its shortest path to the admin role. 404 for an unknown name.
 

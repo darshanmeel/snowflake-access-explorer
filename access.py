@@ -577,7 +577,8 @@ def snapshot(query, where, tries=3, old=None):
     run = runs[0]
     names = TABLES + [t for t in OPTIONAL if ACTIVITY_ON or t not in HISTORY]
     if (isinstance(old, dict) and (old.get("run") or {}).get("RUN_ID") == run["RUN_ID"]
-            and all(isinstance(old.get(t), list) and not (old[t] and "RUN_ID" in old[t][0]) for t in names)
+            and all(isinstance(old.get(t), list) and not (old[t] and "RUN_ID" in old[t][0])
+                    or t in OPTIONAL and t in old and old[t] is None for t in names)  # a table this setup lacks
             and not (old.get("ACTIVITY") and isinstance(old["ACTIVITY"][0].get("HOURS"), str))
             and not old["run"].get("UNREAD")):  # a table that failed to read is read again
         say(f"Run {run['RUN_ID']} is the one held: nothing read again, done in {took(t0)}")
@@ -1159,7 +1160,9 @@ def app_info(apps, many, text):
 
         def v(*keys):  # the first column the app has a value in
             return next((str(x[k]) for k in keys if x.get(k) not in (None, "", "null")), None)
-        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=v("query_warehouse"), COMPUTE_POOL=v("compute_pool"),
+        def name(k):  # a warehouse or pool as the grants name it: SHOW may quote it
+            return v(k) and v(k).replace('"', "")
+        out.append(dict(APP_NAME=o, QUERY_WAREHOUSE=name("query_warehouse"), COMPUTE_POOL=name("compute_pool"),
                         RUNTIME_NAME=v("runtime_name"), MAIN_FILE=v("main_file"),
                         SOURCE_LOCATION=v("root_location", "default_version_source_location_uri", "live_version_location_uri")))
     note = f"{len(bad)} of {len(apps)} apps not described: " + " | ".join(bad[:20]) if bad else None

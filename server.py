@@ -631,6 +631,8 @@ def note_info(k, source, view):
         "app_grants": ("App grants partly read", "Who can open the apps in the error may be incomplete: their grants were "
                        "refused, or go to something other than a role (a user, an application), which no path shows.",
                        "For refused apps: MANAGE GRANTS, or a privilege on them."),
+        "apps": ("App runtimes partly read", "Where the apps in the error run (warehouse, compute pool) is not shown, "
+                 "and no missing grant on them is flagged.", "USAGE or OWNERSHIP on those apps."),
         "activity": ("No client in Activity", "SESSIONS is not readable: the Activity tabs show no client and rule 25 "
                      "can't run.", f"{IP}.") if source == "ACCOUNT_USAGE" else
                     ("No table activity", "The Activity tabs and rules 24-28 can't run: ACCESS_HISTORY is not readable "
