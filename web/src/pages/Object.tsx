@@ -157,8 +157,10 @@ function AppNote({ app }: { app: NonNullable<WhoPage["app"]> }) {
       </p>}
       <button type="button" className="ae-link" onClick={() => c.set({ show: "activity" })}>Who opened it →</button>
       <details><summary>Why</summary><ul>{[
-      `${viewers === 1 ? "1 person" : `${viewers} people`} can open it by a grant on the app${viewers ? `, through ${Object.keys(app.holders).join(", ")}` : ""} (its owner and admin roles can too).`,
-      sens.length ? `The owner reads sensitive ${sens.map(([o, cs]) => `${o}${cs.length ? ` (${cs.join(", ")})` : ""}`).join(", ")}.` : "The owner reads no sensitive data.",
+      <>{viewers === 1 ? "1 person" : `${viewers} people`} can open it by a grant on the app (its owner and admin roles can too){viewers ? ", through:" : "."}
+        {viewers > 0 && <NameList items={Object.keys(app.holders)} max={5} onOpen={(r) => c.nav("role", { name: r })} />}</>,
+      sens.length ? <>The owner role reads {sens.length === 1 ? "1 sensitive object" : `${sens.length} sensitive objects`}, and every viewer sees whatever the app shows of them, whatever their own grants (sensitive columns on the right):
+        <NameList items={sens.map(([o, cs]) => ({ key: o, n: cs.join(", ") || undefined }))} max={5} onOpen={(o) => c.nav("object", { name: o })} /></> : "The owner reads no sensitive data.",
       ...(out.length ? [<>{out.length === 1 ? "1 person" : `${out.length} people`} can see it here but can't read it themselves:
         <NameList items={out.map(([u, os]) => ({ key: u, n: os.length === 1 ? os[0] : `${os.length} objects` }))} onOpen={(u) => c.nav("access", { user: u })} /></>] : []),
       "An app that queries with a caller's rights connection shows each viewer only their own data; the grants can't tell which one it uses.",
