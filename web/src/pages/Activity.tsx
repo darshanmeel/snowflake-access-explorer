@@ -4,6 +4,7 @@
 // of use (UTC, working hours on a slider), objects busiest first, an object in detail (clients, statements, role x
 // client, per day), who used it, sensitive data seen, grant paths, every query as copy-only SQL, the checks.
 // ACCESS_HISTORY + QUERY_HISTORY + SESSIONS metadata only, never query text.
+import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive } from "../api/types";
@@ -99,8 +100,8 @@ export function UseLine({ name, user }: { name: string; user: string }) {
 const SectionSql = createContext<Record<string, string>>({});
 
 /** A section card; sql: the key of the query behind it, shown on its SQL button. */
-function Sec({ title, sub, right, children, id, sql }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; id?: string; sql?: string }) {
-  return <div id={id}><Card title={title} sub={sub} right={right} sql={useContext(SectionSql)[sql ?? ""]}>{children}</Card></div>;
+function Sec({ title, sub, right, children, id, sql, help }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; id?: string; sql?: string; help?: string }) {
+  return <div id={id}><Card title={title} sub={sub} right={right} sql={useContext(SectionSql)[sql ?? ""]} help={HELP[`activity.${help ?? sql}`]}>{children}</Card></div>;
 }
 
 function Seg<K extends string>({ value, items, onPick, label }: { value: K; items: [K, string][]; onPick: (k: K) => void; label: string }) {
@@ -332,7 +333,7 @@ function AppViewers({ d }: { d: ActivityPage }) {
         <Tile label="Opened without access now" value={opened.filter((u) => !a.can[u]).length} cap={`used it, but hold no USAGE${someLikely(opened.filter((u) => !a.can[u]))}`} tone={opened.some((u) => !a.can[u]) ? "warn" : null} />
         <Warn d={d} />
       </div>
-      {Object.keys(a.runtime).length > 0 && <Sec title="Run by the app itself" sub="Snowflake runs a container-runtime app as its own user, so its queries name no viewer. Next to each: the role it ran as and the people who can open it and ran any query in the same hour (UTC); a likely viewer, not a proof.">
+      {Object.keys(a.runtime).length > 0 && <Sec help="runtime" title="Run by the app itself" sub="Snowflake runs a container-runtime app as its own user, so its queries name no viewer. Next to each: the role it ran as and the people who can open it and ran any query in the same hour (UTC); a likely viewer, not a proof.">
         <table className="ae-log-table">
           <thead><tr><th>App runtime user</th><th>Role</th><th className="num">Queries</th><th>Last</th><th>People active in the same hour</th></tr></thead>
           <tbody>{Object.entries(a.runtime).sort((x, y) => y[1].queries - x[1].queries).map(([u, o]) => (
@@ -346,7 +347,7 @@ function AppViewers({ d }: { d: ActivityPage }) {
           ))}</tbody>
         </table>
       </Sec>}
-      <Sec title="Who can open it, and who did" sub="Everyone holding USAGE on the app (through which role) next to who ran it in the window. The app runs with its owner's rights.">
+      <Sec help="app_open" title="Who can open it, and who did" sub="Everyone holding USAGE on the app (through which role) next to who ran it in the window. The app runs with its owner's rights.">
         <table className="ae-log-table">
           <thead><tr><th>User</th><th>Can open through</th><th className="num">Queries</th><th>Last opened</th><th>Saw sensitive data they can't read</th></tr></thead>
           <tbody>{people.map((u) => (
@@ -378,7 +379,7 @@ function Warehouse({ d }: { d: ActivityPage }) {
         <Tile label="Users" value={w.used.length} cap={`${fmt(w.used.reduce((n, r) => n + r.queries, 0))} queries`} />
         <Tile label="Can use, didn't" value={w.unused.length} cap="USAGE, OPERATE or ownership, no queries" tone={w.unused.length ? "warn" : null} />
       </div>
-      <Sec title="Who ran queries on it" sub="Most queries first">
+      <Sec help="wh_who" title="Who ran queries on it" sub="Most queries first">
         <table className="ae-log-table">
           <thead><tr><th>User</th><th>Queries</th><th>Last used</th></tr></thead>
           <tbody>{w.used.map((r) => (
@@ -388,7 +389,7 @@ function Warehouse({ d }: { d: ActivityPage }) {
           ))}</tbody>
         </table>
       </Sec>
-      {w.unused.length > 0 && <Sec title="Can use it, did not" sub="Access nobody used in the window: candidates to trim (Granted vs used)."><NameList items={w.unused} onOpen={(u) => c.nav("access", { user: u })} /></Sec>}
+      {w.unused.length > 0 && <Sec help="unused" title="Can use it, did not" sub="Access nobody used in the window: candidates to trim (Granted vs used)."><NameList items={w.unused} onOpen={(u) => c.nav("access", { user: u })} /></Sec>}
     </div>
   );
 }
@@ -399,7 +400,7 @@ function OffHours({ d, work, open }: { d: ActivityPage; work: Work; open: Open }
   const [more, setMore] = useState(false);
   const rows = d.rows!.filter((r) => offOf(r, work) > 0);
   const sub = `Queries at weekends or outside ${biz(work)} (business time at the top) · service users and pipelines left in`;
-  if (!rows.length) return <Sec title="Off-hours use by people" sub={sub}><p className="ae-muted">No off-hours use in this window.</p></Sec>;
+  if (!rows.length) return <Sec help="off" title="Off-hours use by people" sub={sub}><p className="ae-muted">No off-hours use in this window.</p></Sec>;
   const group = (k: "user" | "object") => {
     const m = new Map<string, ActivityRow[]>();
     rows.forEach((r) => m.set(r[k], [...(m.get(r[k]) ?? []), r]));
@@ -880,7 +881,7 @@ function WhoUsed({ d, work, open }: { d: ActivityPage; work: Work; open: Open })
   const shown = list.filter((x) => who === "all" || x.kind === "person")
     .sort((a, b) => sort === "volume" ? tot(b) - tot(a) : sort === "days" ? b.days.size - a.days.size : b.last.localeCompare(a.last));
   return (
-    <Sec title={d.what === "app" ? "Who opened it" : "Who did what, and when last"} sql="who" sub={rows.length < (d.total ?? 0) ? `From the ${rows.length} busiest of ${d.total} rows` : undefined}>
+    <Sec title={d.what === "app" ? "Who opened it" : d.what === "user" ? "What they did, and when last" : "Who did what, and when last"} sql="who" sub={rows.length < (d.total ?? 0) ? `From the ${rows.length} busiest of ${d.total} rows` : undefined}>
       <Fold label="Sort, people only" on={sort !== "volume" || who !== "all"}><div className="ae-row"><span className="ae-muted">Sort</span><Seg label="Sort" value={sort} items={[["volume", "Volume"], ["days", "Active days"], ["last", "Last seen"]]} onPick={setSort} />
         <Seg label="Who" value={who} items={[["all", "Everyone"], ["people", "People only"]]} onPick={setWho} /></div></Fold>
       <table className="ae-log-table ae-log-who">
@@ -921,7 +922,7 @@ function Paths({ d }: { d: ActivityPage }) {
     <>
       {d.graph && <GraphCard g={d.graph} refs={d.refs} param="afocus" />}
       {d.gone!.length > 0 && (
-        <Sec title="Used, but with no grant path now" sub="An admin role, or the grant was removed after the query: worth a look.">
+        <Sec help="nogrant" title="Used, but with no grant path now" sub="An admin role, or the grant was removed after the query: worth a look.">
           <DataTable rows={d.gone!} csv={`${d.name}_activity_no_path.csv`} rowTone={() => "warn"} filter={false} columns={[
             col<G>("user", "User", (r) => r.user, { render: (r) => <button type="button" className="ae-link ae-mono" onClick={() => c.nav("access", { user: r.user, show: "activity" })}>{r.user}</button> }),
             col<G>("role", "Role used", (r) => r.role),
@@ -943,7 +944,7 @@ function Sensitive({ d }: { d: ActivityPage }) {
       {d.sensitive!.filter((o) => o.people.length).map((o) => {
         const cols = [...new Set([...o.columns, ...Object.keys(o.masking)])].sort();
         return (
-          <Sec key={o.object} title={<>What each user and role used sees{d.what !== "object" && <> in <span className="ae-mono">{o.object}</span></>}</>}
+          <Sec key={o.object} help="sees" title={<>What each user and role used sees{d.what !== "object" && <> in <span className="ae-mono">{o.object}</span></>}</>}
             sub={`One column per sensitive or masked column, from the policy text for the role the query ran with · red: readable in clear · ${o.row_policies.length ? `row access policy ${o.row_policies.map((p) => p.split(".").pop()).join(", ")}` : "no row access policy"}`}>
             <DataTable rows={people.filter((p) => p.object === o.object)} csv={`${o.object}_seen.csv`} filter={false} rowTone={(r) => r.clear.length ? "bad" : null} columns={[
               col<P>("user", "User · role used", (r) => `${r.user} ${r.role}`, { render: (r) => <><span className="ae-mono">{r.user}</span><div className="ae-muted">{r.role}</div></> }),
@@ -956,7 +957,7 @@ function Sensitive({ d }: { d: ActivityPage }) {
         );
       })}
       {d.mark && (
-        <Sec title="Mark this table as sensitive" sub={`It has no sensitive tag. Tag it with ${d.mark.tag} = '${d.mark.value}', or let Snowflake classify its columns.`}>
+        <Sec help="mark" title="Mark this table as sensitive" sub={`It has no sensitive tag. Tag it with ${d.mark.tag} = '${d.mark.value}', or let Snowflake classify its columns.`}>
           <CodeOutput changes={[]} name={`${d.name}_mark_sensitive`} texts={{ sql: d.mark.sql, tf: d.mark.tf, ticket: d.mark.ticket }} />
         </Sec>
       )}
@@ -979,7 +980,7 @@ function QuerySql({ d }: { d: ActivityPage }) {
 function Checks({ d }: { d: ActivityPage }) {
   const c = useApp();
   return (
-    <Sec id="ae-log-checks" title="Checks on this tab" sub={plural(d.findings!.length, "finding")}>
+    <Sec id="ae-log-checks" help="checks" title="Checks on this tab" sub={plural(d.findings!.length, "finding")}>
       {d.findings!.length ? d.findings!.map((f, i) => (
         <div key={i} className={`ae-log-check ae-log-check-${f.severity.toLowerCase()}`}>
           <b>{f.severity} · #{f.num} {f.title}</b>

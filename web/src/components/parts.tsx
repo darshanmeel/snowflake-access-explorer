@@ -28,18 +28,28 @@ function SqlInline({ sql }: { sql: string }) {
   );
 }
 
-export function Card({ title, sub, right, children, scroll = false, sql }: {
-  title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; scroll?: boolean; sql?: string;
+/** A card's tip: what it shows and what to do with it, a few short bullets each. */
+export type CardHelp = { shows: string[]; use: string[] };
+
+export function Card({ title, sub, right, children, scroll = false, sql, help }: {
+  title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; scroll?: boolean; sql?: string; help?: CardHelp;
 }) {
   const [open, setOpen] = useState(false);
+  const [tip, setTip] = useState(false);
   return (
     <section className="ae-card">
       <SqlMark sql={sql} open={open} setOpen={setOpen} />
       {(title || right) && (
         <header className="ae-card-head">
           <div>
-            {title && <h3>{title}</h3>}
+            {title && !help && <h3>{title}</h3>}
+            {title && help && <div className="ae-card-titlerow"><h3>{title}</h3><button type="button" className={`ae-card-info${tip ? " on" : ""}`} aria-expanded={tip}
+              aria-label="What this shows and what to use it for" title="What this shows and what to use it for" onClick={() => setTip(!tip)}>i</button></div>}
             {sub && <p className="ae-muted">{sub}</p>}
+            {help && tip && <div className="ae-card-tip">
+              <div><b>Shows</b><ul>{help.shows.map((x) => <li key={x}>{x}</li>)}</ul></div>
+              <div><b>Use it to</b><ul>{help.use.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            </div>}
           </div>
           {right && <div className="ae-card-right">{right}</div>}
         </header>

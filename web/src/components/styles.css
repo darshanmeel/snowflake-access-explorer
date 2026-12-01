@@ -407,3 +407,13 @@ button.ae-pchip:hover { border-color: var(--ae-accent); }
 .ae-cutpath-cut::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--ae-bad_ink); }
 .ae-cutpath-cut > span[aria-hidden] { position: relative; background: var(--ae-panel); padding: 0 2px; line-height: 1; }
 .ae-cutpath-who { cursor: default; font-weight: 600; }
+
+.ae-card-titlerow { display: flex; align-items: center; gap: 8px; }
+.ae-card-info { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--ae-line_strong); background: var(--ae-panel);
+  color: var(--ae-muted); font: italic 600 12px/1 Georgia, serif; cursor: pointer; padding: 0; }
+.ae-card-info:hover, .ae-card-info.on { border-color: var(--ae-accent); color: var(--ae-accent); }
+.ae-card-tip { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 4px; padding: 8px 12px; border-radius: 8px; background: var(--ae-sunk);
+  font-size: 13px; color: var(--ae-ink2); max-width: 880px; }
+.ae-card-tip > div { flex: 1 1 260px; min-width: 0; }
+.ae-card-tip ul { margin: 4px 0 0; padding-left: 18px; }
+.ae-card-tip li { margin: 2px 0; }
