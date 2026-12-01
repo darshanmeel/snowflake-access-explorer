@@ -13,7 +13,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   data; skipped with a note without duckdb, which is in both requirements files); in memory until read again. Inside Snowflake (SiS) memory only, no disk. Data needs no real time: the UI shows
   "Data from <time>" and a refresh (Read Snowflake again) that reads again.
 - The app reads only the `TBL_ACCESS_` snapshot tables in the shared view. `SP_ACCESS_SNAPSHOT` (sql/1_setup.sql) fills them from
-  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, and OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
+  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY` and column lineage into `TBL_ACCESS_LINEAGE`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
 - `SOURCE=direct|objects` (default direct; `objects` if only `ACCESS_SNAPSHOT` is set; objects location = `ACCESS_SNAPSHOT` or
   `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, else an error; `cache.config()`). Fake data only with `FAKE=1` (`run.py --fake`);
   tests set it themselves.

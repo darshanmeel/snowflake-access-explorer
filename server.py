@@ -173,7 +173,7 @@ def read_shared(key=KEY):
               f"Reads already saved in {cache.parts_dir(key)} are loaded, not sent to Snowflake again")
     if DIRECT:
         old = cache.old(key, KEY)  # kept with the parts: a resumed load asks for the same activity days
-        d = with_query(lambda q: a.live(q, old.get("ACTIVITY"), old.get("OBJECT_USE")), key)
+        d = with_query(lambda q: a.live(q, old.get("ACTIVITY"), old.get("OBJECT_USE"), old.get("LINEAGE")), key)
     else:  # the same run: one small query; with parts each table is a part of its own, read once
         d = with_query(lambda q: a.snapshot(q, WHERE, old=cache.last(KEY)), key)
     d["_read"] = time.time()  # a new build key (and rule check) even when the run is the same: a failed table read again

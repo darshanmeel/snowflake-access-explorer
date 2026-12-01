@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamli
     MAIN_FILE VARCHAR(500)
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
+-- name: TABLE_LINEAGE
+CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_LINEAGE (   -- column lineage from ACCESS_HISTORY (Enterprise edition;
+    RUN_ID VARCHAR(36),              -- empty when not readable), the last ACTIVITY_DAYS, one row per hop
+    OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT the column belongs to (HOW = READ: the object read through)
+    COLUMN_NAME VARCHAR(2000),       -- its column; NULL for HOW = READ
+    SOURCE_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT the data came from
+    SOURCE_COLUMN VARCHAR(2000),
+    HOW VARCHAR(10),                 -- COPY (a write filled the column) or READ (a query read the base column through it)
+    LAST_USED TIMESTAMP_LTZ          -- last query that did it
+) DATA_RETENTION_TIME_IN_DAYS = 0;
+
 -- name: TABLE_DEPENDENCY
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY (   -- what each view, dynamic table, stream, ... is built
     RUN_ID VARCHAR(36),              -- from, from ACCOUNT_USAGE.OBJECT_DEPENDENCIES (empty when not readable)
@@ -184,6 +195,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_APP (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_APP SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: RETENTION_LINEAGE (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_LINEAGE SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_DEPENDENCY (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY SET DATA_RETENTION_TIME_IN_DAYS = 0;
@@ -232,7 +246,9 @@ OBJECT_USE = "&DB.&SCHEMA.TBL_ACCESS_OBJECT_USE"
 ACTIVITY = "&DB.&SCHEMA.TBL_ACCESS_ACTIVITY"
 APP = "&DB.&SCHEMA.TBL_ACCESS_APP"
 DEPENDENCY = "&DB.&SCHEMA.TBL_ACCESS_DEPENDENCY"
-DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, OBJECT_USE, ACTIVITY]
+LINEAGE = "&DB.&SCHEMA.TBL_ACCESS_LINEAGE"
+LIN_COLS = "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"
+DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, LINEAGE, OBJECT_USE, ACTIVITY]
 GRANT_COLS = ["RUN_ID", "GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME", "IS_FUTURE", "GRANT_OPTION", "GRANTED_BY"]
 TAG_COLS = ["RUN_ID", "OBJECT_NAME", "DOMAIN", "COLUMN_NAME", "TAG_NAME", "TAG_VALUE", "APPLY_METHOD"]
 APP_COLS = ["RUN_ID", "APP_NAME", "QUERY_WAREHOUSE", "COMPUTE_POOL", "RUNTIME_NAME", "SOURCE_LOCATION", "MAIN_FILE"]
@@ -1237,6 +1253,59 @@ def activity(session, run_id, why, plan=False):
         return ready("UNAVAILABLE", first_line(e))
 
 
+def lineage_cols_sql(since):
+    """Column lineage from ACCESS_HISTORY (query metadata, never data), per (object, column, source object, source
+    column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
+    directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
+    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL). since:
+    first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
+    access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    return f"""WITH A AS (
+            SELECT QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED
+            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
+        C AS (
+            SELECT O.VALUE:"objectName"::STRING AS OBJECT_NAME, K.VALUE:"columnName"::STRING AS COLUMN_NAME,
+                   S.VALUE:"objectName"::STRING AS SOURCE_NAME, S.VALUE:"columnName"::STRING AS SOURCE_COLUMN,
+                   'COPY' AS HOW, A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns") K,
+                 LATERAL FLATTEN(K.VALUE:"directSources") S
+            UNION ALL
+            SELECT D.VALUE:"objectName"::STRING, NULL, B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
+            FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
+                 LATERAL FLATTEN(B.VALUE:"columns") K
+            WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
+              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING)
+        SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND SOURCE_COLUMN IS NOT NULL
+          AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
+        GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
+
+
+def column_lineage(session, run_id, why):
+    """Column lineage (lineage_cols_sql, as access.lineage_cols_sql). A row keeps only its last time seen, so the last
+    OK run's rows still in the window are kept and the days from the one before their newest are read again, folded
+    per hop with the latest LAST_USED (access.lineage_start / lineage_merge). why: run()'s ACCESS_HISTORY probe. An
+    async job (later); an error: UNAVAILABLE, the run stays OK."""
+    try:
+        if why:
+            return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
+        prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
+        first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
+        last = prev and session.sql(f"""SELECT MAX(LAST_USED)::DATE AS D FROM {LINEAGE}
+                                         WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
+        since = max(first, last - timedelta(days=1)) if last else first
+        keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "
+                if last else "")
+        sql = f"""INSERT INTO {LINEAGE} (RUN_ID, {LIN_COLS}, LAST_USED)
+            SELECT '{run_id}', {LIN_COLS}, MAX(LAST_USED) FROM (
+                {keep}SELECT * FROM ({lineage_cols_sql(since.isoformat())}))
+            GROUP BY {LIN_COLS}"""
+        return later(session, LINEAGE, run_id, sql, ("ACCOUNT_USAGE", None))
+    except Exception as e:
+        session.sql(f"DELETE FROM {LINEAGE} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
+        return ready("UNAVAILABLE", first_line(e))
+
+
 def history_sql(use_since, act_since, client=True):
     """use_sql(use_since) and activity_sql(act_since, client) as one statement that scans ACCESS_HISTORY once (A0,
     from the earlier of the two cuts) for both. Each part keeps its own cut on A0, so it gives the rows of its own
@@ -1337,6 +1406,7 @@ def run(session, p_source):
         step = "users"
         keep("users", *users(session, run_id, mode))
         waits.append(usage(session, run_id, mode))
+        waits.append(column_lineage(session, run_id, ah))
         step = "tags"
         keep("tags", *tags(session, run_id, mode))
         step = "policies"
@@ -1357,6 +1427,8 @@ def run(session, p_source):
         keep("object_use", *waits[0]())
         step = "activity"
         keep("activity", *waits[1]())
+        step = "lineage"
+        keep("lineage", *waits[3]())
         result["status"] = "OK"
     except Exception as e:
         result["status"], result["notes"]["error"] = "FAILED", (f"{step}: " if timed_out(e) else "") + first_line(e)
@@ -1368,7 +1440,8 @@ def run(session, p_source):
                 pass
     for name, t in [("grants", GRANT), ("user_roles", USER_ROLE), ("users", USER), ("usage", USAGE), ("tags", TAG),
                     ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY),
-                    ("apps", APP), ("dependencies", DEPENDENCY)]:
+                    ("apps", APP), ("dependencies", DEPENDENCY),
+                    ("lineage", LINEAGE)]:
         result["row_counts"][name] = count(session, t, run_id)
     if result["status"] == "FAILED":  # drop this run's partial rows
         for t in DATA:
@@ -1708,6 +1781,9 @@ GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_APP_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_APP TO ROLE &APP_ROLE;
+
+-- name: GRANT_TABLE_LINEAGE_APP (may fail)
+GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_LINEAGE TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_DEPENDENCY_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY TO ROLE &APP_ROLE;

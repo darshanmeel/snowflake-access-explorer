@@ -455,6 +455,8 @@ def fake_snowflake(d, au, info=False):
             if "'USE' AS PART" in s:  # history_sql: object use and activity in one read, the other part's columns NULL
                 return ([dict(dict.fromkeys(a.ACT_COLS), **x, PART="USE") for x in d["OBJECT_USE"]] +
                         [dict(dict.fromkeys(a.USE_COLS), **x, PART="ACT") for x in d["ACTIVITY"]])
+            if "'COPY' AS HOW" in s:  # lineage_cols_sql
+                return [dict(x) for x in d["LINEAGE"]]
             if "OBJECT_MODIFIED_BY_DDL" in s:  # activity_sql: before QUERY_HISTORY, which it joins
                 return [dict(x) for x in d["ACTIVITY"]]
             if "ACCOUNT_USAGE.GRANTS_TO_ROLES " in s + " ":
@@ -648,6 +650,18 @@ def test_lineage():
     assert not [x for x in a.acts if x["ACTION"] == "MOVE"]  # copy hops are no activity: the Activity tabs never see them
     old = [x for x in d["ACTIVITY"] if x["ACTION"] != "MOVE"]  # a read from before MOVE rows is read again whole
     assert a.activity_start(old, "2026-11-02") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
+    cols = a.lineage("SALES.CORE.TBL_CUSTOMER")["columns"]  # column lineage: copied in, read through the view
+    assert [(r["way"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"]) for r in cols] == [
+        ("in", "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "COPY", True),
+        ("in", "PHONE", "SALES.CLEAN.TBL_ORDER", "PHONE", "COPY", True),
+        ("out", "CUSTOMER_ID", "SALES.MART.VW_CUSTOMER", None, "READ", False),
+        ("out", "EMAIL", "SALES.MART.VW_CUSTOMER", None, "READ", True)], cols
+    old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
+           dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
+    keep, since = a.lineage_start(old, "2026-11-02 07:00")  # out of the window dropped, its newest day read again
+    assert keep == old[:1] and since.isoformat() == "2026-10-29"
+    new = [dict(old[0], LAST_USED="2026-11-01 09:00")]
+    assert a.lineage_merge(keep, new) == new  # one row per hop, the latest time
     x = a.lineage("SALES.MART.VW_CUSTOMER")["exposed"]
     assert [(e["object"], e["columns"]) for e in x] == [("SALES.CORE.TBL_CUSTOMER", ["BIRTH_DATE", "PHONE"])], x
     f = [c for c in a.checks() if c[0] == "30"]
@@ -705,12 +719,14 @@ def test_live():
         else:
             assert s["TAG"] == d["TAG"] and s["POLICY"] == d["POLICY"] and s["USAGE"] == d["USAGE"]
             assert s["DEPENDENCY"] == d["DEPENDENCY"] and src["dependencies"] == "ACCOUNT_USAGE"
+            assert sorted(map(str, s["LINEAGE"])) == sorted(map(str, d["LINEAGE"])) and src["lineage"] == "ACCOUNT_USAGE"
             assert s["OBJECT_USE"] == d["OBJECT_USE"] and src["object_use"] == "ACCOUNT_USAGE"
             assert s["ACTIVITY"] == d["ACTIVITY"] and src["activity"] == "ACCOUNT_USAGE"
             sql = next(c for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)
             assert f"'{a.QUERY_TAG}'" in sql and "'2026-09-04 00:00:00 +00:00'::TIMESTAMP_TZ" in sql and "SESSIONS" in sql  # 60 days before 11-03
             assert sql.count("ACCOUNT_USAGE.ACCESS_HISTORY") == 1 and "'USE' AS PART" in sql  # one scan for both
-            assert not [c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c and c != sql]
+            assert not [c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c and c != sql
+                        and "'COPY' AS HOW" not in c]  # column lineage: its own read, only the days it lacks
 
             def shared_fails(sql):  # the shared read fails: each step reads on its own, the same rows
                 if "'USE' AS PART" in sql:
@@ -720,7 +736,7 @@ def test_live():
             t = a.live(shared_fails)
             assert t["OBJECT_USE"] == d["OBJECT_USE"] and t["ACTIVITY"] == d["ACTIVITY"]
             assert t["run"]["SOURCES"]["object_use"] == t["run"]["SOURCES"]["activity"] == "ACCOUNT_USAGE"
-            assert len([c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c]) == 2, calls
+            assert len([c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c and "'COPY' AS HOW" not in c]) == 2, calls
 
             def shared_slow(sql):  # a timeout: no read apart (the same scan under the same limit), both steps say so
                 if "'USE' AS PART" in sql:
@@ -730,7 +746,7 @@ def test_live():
             t = a.live(shared_slow)
             assert t["run"]["SOURCES"]["object_use"] == t["run"]["SOURCES"]["activity"] == "UNAVAILABLE"
             assert all("STATEMENT_TIMEOUT" in t["run"]["NOTES"][k] for k in ("object_use", "activity")), t["run"]["NOTES"]
-            assert not [c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c], calls
+            assert not [c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c and "'COPY' AS HOW" not in c], calls
             calls.clear()
             old = [x for x in d["ACTIVITY"] if x["DAY"] < "2026-10-20"]  # an earlier read: only the days it lacks
             s = a.live(query, old)

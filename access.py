@@ -80,7 +80,7 @@ FUNC, TECH = os.environ.get("ROLE_PREFIXES", "F_,T_").split(",")
 # may hold OWNER roles (rule 4): the build identity; fnmatch patterns, e.g. BUILD_ROLES=F_DEPLOY,F_*_STEWARD
 BUILD = os.environ.get("BUILD_ROLES", FUNC + "DEPLOY").split(",")
 TABLES = ["GRANT", "USER_ROLE", "USER", "USAGE", "TAG", "POLICY", "STREAM"]
-HISTORY = ["OBJECT_USE", "ACTIVITY"]  # from ACCESS_HISTORY: not read with ACTIVITY=0
+HISTORY = ["OBJECT_USE", "ACTIVITY", "LINEAGE"]  # from ACCESS_HISTORY: not read with ACTIVITY=0
 OPTIONAL = HISTORY + ["APP", "DEPENDENCY"]  # snapshot tables an older setup may lack: read when there, else empty
 # the TBL_ACCESS_ tables of sql/1_setup.sql, same names and columns (test_duckdb checks them against that file)
 COLUMNS = {
@@ -107,6 +107,8 @@ COLUMNS = {
            "SOURCE_LOCATION VARCHAR, MAIN_FILE VARCHAR",
     "DEPENDENCY": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, OBJECT_TYPE VARCHAR, REFERENCED_NAME VARCHAR, "
                   "REFERENCED_TYPE VARCHAR, DEPENDENCY_TYPE VARCHAR",
+    "LINEAGE": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, COLUMN_NAME VARCHAR, SOURCE_NAME VARCHAR, SOURCE_COLUMN VARCHAR, "
+               "HOW VARCHAR, LAST_USED TIMESTAMPTZ",
 }
 USE_DAYS = int(os.environ.get("USE_DAYS", "180"))  # object usage read from ACCESS_HISTORY (Granted vs used)
 ACTIVITY_DAYS = int(os.environ.get("ACTIVITY_DAYS", "60"))  # Activity tabs and rules 24-28: days of ACCESS_HISTORY
@@ -453,7 +455,20 @@ def fake():
                  RUNTIME_NAME=None, MAIN_FILE="app.py", SOURCE_LOCATION="@SALES.PIPELINE.STG_APPS/order_board")]
     return dict(run=run, GRANT=grants, USER_ROLE=[dict(USER_NAME=u, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN") for r, u in ur],
                 USER=users, USAGE=usage, TAG=tags, POLICY=policies, STREAM=streams, OBJECT_USE=fake_use(run["FINISHED_AT"]),
-                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps())
+                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps(), LINEAGE=fake_lineage())
+
+
+def fake_lineage():
+    """Column lineage of the fake pipeline: the clean orders copied from the raw ones, customers' email and phone merged
+    from the orders, and VW_CUSTOMER read through to the customer columns behind it."""
+    rows = [("SALES.CLEAN.TBL_ORDER", "ORDER_ID", "SALES.RAW.TBL_ORDER_RAW", "ORDER_ID", "COPY"),
+            ("SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "SALES.RAW.TBL_ORDER_RAW", "EMAIL", "COPY"),
+            ("SALES.CORE.TBL_CUSTOMER", "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "COPY"),
+            ("SALES.CORE.TBL_CUSTOMER", "PHONE", "SALES.CLEAN.TBL_ORDER", "PHONE", "COPY"),
+            ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "CUSTOMER_ID", "READ"),
+            ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "EMAIL", "READ")]
+    return [dict(OBJECT_NAME=o, COLUMN_NAME=c, SOURCE_NAME=s, SOURCE_COLUMN=sc, HOW=h, LAST_USED="2026-11-02 06:15")
+            for o, c, s, sc, h in rows]
 
 
 def fake_deps():
@@ -641,8 +656,8 @@ def snapshot(query, where, tries=3, old=None):
         return snapshot(query, where, tries - 1, old)
     if not ACTIVITY_ON:  # the tables are not read: the screens and rules 24-28 say so
         d |= {t: [] for t in HISTORY}
-        run["SOURCES"] = run["SOURCES"] | {"object_use": "SKIPPED", "activity": "SKIPPED"}
-        run["NOTES"] = run["NOTES"] | {"object_use": SKIP_ACTIVITY, "activity": SKIP_ACTIVITY}
+        run["SOURCES"] = run["SOURCES"] | {"object_use": "SKIPPED", "activity": "SKIPPED", "lineage": "SKIPPED"}
+        run["NOTES"] = run["NOTES"] | {"object_use": SKIP_ACTIVITY, "activity": SKIP_ACTIVITY, "lineage": SKIP_ACTIVITY}
     say(f"done in {took(t0)}")
     return d | {"run": run, "ACTIVITY": hours_of(d["ACTIVITY"])}
 
@@ -1025,7 +1040,7 @@ AU = "SNOWFLAKE.ACCOUNT_USAGE"
 READS = dict(GRANT="GRANTS_TO_ROLES", USER_ROLE="GRANTS_TO_USERS", USER="USERS", USAGE="QUERY_HISTORY usage",
              TAG="TAG_REFERENCES", POLICY="POLICY_REFERENCES", OBJECT_USE="ACCESS_HISTORY object use",
              ACTIVITY="ACCESS_HISTORY activity",
-             HISTORY="ACCESS_HISTORY object use + activity")  # live()'s heavy reads, as the progress lines name them
+             HISTORY="ACCESS_HISTORY object use + activity", LINEAGE="ACCESS_HISTORY column lineage")  # live()'s heavy reads, as the progress lines name them
 USE_COLS = ("USER_NAME", "OBJECT_NAME", "WEEK", "ACTION", "QUERIES", "LAST_USED")  # use_sql's columns
 ACT_COLS = ("DAY", "USER_NAME", "ROLE_NAME", "CLIENT", "OBJECT_NAME", "ACTION", "QUERY_TYPE", "QUERIES", "LAST_USED",
             "HOURS", "APP", "SOURCE")  # activity_sql's columns
@@ -1329,7 +1344,7 @@ def schema_list(many, dbl, au, text):
         why.append(f"{what}: {text(got[0])}")
     return "UNAVAILABLE", {}, "; ".join(why)
 
-def live(query, old=None, old_use=None):
+def live(query, old=None, old_use=None, old_lin=None):
     """The whole account, read now with the caller's role, kept in memory: what SP_ACCESS_SNAPSHOT('AUTO') writes to the
     tables, for accounts where procedures can't be created. ACCOUNT_USAGE where readable, else INFORMATION_SCHEMA, else SHOW
     (keep in step with sql/1_setup.sql). Writes nothing. query(sql) -> list of dicts; same dict as snapshot().
@@ -1442,7 +1457,7 @@ def live(query, old=None, old_use=None):
                 LEFT JOIN {AU}.MASKING_POLICIES M ON M.POLICY_ID = R.POLICY_ID AND M.DELETED IS NULL
                 LEFT JOIN {AU}.ROW_ACCESS_POLICIES A ON A.POLICY_ID = R.POLICY_ID AND A.DELETED IS NULL
                 WHERE R.POLICY_KIND IN ('MASKING_POLICY', 'ROW_ACCESS_POLICY')"""
-    act = use = None  # activity_start's / use_start's error, if any: that step then fails alone
+    act = use = lin = None  # activity_start's / use_start's / lineage_start's error, if any: that step then fails alone
     if not unread["ACCESS_HISTORY"]:  # Enterprise edition; only the weeks / days old_use / old lack are read
         try:
             reuse, ustart = use_start(old_use, now)
@@ -1450,6 +1465,11 @@ def live(query, old=None, old_use=None):
             say(f"ACCESS_HISTORY object use: keeping {len({x['WEEK'] for x in reuse})} weeks, reading from {ustart}")
         except Exception as e:
             use = e
+        try:
+            lkeep, lstart = lineage_start(old_lin, now)
+            sqls["LINEAGE"] = lineage_cols_sql(lstart.isoformat())
+        except Exception as e:
+            lin = e
         try:
             keep, start = activity_start(old, now)
             sqls["ACTIVITY"] = activity_sql(start.isoformat(), unread["SESSIONS"] is None)
@@ -1734,6 +1754,17 @@ def live(query, old=None, old_use=None):
         d["ACTIVITY"] = []
         note("activity", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
 
+    try:  # column lineage: reads only the days old_lin lacks (lineage_start), merged with it
+        if why:
+            raise RuntimeError(why)
+        if lin:
+            raise lin
+        d["LINEAGE"] = lineage_merge(lkeep, take("LINEAGE"))
+        note("lineage", "ACCOUNT_USAGE", None)
+    except Exception as e:
+        d["LINEAGE"] = []
+        note("lineage", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
+
     try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query), else SHOW (what this role can see)
         streams_au = src.get("grants") == "ACCOUNT_USAGE"
         try:
@@ -1864,6 +1895,34 @@ def activity_sql(since, client=True):
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
 
+def lineage_cols_sql(since):
+    """Column lineage from ACCESS_HISTORY (query metadata, never data), per (object, column, source object, source
+    column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
+    directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
+    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL). since:
+    first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
+    access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    return f"""WITH A AS (
+            SELECT QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED
+            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
+        C AS (
+            SELECT O.VALUE:"objectName"::STRING AS OBJECT_NAME, K.VALUE:"columnName"::STRING AS COLUMN_NAME,
+                   S.VALUE:"objectName"::STRING AS SOURCE_NAME, S.VALUE:"columnName"::STRING AS SOURCE_COLUMN,
+                   'COPY' AS HOW, A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns") K,
+                 LATERAL FLATTEN(K.VALUE:"directSources") S
+            UNION ALL
+            SELECT D.VALUE:"objectName"::STRING, NULL, B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
+            FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
+                 LATERAL FLATTEN(B.VALUE:"columns") K
+            WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
+              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING)
+        SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND SOURCE_COLUMN IS NOT NULL
+          AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
+        GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
+
+
 def history_sql(use_since, act_since, client=True):
     """use_sql(use_since) and activity_sql(act_since, client) as one statement that scans ACCESS_HISTORY once (A0,
     from the earlier of the two cuts) for both. Each part keeps its own cut on A0, so it gives the rows of its own
@@ -1906,6 +1965,30 @@ def use_start(old, now):
     return [x for x in old or [] if first <= day(x["WEEK"]) < since], since
 
 
+LIN_KEY = ("OBJECT_NAME", "COLUMN_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW")
+
+
+def lineage_start(old, now):
+    """(LINEAGE rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; a row
+    holds only its last time seen, so the earlier rows still in the window are kept whole and the days from the one
+    before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together.
+    SP_ACCESS_SNAPSHOT does the same in SQL."""
+    first = day(now) - timedelta(days=ACTIVITY_DAYS)
+    old = [x for x in old or [] if dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
+    last = max((day(x["LAST_USED"]) for x in old), default=None)
+    return old, max(first, last - timedelta(days=1)) if last else first
+
+
+def lineage_merge(*parts):
+    """LINEAGE rows of several reads as one: a row per LIN_KEY with its latest LAST_USED."""
+    out = {}
+    for x in (x for p in parts for x in p):
+        k = tuple(x.get(c) for c in LIN_KEY)
+        if k not in out or str(x.get("LAST_USED") or "") > str(out[k].get("LAST_USED") or ""):
+            out[k] = x
+    return list(out.values())
+
+
 def activity_start(old, now):
     """(rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; an earlier read
     is kept up to the day before its last day, which is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh
@@ -1940,6 +2023,7 @@ tags, policies, sens = [], [], {}  # TAG rows, POLICY rows, sensitive(): object 
 streams = {}  # stream -> source table (STREAM rows)
 app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool, source)
 deps, dep_of = {}, {}  # object -> {object it is built from: type}, object -> {object built on it: type} (DEPENDENCY rows)
+lin_in, lin_out = {}, {}  # object -> LINEAGE rows naming it as the object, as the source (column lineage)
 moved_from, moved_to = {}, {}  # target -> {source: copy}, source -> {target: copy}: ACTIVITY MOVE rows, the same copy
 # dict(queries, last, types {QUERY_TYPE}, roles) both ways
 obj_use = {}  # user -> OBJECT_USE rows (ACCESS_HISTORY per object, week and READ / WRITE)
@@ -1987,7 +2071,7 @@ def build(d, key=None, builtin=False):
     tidy(d)
     source.update(data=d, builtin=builtin)
     for x in (role_grants, user_grants, privs, holds, held_by, users_of, roles_of, profile, used, kinds, granted, on,
-              capped, tags, policies, sens, streams, app_runs, deps, dep_of, moved_from, moved_to, db_roles, hidden, obj_use,
+              capped, tags, policies, sens, streams, app_runs, deps, dep_of, moved_from, moved_to, lin_in, lin_out, db_roles, hidden, obj_use,
               acts, admin_links):
         x.clear()
     for g in d["GRANT"]:
@@ -2042,6 +2126,10 @@ def build(d, key=None, builtin=False):
     for x in d["OBJECT_USE"] or []:
         if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
+    for x in d["LINEAGE"] or []:
+        if INFO_SCHEMA or not (info_schema(x["OBJECT_NAME"]) or info_schema(x["SOURCE_NAME"])):
+            lin_in.setdefault(x["OBJECT_NAME"], []).append(x)
+            lin_out.setdefault(x["SOURCE_NAME"], []).append(x)
     for x in d["ACTIVITY"] or []:
         o = x["OBJECT_NAME"]
         if not INFO_SCHEMA and info_schema(o):
@@ -2069,12 +2157,14 @@ NEED = dict(GRANT=("GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME"), US
             USER=("USER_NAME",), USAGE=("USER_NAME", "KIND", "NAME"), TAG=("OBJECT_NAME", "TAG_NAME"),
             POLICY=("POLICY_NAME",), STREAM=("STREAM_NAME",), OBJECT_USE=("USER_NAME", "OBJECT_NAME", "WEEK"),
             ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",),
-            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"))  # a row without one of them is left out
+            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"), LINEAGE=("OBJECT_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW"))  # a row without one of them is left out
 SRC = dict(GRANT="grants", USER_ROLE="user_roles", USER="users", USAGE="usage", TAG="tags", POLICY="policies",
-           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps", DEPENDENCY="dependencies")  # each table's SOURCES / NOTES key
+           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps", DEPENDENCY="dependencies",
+           LINEAGE="lineage")  # each table's SOURCES / NOTES key
 LONG = {"POLICY_BODY", "HOURS"}  # left out of the missing_names examples: a note stays short
 ROW = dict(GRANT="grant", USER_ROLE="grant", USER="user", USAGE="usage", TAG="tag", POLICY="policy", STREAM="stream",
-           OBJECT_USE="object use", ACTIVITY="activity", APP="app", DEPENDENCY="dependency")  # each table's rows in the missing_names note
+           OBJECT_USE="object use", ACTIVITY="activity", APP="app", DEPENDENCY="dependency",
+           LINEAGE="column lineage")  # each table's rows in the missing_names note
 
 
 def hours(v):
@@ -6042,7 +6132,7 @@ def search(q, names):
 WHAT_IF_OPS = ("revoke_role_from_user", "revoke_role_from_role", "revoke_priv", "drop_role", "empty_public")
 REBOUND = ("roles", "users", "objects", "run")  # build() binds these anew; it refills the other lookups in place
 STATE = REBOUND + ("role_grants", "user_grants", "privs", "holds", "held_by", "users_of", "roles_of", "profile", "used",
-                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "moved_from", "moved_to", "capped", "db_roles", "memo",
+                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "moved_from", "moved_to", "lin_in", "lin_out", "capped", "db_roles", "memo",
                    "hidden", "source", "obj_use", "acts", "admin_links")
 
 
@@ -6949,7 +7039,7 @@ def bare_cols(obj):
 
 def lineage_sql(obj):
     """Worksheet SQL behind An object > Lineage for obj: what it is built from (every level) and what is built on it
-    (OBJECT_DEPENDENCIES), and the copies into or out of it (ACCESS_HISTORY writes, ACTIVITY_DAYS). Read-only; the
+    (OBJECT_DEPENDENCIES), the copies into or out of it and its column lineage (ACCESS_HISTORY, ACTIVITY_DAYS). Read-only; the
     app shows it and never runs it."""
     o = obj.replace("'", "''")
     name = lambda p: f"{p}_DATABASE || '.' || {p}_SCHEMA || '.' || {p}_OBJECT_NAME"
@@ -6986,6 +7076,10 @@ FROM M JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY Q ON Q.QUERY_ID = M.QUERY_ID
      AND Q.START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
 WHERE $OBJ IN (M.COPIED_FROM, M.COPIED_TO)
 GROUP BY 1, 2, 3, 4 ORDER BY LAST_RUN DESC;
+
+-- 4. Columns: which column came from which (HOW = COPY: a write filled it; READ: a query read the base column through it)
+SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=ACTIVITY_DAYS)).isoformat())})
+WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
 """
 
 
@@ -7006,7 +7100,28 @@ def lineage(obj):
             rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
             exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
     return dict(ok=ok, reason=why, copies=act_state()[0], days=ACTIVITY_DAYS, up=lineage_tree(obj),
-                down=lineage_tree(obj, False), exposed=exposed)
+                down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj))
+
+
+def sens_col(obj, col):
+    """Whether column col of obj is sensitive (a whole sensitive object: every column); col None: never."""
+    return bool(col) and obj in sens and (not sensitive_cols(obj) or col in sensitive_cols(obj))
+
+
+def column_lineage(obj):
+    """obj's column lineage (LINEAGE rows): [dict(way (in: obj's column comes from the other, out: the other's comes
+    from obj), column (obj's; None: read through obj), other, other_column, how (COPY | READ), last, sensitive (a column on
+    either side is)], into obj first, newest first. None when the data has no column lineage."""
+    if (source.get("data") or {}).get("LINEAGE") is None:
+        return None
+    def row(x, way):
+        src, col = x["SOURCE_NAME"], x["SOURCE_COLUMN"]
+        return dict(way=way, column=x["COLUMN_NAME"] if way == "in" else col, other=src if way == "in" else x["OBJECT_NAME"],
+                    other_column=col if way == "in" else x["COLUMN_NAME"], how=x["HOW"], last=str(x["LAST_USED"] or "")[:16],
+                    sensitive=sens_col(src, col) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"]))
+    rows = sorted([row(x, "in") for x in lin_in.get(obj, [])] + [row(x, "out") for x in lin_out.get(obj, [])],
+                  key=lambda r: r["last"], reverse=True)
+    return sorted(rows, key=lambda r: r["way"])  # stable: newest first within each way
 
 
 def access_words(kind, held):

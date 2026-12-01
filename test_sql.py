@@ -28,6 +28,7 @@ COLS = {
     "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE",
     "APP": "APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE",
     "DEPENDENCY": "OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE, DEPENDENCY_TYPE",
+    "LINEAGE": "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, LAST_USED",
 }
 
 
@@ -604,6 +605,30 @@ def test_dependencies():
     assert ns["dependencies"](session, "run-9", "AUTO") == ("ACCOUNT_USAGE", None)
     got = con.execute("SELECT * FROM TBL_ACCESS_DEPENDENCY WHERE RUN_ID = 'run-9'").fetchall()
     assert got == [("run-9", "D.S.V", "VIEW", "D.S.T", "TABLE", "BY_NAME")], got
+
+
+def test_column_lineage():
+    """SP_ACCESS_SNAPSHOT's column lineage step: the same SELECT as access.lineage_cols_sql; keeps the last OK run's
+    rows in the window and reads from the day before their newest; skipped with ACTIVITY=0, not readable (DuckDB has
+    no ACCESS_HISTORY) -> UNAVAILABLE, no rows."""
+    import inspect
+    assert inspect.getsource(a.lineage_cols_sql) in SETUP
+    ns = snapshot_proc()
+    assert ns["LINEAGE"] in ns["DATA"] and ns["DATA"][-2].endswith("OBJECT_USE")
+    con = load(a.fake(), build=False)
+    session, sent = fake_session(con), []
+    duck_sql = session.sql
+
+    def sql(text, params=None):
+        sent.append(text)
+        return duck_sql(text, params)
+    session.sql = sql
+    assert ns["column_lineage"](session, "run-9", "skipped (ACTIVITY=0)")() == ("SKIPPED", "skipped (ACTIVITY=0)")
+    con.execute("UPDATE TBL_ACCESS_LINEAGE SET LAST_USED = CAST(CURRENT_DATE AS VARCHAR) || ' 06:15'")
+    src, why = ns["column_lineage"](session, "run-9", None)()
+    ins = next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
+    assert src == "UNAVAILABLE" and "WHERE RUN_ID = 'run-2'" in ins and "GROUP BY OBJECT_NAME, COLUMN_NAME" in ins, (src, why)
+    assert not con.execute("SELECT * FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-9'").fetchall()
 
 
 def snapshot_proc():

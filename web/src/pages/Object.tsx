@@ -228,7 +228,31 @@ function LineageTab({ ln }: { ln: Lineage }) {
           <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days{ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
         </details>
       </Card>}
+      <ColumnLineage ln={ln} />
     </>
+  );
+}
+
+type ColHop = NonNullable<Lineage["columns"]>[number];
+
+/** Which column comes from which: copies (a write filled it) and reads through a view (the base columns behind it). */
+function ColumnLineage({ ln }: { ln: Lineage }) {
+  const c = useApp();
+  if (!ln.columns) return <p className="ae-muted">Columns: not in this data (run sql/1_setup.sql again, then a new snapshot).</p>;
+  if (!ln.columns.length) return null;
+  const obj = (n: string, k: string | null) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}</>;
+  const here = (r: ColHop) => r.column ?? "(read through it)";
+  return (
+    <Card title="Columns" sub={`${plural(ln.columns.length, "column hop")} in the last ${ln.days} days`} sql={ln.sql}>
+      <DataTable csv={`${ln.up.name.split(".").pop()}_column_lineage.csv`} rows={ln.columns} limit={25} columns={[
+        col("c", "This object's column", (r: ColHop) => (r.way === "in" ? here(r) : r.column ?? ""), { wrap: "wrap", render: (r: ColHop) =>
+          <span className="ae-mono">{r.way === "in" ? here(r) : r.column}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</span> }),
+        col("d", "", (r: ColHop) => (r.way === "in" ? "from" : "to"), { wrap: "nowrap" }),
+        col("o", "Other object and column", (r: ColHop) => `${r.other}.${r.other_column ?? ""}`, { wrap: "wrap", render: (r: ColHop) =>
+          r.way === "out" && !r.other_column ? <>{obj(r.other, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column) }),
+        col("h", "How", (r: ColHop) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
+        col("l", "Last", (r: ColHop) => r.last, { wrap: "nowrap" })]} />
+    </Card>
   );
 }
 
