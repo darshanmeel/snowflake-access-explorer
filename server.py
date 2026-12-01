@@ -2609,9 +2609,8 @@ def lineage_of(o):
 def lineage_graph(o, up, down):
     """An object's lineage as a graph: one lane per level, stages and base tables on the left, o in the middle, what is
     built on it on the right; a line per hop from the object read to the object made, defined (a view, dynamic table
-    or stream reads it) or copied (a write, its statements on the line). A level over a.MAX_OBJECTS keeps the objects
-    linked to a kept one, sensitive ones first, and folds the rest into one box (the CSV lists every hop). None when
-    there is no hop."""
+    or stream reads it) or copied (a write, its statements on the line). Every object: the page folds a crowded level
+    per schema (graphs.ts foldLanes). None when there is no hop."""
     if not up["children"] and not down["children"]:
         return None
     at, hops = {o: 0}, {}
@@ -2630,25 +2629,6 @@ def lineage_graph(o, up, down):
     info = {o: dict(name=o, type=a.kinds.get(o), known=True, sensitive=o in S["sens"])}
     for x in hops.values():
         info[x["name"]] = x
-    keep, fold = {o}, {}  # fold: object -> its level's fold box
-    for v in sorted(lanes, key=abs)[1:]:  # outwards from o, so a level keeps what links to the one before it
-        ns = [n for n in at if at[n] == v]
-        if len(ns) <= a.MAX_OBJECTS:
-            keep.update(ns)
-            continue
-        linked = {n for s_, d_ in hops for n, m in ((s_, d_), (d_, s_)) if m in keep}
-        ns.sort(key=lambda n: (n not in linked, not info[n]["sensitive"], n))
-        keep.update(ns[:a.MAX_OBJECTS - 1])
-        box = f"⋯ {len(ns) - a.MAX_OBJECTS + 1} more ⋯ {v}"
-        fold.update((n, box) for n in ns[a.MAX_OBJECTS - 1:])
-
-    def folded(box):
-        ns = sorted(n for n, b in fold.items() if b == box)
-        return dict(id=box, name=box, label=box.rsplit(" ⋯ ", 1)[0] + " ⋯", sub="objects: Export CSV lists them", kind="fold",
-                    raw_kind=None, type=None, db=None, schema=None, lane=idx[at[ns[0]]], depth=None, badge="",
-                    tip=", ".join(ns[:20]) + (f" ... ({len(ns)})" if len(ns) > 20 else ""),
-                    marks=["sensitive"] if any(info[n]["sensitive"] for n in ns) else [], rules=[], group=None, action=None)
-
     def node(n):
         x, (db, sc, nm) = info[n], a.split_name(n, a.kinds.get(n))
         typ = x["type"]
@@ -2667,25 +2647,12 @@ def lineage_graph(o, up, down):
         return dict(id=f"{src}>{dst}", source=src, target=dst, cls="write" if c else "use", privs=how, count=None,
                     back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
-    nodes = [node(n) for n in sorted(keep, key=lambda n: (at[n], n))] + [folded(b) for b in sorted(set(fold.values()))]
-    lines = {}  # hops between kept objects; those of folded ones merged per pair of boxes
-    for (s_, d_), x in hops.items():
-        k = (fold.get(s_, s_), fold.get(d_, d_))
-        if k[0] != k[1]:
-            lines.setdefault(k, []).append(x)
-
-    def line(s_, d_, xs):
-        if len(xs) == 1 and s_ not in fold.values() and d_ not in fold.values():
-            return edge(s_, d_, xs[0])
-        cp = any(x["copy"] for x in xs)
-        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="write" if cp else "use", privs=["copied" if cp else "defined"],
-                    count=None, back=False, rules=[], has=None, lacks=None, tip=f"{len(xs)} hops: Export CSV lists them")
-    return dict(title="Lineage", header=f"{len(at) - 1} objects, {len(lanes)} levels: sources on the left, "
-                f"what is built on it on the right" + (f"; {len(fold)} in fold boxes" if fold else ""), level="lineage",
-                note=f"Over {a.MAX_OBJECTS} objects on a level: the rest in one box, Export CSV lists every hop" if fold else None,
-                full=not fold, selected=o,
+    nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
+    return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
+                f"what is built on it on the right", level="lineage", note=None,
+                full=True, selected=o,
                 lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)], nodes=nodes,
-                edges=[line(s_, d_, xs) for (s_, d_), xs in lines.items()], groups={}, src=None, focus=None,
+                edges=[edge(s_, d_, x) for (s_, d_), x in hops.items()], groups={}, src=None, focus=None,
                 legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
 
 
@@ -3334,16 +3301,54 @@ def objuse_rows(p, view):
         if pt:
             pats[pt] += 1
     tabs.update(read_only=pats["read_only"], write_only=pats["write_only"], all=len(rows))
+    places, dead = objuse_places(rows, unused)
     tab = p.get("tab") if p.get("tab") in OBJUSE_TABS else "unused"
     t, words = p.get("type", ""), p.get("q", "").lower().split()
     keep = unused if tab == "unused" else (lambda r: True) if tab == "all" else (lambda r: pat(r) == tab)
+    if tab == "unused" and p.get("each") != "1":  # an unused schema is one line in places, not one row per object
+        keep = lambda r: unused(r) and schema_of(r) not in dead  # noqa: E731
     out = [r for r in rows if keep(r) and (not t or r[1] == t) and all(w in r[0].lower() for w in words)]
     by = p.get("sort") or {"unused": "days", "read_only": "read_q", "write_only": "write_q"}.get(tab, "object")
     u = OBJUSE_USE.get(by)
     key = (lambda r: r[7][i][u]) if u is not None else OBJUSE_SORT.get(by, OBJUSE_SORT["object"])
     desc = p.get("dir") == "-1" if p.get("dir") else by not in ("object", "type")
-    return dict(days=days, i=i, x=x, types=types, tabs=tabs, patterns=pats, unused_new=fresh, tab=tab,
+    return dict(days=days, i=i, x=x, types=types, tabs=tabs, patterns=pats, unused_new=fresh, tab=tab, places=places,
+                rolled=sum(1 for r in rows if unused(r) and schema_of(r) in dead) if tab == "unused" and p.get("each") != "1" else 0,
                 rows=sorted(out, key=key, reverse=desc), pat=pat)
+
+
+def schema_of(r):
+    """DB.SCHEMA of an object_activity() row, None for objects outside a schema (warehouses, databases, ...)."""
+    db, sc, _ = a.split_name(r[0], r[1])
+    return f"{db}.{sc}" if sc else None
+
+
+def objuse_places(rows, unused):
+    """Schemas where no object with activity data was used, and databases where none was: ([dict(name, kind (database |
+    schema), objects, last (days since the latest use in it, None: never))], the unused schema names). A schema of an
+    unused database is in its database's line, not its own."""
+    sch = {}
+    for r in rows:
+        k = schema_of(r)
+        if k and r[5] != "nodata":
+            x = sch.setdefault(k, dict(objects=0, used=0, last=None))
+            x["objects"] += 1
+            x["used"] += not unused(r)
+            if r[4] is not None:
+                x["last"] = r[4] if x["last"] is None else min(x["last"], r[4])
+    dead = {k for k, x in sch.items() if not x["used"]}
+    dbs = {}
+    for k, x in sch.items():
+        dbs.setdefault(k.split(".")[0], []).append((k, x))
+    out = []
+    for db, xs in dbs.items():
+        lasts = [x["last"] for _, x in xs if x["last"] is not None]
+        if all(k in dead for k, _ in xs):
+            out.append(dict(name=db, kind="database", schemas=len(xs), objects=sum(x["objects"] for _, x in xs), last=min(lasts) if lasts else None))
+        else:
+            out += [dict(name=k, kind="schema", schemas=1, objects=x["objects"], last=x["last"]) for k, x in xs if k in dead]
+    out.sort(key=lambda x: (x["kind"] != "database", x["last"] is not None, -(x["last"] or 0), -x["objects"], x["name"]))
+    return out, dead
 
 
 def objuse_row(r, i, pat):
@@ -3368,6 +3373,7 @@ def objuse_page(p, view):
                 base_read=c["x"]["base_read"], history=dict(data=a.USE_DAYS, warehouse=a.DAYS_USAGE, app=a.ACTIVITY_DAYS),
                 types=[dict(type=k, buckets=v, total=sum(v.values())) for k, v in sorted(c["types"].items(), key=lambda t: -sum(t[1].values()))],
                 tabs=c["tabs"], patterns=c["patterns"], new=c["x"]["new"], unused_new=c["unused_new"],
+                places=c["places"], rolled=c["rolled"], each=p.get("each") == "1",
                 rows=[objuse_row(r, c["i"], c["pat"]) for r in page], total=len(c["rows"]), offset=off, limit=lim,
                 source=(a.run.get("SOURCES") or {}).get("object_use") or ("demo values" if MODE == "fake" else None))
 

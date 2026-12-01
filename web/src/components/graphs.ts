@@ -200,6 +200,32 @@ export function combine(g: Graph, max = MAX_BOXES): Graph {
   return foldRoles(out, max);
 }
 
+/** Lineage: a lane over `max` objects folds per schema (a box for two or more of one schema), or per database when
+ * that still leaves over `max` boxes. The selected object stays out. Boxes open on a click like the role graphs'. */
+export function foldLanes(g: Graph, max = MAX_BOXES): Graph {
+  let out = g;
+  const scope = (n: GraphNode) => [dbOf(n), n.schema].filter(Boolean).join(".");
+  const by = (ms: GraphNode[], key: (n: GraphNode) => string) => {
+    const m = new Map<string, GraphNode[]>();
+    for (const n of ms) m.set(key(n), [...(m.get(key(n)) ?? []), n]);
+    return m;
+  };
+  for (const lane of g.lanes) {
+    const ms = out.nodes.filter((n) => n.lane === lane.index && n.kind === "object" && n.id !== g.selected);
+    if (ms.length <= max) continue;
+    const dbs = by(ms, scope).size > max;
+    for (const [k, xs] of by(ms, dbs ? dbOf : scope)) {
+      if (xs.length < 2) continue;
+      const box = makeNode(`lane${lane.index}:${k}`, dbs ? "database_group" : "schema_group", lane.index, {
+        label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema, sub: plural(xs.length, "object"),
+        marks: xs.some((n) => n.marks.includes("sensitive")) ? ["sensitive"] : [],
+      });
+      out = fold(out, box, xs, "objects");
+    }
+  }
+  return out;
+}
+
 export interface Bucket { key: string; label: string; sub: string; kind: NodeKind; members: GraphNode[] }
 
 const ROLE_WORD: Record<string, string> = {

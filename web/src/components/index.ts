@@ -14,7 +14,7 @@ export { Findings as FindingList, firstTab, groupByRule, SEVERITIES } from "./Fi
 export { Banner, Card, Chips, Figs, Fold, KpiRow, Root, SqlCtx, Tabs, type ChipItem, type Kpi, type TabItem } from "./parts";
 export { TOKENS, themeVars, kindStyle, KIND_LABEL, PCLASS, type ThemeName } from "./theme";
 export { TAB_ORDER, TAB_LABEL, privTab, tabList, tabRows, tabRoles, byObject } from "./tabs";
-export { buckets, combine, edgeTip, expand, fold, foldRoles, legendOf, normKind, pathGraph, related, MAX_BOXES } from "./graphs";
+export { buckets, combine, edgeTip, expand, fold, foldLanes, foldRoles, legendOf, normKind, pathGraph, related, MAX_BOXES } from "./graphs";
 export { tabGraph, tabPaths } from "./tabgraph";
 export { cellText, CsvOn, filterRows, sortRows, toCsv, useCsv } from "./table";
 export { AccessPill, CodeOutput, copyText, EmptyState, RiskStrip, RISK_WORD, type RiskLine, FilterChips, FindingChip, KindChips, IdentityCard, LEVEL_WORD, ListToolbar, MaskDots, MiniBar, NameList, PathChips, Rows, SensitiveCell, StackBar, Toggle, Waiting, type Art, type BarPart, type FilterItem, type NameItem } from "./kit";

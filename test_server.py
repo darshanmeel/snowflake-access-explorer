@@ -176,9 +176,7 @@ def test_paged():
                          cycle=False, seen=False, children=[])
     o = "SALES.CORE.TBL_CUSTOMER"
     g = server.lineage_graph(o, dict(name=o, children=[]), dict(name=o, children=[kid(i) for i in range(300)]))
-    box = [n for n in g["nodes"] if n["kind"] == "fold"]  # a crowded level: 11 boxes, the sensitive one kept, the rest folded
-    assert len(g["nodes"]) == a.MAX_OBJECTS + 1 and "DB.S.V050" in {n["id"] for n in g["nodes"]} and len(box) == 1
-    assert box[0]["label"] == "⋯ 289 more ⋯" and {e["target"] for e in g["edges"]} >= {box[0]["id"]} and g["note"]
+    assert len(g["nodes"]) == 301 and len(g["edges"]) == 300  # every object: the page folds a crowded level per schema
     assert [m["name"] for m in js("/api/who?name=SALES.CLEAN.TBL_ORDER")["lineage"]["maybe"]] == ["CUSTOMER_EMAIL", "PHONE"]
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
@@ -1378,6 +1376,9 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
 def test_objuse():  # Object activity: counts per type and age, the tabs, server paging, filters, CSV, Home's card
     d = js("/api/objuse", ["available", "days", "periods", "tab", "types", "tabs", "patterns", "new", "rows", "total", "notes", "refs"])
     assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=30, read_only=5, write_only=1, all=50)  # with the learning warehouse
+    assert [(x["name"], x["kind"], x["objects"]) for x in d["places"]] == [("DW", "database", 15), ("HR.PEOPLE", "schema", 1)]
+    assert d["total"] == 30 - d["rolled"] == 14 and not any(r["object"].startswith(("DW.", "HR.PEOPLE.")) for r in d["rows"])  # rolled up
+    d = js("/api/objuse?each=1")  # every unused object, as before the roll-up
     assert d["total"] == 30 and all(r["bucket"] in ("180", "none") for r in d["rows"]) and d["rows"][0]["days_since"] is None  # never used first
     assert d["unused_new"] == sum(r["new"] for r in d["rows"]) and all(r["history"] == 180 for r in d["rows"])
     t = {x["type"]: x["buckets"] for x in d["types"]}
