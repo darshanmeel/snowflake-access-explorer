@@ -9,6 +9,7 @@ import { apiParams, useApp, useOpen } from "../ctx";
 import { addTo, plan, saved, useSaved } from "./changeplan";
 import { Load, Sel } from "./common";
 import { gridRows, revokesOf, signoffCsv, type Decision } from "./signoff";
+import { HELP } from "./help";
 
 const decisions = saved<Record<string, Record<string, Decision>>>("ae-review", {}); // scope -> user -> decision
 const SHOWN = 40;
@@ -82,7 +83,7 @@ function Grid({ d, q, setQ, signTab }: { d: GridPage; q: string; setQ: (q: strin
   if (signTab) return (
     <>
       <p className="ae-answer">{done} of {d.matched.toLocaleString("en-US")} decided</p>
-      <Card title="Before you sign">
+      <Card help={HELP["review.before"]} title="Before you sign">
         <ul className="ae-plan-care"><li><b>{done}</b> decided, <b>{(d.matched - done).toLocaleString("en-US")}</b> open, <b>{revokes.length}</b> marked revoke</li>
           {partial && <li className="ae-warn-word">Only the people and objects listed here are covered: pick a database or search for the rest</li>}</ul>
         <div className="ae-row">
@@ -90,7 +91,7 @@ function Grid({ d, q, setQ, signTab }: { d: GridPage; q: string; setQ: (q: strin
           <button type="button" className="ae-btn" disabled={!revokes.length} onClick={() => { plan.set(addTo(plan.get(), revokesOf(rows, dec))); c.nav("whatif", { show: "plan" }); }}>Test the revokes in the change plan</button>
         </div>
       </Card>
-      {csvOn && <Card title="Sign off">
+      {csvOn && <Card help={HELP["review.sign"]} title="Sign off">
         <div className="ae-row"><label className="ae-field"><span>Reviewer</span><input className="ae-input" value={reviewer} onChange={(e) => setReviewer(e.target.value)} /></label>
           <button type="button" className="ae-btn ae-btn-primary" disabled={!reviewer.trim()} title={reviewer.trim() ? "Downloads the sign-off as CSV" : "Type the reviewer name first"} onClick={sign}>Sign off review</button></div>
       </Card>}
@@ -116,7 +117,7 @@ function Grid({ d, q, setQ, signTab }: { d: GridPage; q: string; setQ: (q: strin
         <Toggle label="Hide USAGE" on={hide} onPick={(v) => c.set({ hideusage: v ? null : "0" })} />
       </ListToolbar>
       </Fold>
-      <Card title="Keep or revoke, person by person"
+      <Card help={HELP["review.grid"]} title="Keep or revoke, person by person"
         sub={d.total > d.columns.length ? `First ${d.columns.length} of ${d.total} objects` : undefined}
         right={<span className="ae-bar-legend">{(["read", "change", "own", "admin"] as const).map((l) => <span key={l}><span className={`ae-dot2 ae-lvl-${l}`} />{WORD[l]}</span>)}<span className="ae-muted">Hover a cell for its path</span></span>}>
         {!rows.length || !d.columns.length ? <EmptyState title="Nobody here">Change the scope, or turn off Only dormant / disabled.</EmptyState> : (

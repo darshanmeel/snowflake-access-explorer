@@ -8,6 +8,7 @@ import { Load, Pick, PickFirst, Sel } from "./common";
 import { whatIfOf } from "./screens";
 import { subjects } from "./See";
 import { whatIf } from "./Whatif";
+import { HELP } from "./help";
 
 const PILL: Record<string, string> = { only_a: "Only A", only_b: "Only B", different: "Different", same: "Same" };
 
@@ -99,7 +100,7 @@ function PlanText({ d }: { d: ComparePage }) {
   const plan = planOf(c.params.plan);
   if (!plan) return null;
   return (
-    <Card title={plan === "equal" ? `Make ${d.b.name} equal to ${d.a.name}` : plan === "match" ? `Give ${d.b.name} what only ${d.a.name} has` : `Take away what only ${d.a.name} has`}
+    <Card help={HELP["compare.plan"]} title={plan === "equal" ? `Make ${d.b.name} equal to ${d.a.name}` : plan === "match" ? `Give ${d.b.name} what only ${d.a.name} has` : `Take away what only ${d.a.name} has`}
       sub={plan === "equal" ? "Grants, then revokes. Simulate the revokes first."
         : plan === "match" ? "Grants only; B keeps what it has."
         : "Revokes only. Simulate them first."}>
@@ -128,7 +129,7 @@ function Diffs({ d }: { d: ComparePage }) {
   const size = 50; // the server's PAGE
   return (
     <>
-      <Card title={`${(n.only_a + n.only_b + n.different).toLocaleString("en-US")} differ, ${n.same.toLocaleString("en-US")} ${n.same === 1 ? "is" : "are"} the same`}>
+      <Card help={HELP["compare.diff"]} title={`${(n.only_a + n.only_b + n.different).toLocaleString("en-US")} differ, ${n.same.toLocaleString("en-US")} ${n.same === 1 ? "is" : "are"} the same`}>
         <FilterChips label="Show" value={f} onPick={(k) => c.set({ f: k || null, c_offset: null })} items={[
           { key: "", label: "All differences", count: n.only_a + n.only_b + n.different },
           { key: "only_a", label: "Only A", count: n.only_a }, { key: "only_b", label: "Only B", count: n.only_b },

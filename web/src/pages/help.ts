@@ -208,4 +208,280 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["Sensitive objects they reach, through which granted role"],
     use: ["Find the role that brings sensitive data"],
   },
+  "home.me": {
+    shows: ["Your own access in short: roles, objects, sensitive data"],
+    use: ["Open it to see everything you can do, and why"],
+  },
+  "home.idle": {
+    shows: ["Readers of sensitive data who did not use it in the window"],
+    use: ["Revoke sensitive access nobody uses: the safest cut there is"],
+  },
+  "home.todo": {
+    shows: ["The changes with the biggest effect first, each with its steps"],
+    use: ["Take the first line and copy its steps into a change request"],
+  },
+  "home.risks": {
+    shows: ["Findings by severity, and how many rules found them"],
+    use: ["Open the worst rules first"],
+  },
+  "home.admins": {
+    shows: ["People holding an admin role or an account privilege"],
+    use: ["Keep this number small; each one needs a reason"],
+  },
+  "home.stale": {
+    shows: ["Users with no login for the dormant period, or disabled, who still hold roles"],
+    use: ["Remove their roles: access nobody should use"],
+  },
+  "home.sens": {
+    shows: ["Sensitive objects, and how many people read them"],
+    use: ["Open Sensitive data to check who sees what"],
+  },
+  "home.areas": {
+    shows: ["Findings per area: people, roles, sensitive data, activity"],
+    use: ["See which area needs work first"],
+  },
+  "home.people": {
+    shows: ["People by kind: active, dormant, disabled, service"],
+    use: ["Open the list of people"],
+  },
+  "home.roles": {
+    shows: ["Roles by kind: functional, technical, group, admin"],
+    use: ["Open the roles"],
+  },
+  "home.objects": {
+    shows: ["Objects by type"],
+    use: ["Open an object to see who has access"],
+  },
+  "home.biggest": {
+    shows: ["Who or what has the most access"],
+    use: ["Find where access piles up"],
+  },
+  "home.activity": {
+    shows: ["Who used Snowflake in the window, and how much outside business hours"],
+    use: ["Open Activity for the detail"],
+  },
+  "home.changes": {
+    shows: ["What changed since the read before: access gained or lost, findings new or fixed"],
+    use: ["Review new access and new findings since last time"],
+  },
+  "home.depth": {
+    shows: ["Role chains by depth, shortest to deepest"],
+    use: ["Flatten deep chains: they hide where access comes from"],
+  },
+  "home.objuse": {
+    shows: ["Objects not used in the window"],
+    use: ["Open Used or not for cleanup candidates"],
+  },
+  "check.inside": {
+    shows: ["The tables and views inside it they can use, and any blocked by missing USAGE"],
+    use: ["See their reach across a database or schema"],
+  },
+  "check.routes": {
+    shows: ["One lane per route from them to the object, read left to right"],
+    use: ["See every path that gives the access"],
+  },
+  "check.cuts": {
+    shows: ["The places to cut the access, smallest effect on others first"],
+    use: ["Pick the cut that removes it with the least side effect"],
+  },
+  "check.rows": {
+    shows: ["Every route, one row per privilege"],
+    use: ["Export it; check the path of each privilege"],
+  },
+  "check.own": {
+    shows: ["Access that comes from owning the object"],
+    use: ["Ownership gives everything: check the owner role is right"],
+  },
+  "check.narrow": {
+    shows: ["The smallest grant that would give the access, on a role they already reach"],
+    use: ["Grant only this to answer an access request"],
+  },
+  "check.nearest": {
+    shows: ["Ways in with the fewest missing grants, then the fewest other people affected"],
+    use: ["Pick the grant for an access request"],
+  },
+  "check.layers": {
+    shows: ["The grant, then the row policy, then masking: each decides part of what they see"],
+    use: ["Understand why they see what they see"],
+  },
+  "check.see": {
+    shows: ["The rows and columns they would get"],
+    use: ["Confirm masking and row filters before granting"],
+  },
+  "check.blocked": {
+    shows: ["The missing USAGE on the database or schema"],
+    use: ["Add that USAGE in your infrastructure code"],
+  },
+  "check.app": {
+    shows: ["The app runs with its owner's rights: what viewers see through it"],
+    use: ["Check viewers should see the owner's data"],
+  },
+  "check.cols": {
+    shows: ["Each column: clear or masked for them"],
+    use: ["Check sensitive columns are masked"],
+  },
+  "check.did": {
+    shows: ["What they did with this object in the window"],
+    use: ["Check the access is really used"],
+  },
+  "check.remove": {
+    shows: ["Text to take the access away: revoke or change in your infrastructure code"],
+    use: ["Copy it into a change; the app runs nothing"],
+  },
+  "whatif.people": {
+    shows: ["Each person who loses access, with every path that goes"],
+    use: ["Confirm nobody who needs it loses it"],
+  },
+  "whatif.objects": {
+    shows: ["Objects nobody reaches any more, or left without an owner"],
+    use: ["Catch a change that strands an object"],
+  },
+  "whatif.roles": {
+    shows: ["Roles left with no holder, or that no user reaches"],
+    use: ["Drop them too, or keep them on purpose"],
+  },
+  "whatif.rules": {
+    shows: ["Rule findings that go away, appear or change"],
+    use: ["Show the change fixes more than it breaks"],
+  },
+  "whatif.text": {
+    shows: ["The revoke and infrastructure-code text for the picked changes"],
+    use: ["Copy it into a change request"],
+  },
+  "whatif.pick": {
+    shows: ["The grants, roles or links to take away in the simulation"],
+    use: ["Try a change before anyone makes it"],
+  },
+  "rules.list": {
+    shows: ["Findings: what broke the rule, where, and how bad"],
+    use: ["Open a finding for its fix"],
+  },
+  "rules.who": {
+    shows: ["Who is affected, and through which path"],
+    use: ["Find the grant to change"],
+  },
+  "rules.worst": {
+    shows: ["The worst findings first"],
+    use: ["Fix from the top"],
+  },
+  "rules.sev": {
+    shows: ["Findings per severity"],
+    use: ["See how much is high or critical"],
+  },
+  "rules.worked": {
+    shows: ["What they did with the object in the window"],
+    use: ["Tell real use from unused access"],
+  },
+  "all.matrix": {
+    shows: ["Query counts for one dimension against another; red: outside business hours"],
+    use: ["Find who or what is busiest, and when"],
+  },
+  "all.who": {
+    shows: ["One row per person, object, role and client, busiest first, with the last time"],
+    use: ["Find heavy or unusual use to ask about"],
+  },
+  "all.day": {
+    shows: ["Queries per day; red: outside business hours"],
+    use: ["Spot spikes and quiet days"],
+  },
+  "all.hours": {
+    shows: ["Queries per weekday and hour, in UTC"],
+    use: ["See when the account works, and off-hours load"],
+  },
+  "flow.people": {
+    shows: ["Every person who can read sensitive data, once, in their main group"],
+    use: ["Size and check the sensitive audience"],
+  },
+  "flow.objects": {
+    shows: ["Each sensitive object: who can read it, through which roles, what is masked"],
+    use: ["Find objects read widely without masking"],
+  },
+  "flow.idle": {
+    shows: ["People who can read sensitive data but did not in the window"],
+    use: ["Revoke that access first"],
+  },
+  "flow.roles": {
+    shows: ["Every granted role that leads to sensitive data"],
+    use: ["Find the roles to narrow"],
+  },
+  "review.before": {
+    shows: ["What to check before signing off"],
+    use: ["Go through it once per review"],
+  },
+  "review.sign": {
+    shows: ["Your decisions with your name and time, as a CSV"],
+    use: ["Keep it as the record of the review"],
+  },
+  "review.grid": {
+    shows: ["Each person's access, to keep or revoke"],
+    use: ["Decide person by person; the CSV is the outcome"],
+  },
+  "usage.granted": {
+    shows: ["Grants next to their use in the period"],
+    use: ["Find grants nobody uses"],
+  },
+  "usage.trim": {
+    shows: ["Revokes of the grants not used in the period"],
+    use: ["Copy them into a change; everyone holding the role loses them"],
+  },
+  "changes.sev": {
+    shows: ["New and fixed findings by severity"],
+    use: ["See if the account got better or worse"],
+  },
+  "changes.feed": {
+    shows: ["Every change between the two reads: access, people, findings"],
+    use: ["Review what changed and who it touches"],
+  },
+  "changes.answers": {
+    shows: ["Your saved questions, answered again on this read"],
+    use: ["Spot an answer that changed"],
+  },
+  "map.graph": {
+    shows: ["The access graph for the pick: people, roles, objects by depth"],
+    use: ["Click a box to trace everything through it"],
+  },
+  "map.trace": {
+    shows: ["Everything that passes through the picked box"],
+    use: ["Follow one role or object end to end"],
+  },
+  "sens.objects": {
+    shows: ["Sensitive objects: tags, masking and who can read them"],
+    use: ["Find sensitive objects with no masking"],
+  },
+  "sens.readers": {
+    shows: ["One row per user, with the shortest path to a sensitive object"],
+    use: ["Check each reader should be there"],
+  },
+  "sens.rows": {
+    shows: ["Row access policies and the objects they filter"],
+    use: ["Check which rows each role gets"],
+  },
+  "common.protect": {
+    shows: ["Objects with sensitive columns or row policies, and what each role gets"],
+    use: ["Check masking and row filters per object"],
+  },
+  "common.roleuse": {
+    shows: ["People holding the role who used it in the query history"],
+    use: ["Find holders who never use it"],
+  },
+  "compare.plan": {
+    shows: ["The grants to add or remove to match the other one"],
+    use: ["Copy the text for an access request"],
+  },
+  "compare.diff": {
+    shows: ["Objects where the two differ, and where they are the same"],
+    use: ["Explain why two people or roles see different things"],
+  },
+  "plan.cut": {
+    shows: ["What the planned changes take away"],
+    use: ["Check the plan before raising it"],
+  },
+  "plan.loses": {
+    shows: ["Who loses what under the plan"],
+    use: ["Warn the people it touches"],
+  },
+  "request.text": {
+    shows: ["Ready text for an access ticket"],
+    use: ["Paste it into the ticket; the app grants nothing"],
+  },
 };

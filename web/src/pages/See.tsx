@@ -8,6 +8,7 @@ import { apiParams, useApp, useOpen } from "../ctx";
 import { col, DataViews, Load, NameLink, pathCol, Pick, PickFirst, Risks, StateTag, unread, Usage } from "./common";
 import { PAGE } from "./paged";
 import { seeSentence } from "./screens";
+import { HELP } from "./help";
 
 /** What the picker of screens 7 and 9 searches: people and roles (My access: the roles of your slice). */
 export const subjects = (mine: boolean) => (mine ? "roles" : "users,roles");
@@ -63,7 +64,7 @@ function Body({ d }: { d: SeePage }) {
         : <EmptyState title={d.known ? "No protected object" : "Not known here"}>{d.known ? "Nothing they read has a tag, a masking policy or a row policy." : "Policies need the shared snapshot."}</EmptyState>)}
       {tab === "sens" && !d.sensitive && tagsOff && <EmptyState title="Not read: sensitivity unknown">{tagsOff.title}. {tagsOff.meaning}</EmptyState>}
       {tab === "sens" && d.sensitive && (
-        <Card title="Sensitive reach" sub={`Reached through ${d.sensitive.roles.length} granted role(s)`}>
+        <Card help={HELP["user.sens"]} title="Sensitive reach" sub={`Reached through ${d.sensitive.roles.length} granted role(s)`}>
           <DataTable csv="sensitive_reach.csv" rows={d.sensitive.rows}
             columns={[col("o", "Object", (r: SensitiveReach) => r.object, { wrap: "nowrap" }),
               col("c", "Columns", (r: SensitiveReach) => r.cols.join(", "), { wrap: "wrap", render: (r: SensitiveReach) => <Rows items={r.cols} /> }),
@@ -83,7 +84,7 @@ function RoleUse({ d }: { d: SeePage }) {
   if (!u) return null;
   const pct = u.holders ? Math.round((100 * u.used) / u.holders) : 0;
   return (
-    <Card title="Role usage" sub="Users holding the role who used it in the query history">
+    <Card help={HELP["common.roleuse"]} title="Role usage" sub="Users holding the role who used it in the query history">
       <div className="ae-gbar"><span style={{ width: `${pct}%` }} /></div>
       <p>{u.used} of {u.holders} holders used it{u.unused.length > 0 && " · not used by:"}</p>
       <NameList items={u.unused} max={3} />

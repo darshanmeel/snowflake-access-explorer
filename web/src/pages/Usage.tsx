@@ -9,6 +9,7 @@ import { addTo, changeText, inPlan, plan, planTexts, useSaved } from "./changepl
 import { Load, Pick, PickFirst } from "./common";
 import { bars, usageCsv, type UsageFilter } from "./history";
 import { PAGE } from "./paged";
+import { HELP } from "./help";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** The trim's SQL as the server writes it (What if's text), with the reason. */
@@ -93,7 +94,7 @@ function Used({ d, period }: { d: UsagePage; period: React.ReactNode }) {
         { key: "trim", label: "Trim to what is used", count: n.changes },
       ]} />
       {show === "table" && (
-        <Card title="What was granted and what was used">
+        <Card help={HELP["usage.granted"]} title="What was granted and what was used">
           <Fold label="Filter, CSV" on={f !== "all" || !!q}><Tabs nav={2} active={f} onChange={(k) => c.set({ f: k === "all" ? null : k, u_offset: null })} tabs={[
             { key: "all", label: "All", count: n.objects }, { key: "drop", label: "Not used", count: n.drop },
             { key: "trim", label: "Partly used", count: n.trim }, { key: "keep", label: "Keep", count: n.keep },
@@ -113,7 +114,7 @@ function Used({ d, period }: { d: UsagePage; period: React.ReactNode }) {
       )}
       {show === "table" && n.changes > 0 && <Card title="Take care"><p>These grants sit on roles. Everyone else holding the role loses them too.</p></Card>}
       {show === "trim" && (
-        <Card title="Trim to what is used" sub="Revokes of the grants not used in this period, where they are granted: everyone else holding that role loses them too. Simulate before you change anything.">
+        <Card help={HELP["usage.trim"]} title="Trim to what is used" sub="Revokes of the grants not used in this period, where they are granted: everyone else holding that role loses them too. Simulate before you change anything.">
           {d.changes_capped ? <EmptyState title={`${plural(n.changes, "revoke")}: too many to list here`}>The CSV of Granted vs used has every unused privilege, object by object.</EmptyState>
             : !d.changes.length ? <EmptyState title="Nothing to trim">Every grant was used in the last {d.days} days{n.trim ? " (ownership is transferred, not revoked)" : ""}.</EmptyState> : <>
             <ul className="ae-plain">{d.changes.map((ch) => <li key={changeText(ch)} className="ae-mono">{changeText(ch)}</li>)}</ul>

@@ -10,6 +10,7 @@ import { severityTakeaway } from "./homedata";
 import { sevParts } from "./Home";
 import { FindingFix, firstOf, GROUP_PAGE, GroupItems, RisksTab, RuleList, skipNote } from "./Risks";
 import { changeOfPath, WhatIfButton } from "./Whatif";
+import { HELP } from "./help";
 
 type Filters = { q: string; area: string; people: boolean };
 const NONE: Filters = { q: "", area: "", people: false };
@@ -62,21 +63,21 @@ export function RulesPageView() {
             {tab === "admins" && <p className="ae-answer">{d.admins_total.toLocaleString("en-US")} {d.admins_total === 1 ? "person holds" : "people hold"} an admin role or power over the account</p>}
             {tab === "stale" && <p className="ae-answer">{d.stale_total.toLocaleString("en-US")} inactive {d.stale_total === 1 ? "person still holds" : "people still hold"} roles{d.stale.some((x) => x.sensitive) && " and read sensitive data"}</p>}
             {tab === "checks" && (
-              <Card title={d.filters.rule ? `Rule ${d.filters.rule}` : top ? "Critical and high, worst first" : d.filters.sev ? `${d.filters.sev} findings` : "All findings"}>
+              <Card help={HELP["rules.list"]} title={d.filters.rule ? `Rule ${d.filters.rule}` : top ? "Critical and high, worst first" : d.filters.sev ? `${d.filters.sev} findings` : "All findings"}>
                 {d.filters.rule ? <RuleHead d={d} /> : chips}
                 <FindingGroups key={scope.join()} d={d} q={q} f={f} setF={setF} top={top} />
                 <p className="ae-muted">{d.counts.Passing > 0 && `${d.counts.Passing} of ${c.meta.rules.length} rules pass.`}{skipNote(d.skipped)}</p>
               </Card>
             )}
             {tab === "admins" && (
-              <Card title="Who and how"
+              <Card help={HELP["rules.who"]} title="Who and how"
                 right={<button className="ae-btn" onClick={() => c.nav("object", { preset: "admin" })}>Who holds each admin role</button>}>
                 <AdminTable admins={d.admins} refs={d.refs} total={d.admins_total} />
               </Card>
             )}
             {tab === "admins" && <AdminWork />}
             {tab === "stale" && (
-              <Card title="Worst first" sub={`Dormant: no login for ${c.meta.limits.dormant_days} days.`}>
+              <Card help={HELP["rules.worst"]} title="Worst first" sub={`Dormant: no login for ${c.meta.limits.dormant_days} days.`}>
                 <StaleTable d={d} />
               </Card>
             )}
@@ -97,7 +98,7 @@ function Lead({ d }: { d: RulesPage }) {
   return (
     <>
       <p className="ae-answer">{n("Critical").toLocaleString("en-US")} critical and {n("High").toLocaleString("en-US")} high findings, in {plural(rules, "rule")}</p>
-      <Card title={severityTakeaway(all)}>
+      <Card help={HELP["rules.sev"]} title={severityTakeaway(all)}>
         <StackBar parts={sevParts(all)} on={d.filters.sev || null} onPick={(s) => c.set({ sev: s })} />
       </Card>
     </>
@@ -295,7 +296,7 @@ function AdminWork() {
   const xs = (s.data?.findings ?? []).filter((x) => x.num === "26");
   if (!xs.length) return null;
   return (
-    <Card title={`${xs.length === 1 ? xs[0].grantee.replace(/ \(user\)$/, "") : "They"} worked with it`}>
+    <Card help={HELP["rules.worked"]} title={`${xs.length === 1 ? xs[0].grantee.replace(/ \(user\)$/, "") : "They"} worked with it`}>
       <ul>{xs.map((x) => <li key={x.id}><span className="ae-mono">{x.grantee.replace(/ \(user\)$/, "")}</span>: {x.what}</li>)}</ul>
       <button type="button" className="ae-link" onClick={() => c.nav("rules", { rule: "26" })}>Rule 26</button>
     </Card>

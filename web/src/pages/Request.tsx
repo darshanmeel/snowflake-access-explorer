@@ -8,6 +8,7 @@ import { Card, CodeOutput, EmptyState, expiryOf, FilterChips, Fold, LEVEL_WORD, 
 import { apiParams, useApp } from "../ctx";
 import { Load, Pick, PickFirst } from "./common";
 import { pickSubject, subjectIn, subjectLink } from "./verdict";
+import { HELP } from "./help";
 
 const DAYS: [number, string][] = [[30, "30 days"], [90, "90 days"], [0, "Until revoked"]];
 
@@ -125,7 +126,7 @@ function Body({ d }: { d: RequestPage & { object: string } }) {
         </label>
         </Fold>
       </section>
-      <Card title="Text for the ticket">
+      <Card help={HELP["request.text"]} title="Text for the ticket">
         {d.has ? <p className="ae-muted">Nothing to request.</p>
           : <CodeOutput changes={changes} note={note} texts={text} name={`access_request_${d.user.toLowerCase()}`} />}
       </Card>

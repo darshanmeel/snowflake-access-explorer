@@ -7,6 +7,7 @@ import { Banner, Card, DataTable, EmptyState, FilterChips, Fold, Tabs } from "..
 import { useApp } from "../ctx";
 import { Heat } from "./Activity";
 import { col, Head, Load } from "./common";
+import { HELP } from "./help";
 
 const ONE: Record<ActDim, string> = { user: "User", role: "Role", client: "Client", object: "Object" };
 const TAB: Record<ActDim, string> = { user: "Users", role: "Roles", client: "Clients", object: "Objects" };
@@ -43,11 +44,11 @@ export function AllActivityPageView() {
               <Tile label="Main client" value={d.dims!.client[0].key} cap={`${Math.round((100 * d.dims!.client[0].n) / d.total)}% of the queries${d.dims!.client.length > 1 ? `, then ${d.dims!.client.slice(1, 4).map((x) => x.key).join(", ")}` : ""}`} />
               <Tile label="Outside business hours" value={d.hours === false ? "not recorded" : fmt(d.off!)} warn={d.hours !== false && d.off! > 0} cap={d.hours === false ? "this snapshot has no hours" : `${Math.round((100 * d.off!) / d.total)}% · weekends or outside ${String(d.work.start).padStart(2, "0")}:00–${d.work.end}:00 UTC`} />
             </div>
-            <Card title={`${ONE[r]}s by ${ONE[across].toLowerCase()}`} sub="Red: of these, outside business hours."
+            <Card help={HELP["all.matrix"]} title={`${ONE[r]}s by ${ONE[across].toLowerCase()}`} sub="Red: of these, outside business hours."
               right={<FilterChips label="Across" value={across} onPick={(v) => c.set({ c: v })} items={others.map((k) => ({ key: k, label: `× ${ONE[k].toLowerCase()}` }))} />}>
               <Cross d={d} link={link} />
             </Card>
-            <Card title="Who did what, with what, and when last" sub={d.who_total! > d.who!.length ? `The busiest ${d.who!.length} of ${fmt(d.who_total!)}` : undefined}>
+            <Card help={HELP["all.who"]} title="Who did what, with what, and when last" sub={d.who_total! > d.who!.length ? `The busiest ${d.who!.length} of ${fmt(d.who_total!)}` : undefined}>
               <DataTable csv="activity.csv" rows={d.who!} columns={[
                 col("user", "User", (x: Who) => x.user, { wrap: "wrap", render: (x: Who) => <>{link("user", x.user)}{x.kind === "service" && <span className="ae-muted"> service</span>}</> }),
                 col("role", "Role used", (x: Who) => x.role, { wrap: "wrap", render: (x: Who) => link("role", x.role) }),
@@ -76,11 +77,11 @@ function When({ d }: { d: AllActivityPage }) {
   if (!xs.length) return null;
   return (
     <Fold label="When: per day and hour">
-      <Card title="Queries per day" sub={`${xs[0].day} to ${xs[xs.length - 1].day}. Red: outside business hours.`}>
+      <Card help={HELP["all.day"]} title="Queries per day" sub={`${xs[0].day} to ${xs[xs.length - 1].day}. Red: outside business hours.`}>
         <div className="ae-daybars" role="img" aria-label={`Queries per day, at most ${fmt(top)}`}>
           {xs.map((x) => <span key={x.day} title={`${x.day}: ${fmt(x.queries)} queries, ${fmt(x.off)} outside business hours`} style={{ height: `${(100 * x.queries) / top}%` }}><i style={{ height: `${x.queries ? (100 * x.off) / x.queries : 0}%` }} /></span>)}</div>
       </Card>
-      {d.hours !== false && <Card title="Queries per weekday and hour (UTC)">
+      {d.hours !== false && <Card help={HELP["all.hours"]} title="Queries per weekday and hour (UTC)">
         <div className="ae-hourgrid" role="img" aria-label="Queries per weekday and hour">
           {hs.map((row, i) => <div key={DAY[i]}><span className="ae-muted">{DAY[i]}</span>{row.map((n, h) => <i key={h} title={`${DAY[i]} ${h}:00: ${fmt(n)}`} style={{ background: n ? `color-mix(in srgb, var(--ae-accent) ${10 + (70 * n) / most}%, var(--ae-panel))` : undefined }} />)}</div>)}
           <div><span />{Array.from({ length: 24 }, (_, h) => <b key={h} className="ae-muted">{h % 3 ? "" : h}</b>)}</div></div>

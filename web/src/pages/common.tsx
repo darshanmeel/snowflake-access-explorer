@@ -7,6 +7,7 @@ import { useApp, useOpen } from "../ctx";
 import { PagedTable } from "./paged";
 import { changeOfPath, WhatIfButton } from "./Whatif";
 import type { CardHelp } from "../components";
+import { HELP } from "./help";
 
 export function col<R>(key: string, label: string, get: Column<R>["get"], more: Partial<Column<R>> = {}): Column<R> {
   return { key, label, get, ...more };
@@ -300,7 +301,7 @@ export function DataViews({ s, path, title = "What they see when they read" }: {
     { object: v.object, item: "(rows)", state: v.rows.state as string, reason: v.rows.reason + (v.rows.condition ? ` · ${v.rows.condition}` : "") },
   ]);
   return (
-    <Card title={title} sub={`Only objects with sensitive columns or row policies · ${s.total} objects`}>
+    <Card help={HELP["common.protect"]} title={title} sub={`Only objects with sensitive columns or row policies · ${s.total} objects`}>
       <PagedTable path={path} at="v_offset" total={s.total} offset={s.offset} pick={(d: { can_read: Sees | null }) => (d.can_read ? flat(d.can_read) : [])}
         csv="data_views.csv" rows={flat(s)}
         columns={[
@@ -321,7 +322,7 @@ export function Usage({ u, refs }: { u: UsageCard; refs?: Refs }) {
   const o = useOpen(refs);
   const max = Math.max(1, ...u.roles.map((r) => r.queries));
   return (
-    <Card title="Role usage" sub={u.source}>
+    <Card help={HELP["common.roleuse"]} title="Role usage" sub={u.source}>
       {!u.readable ? <p className="ae-muted">Query history is not readable with this role, so use is unknown.</p> : (
         <>
           <div className="ae-usage">

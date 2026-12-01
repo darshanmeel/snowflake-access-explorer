@@ -6,6 +6,7 @@ import { apiParams, useApp } from "../ctx";
 import { Catalog } from "./Catalog";
 import { col, Controls, Head, Load, NameLink, pathCol, Sel, Tog, unread } from "./common";
 import { PagedTable } from "./paged";
+import { HELP } from "./help";
 
 type O = SensitivePage["objects"][number];
 type R = SensitivePage["readers"][number];
@@ -60,7 +61,7 @@ export function SensitivePageView() {
             ]} />
             {part === "catalog" && (d.catalog ? <Catalog rows={d.catalog} /> : <Waiting />)}
             {part === "rows" && (d.row_total || !pol ? <RowTables d={d} /> : <EmptyState title="Not read">{pol.title}: tables with row policies are not known.</EmptyState>)}
-            {part === "objects" && <Card title={!polOff && d.objects[0]?.cols.length && !d.objects[0].masked[0] ? `${d.objects[0].name ?? d.objects[0].object.split(".").pop()} has no protection at all` : "Least protected first"}>
+            {part === "objects" && <Card help={HELP["sens.objects"]} title={!polOff && d.objects[0]?.cols.length && !d.objects[0].masked[0] ? `${d.objects[0].name ?? d.objects[0].object.split(".").pop()} has no protection at all` : "Least protected first"}>
               <PagedTable path="sensitive" at="o_offset" total={d.objects_total} offset={d.objects_offset} pick={(x: SensitivePage) => x.objects}
                 csv="sensitive_objects.csv" rows={d.objects}
                 columns={[
@@ -72,7 +73,7 @@ export function SensitivePageView() {
                   col("cl", "See in clear", (r: O) => r.clear ?? "unknown", { wrap: "wrap", render: (r: O) => { const open = r.columns.filter((x) => !x.masked).map((x) => x.column); return <>{open.length > 0 && <Rows items={open} bad />}<span className={open.length ? "ae-bad" : undefined}>{r.clear ?? "unknown"}{typeof r.clear === "number" && open.length > 0 ? (r.clear === 1 ? " person sees them" : " people see them") : ""}</span></>; } }),
                 ]} />
             </Card>}
-            {part === "readers" && <Card title="Who can read them" sub="One row per user; the shortest path to a sensitive object" scroll>
+            {part === "readers" && <Card help={HELP["sens.readers"]} title="Who can read them" sub="One row per user; the shortest path to a sensitive object" scroll>
               <PagedTable path="sensitive" at="r_offset" total={d.readers_total} offset={d.readers_offset} pick={(x: SensitivePage) => x.readers}
                 csv="sensitive_readers.csv" rows={d.readers} rowTone={(r: R) => (r.via_admin ? "bad" : r.status !== "active" ? "warn" : null)}
                 columns={[
@@ -130,7 +131,7 @@ function RowTables({ d }: { d: SensitivePage }) {
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const roles = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(", ")} +${xs.length - 3} more` : xs.join(", "));
   return (
-    <Card title="Row policies">
+    <Card help={HELP["sens.rows"]} title="Row policies">
       <Fold label="Search" on={!!q}><ListToolbar search={q} onSearch={setQ} /></Fold>
       <PagedTable path="sensitive" at="t_offset" total={d.row_total} offset={d.row_offset} pick={(x: SensitivePage) => x.row_list}
         csv="row_policy_tables.csv" rows={d.row_list}

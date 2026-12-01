@@ -10,6 +10,7 @@ import { col, Head, Load } from "./common";
 import { PagedTable } from "./paged";
 import { PolicyNote } from "./Sensitive";
 import { linkKey } from "./signoff";
+import { HELP } from "./help";
 
 const W = 190, COLX = [0, 330, 660], TOP = 28, GAP = 12, MIN = 44, NAMES = 5; // NAMES: a sample under the graph, the CSV has everyone
 const TONE: Record<string, string> = { active: "var(--ae-accent)", risky: "var(--ae-warn_ink)", admin: "var(--ae-lvl_admin_bg)", service: "var(--ae-line_strong)" };
@@ -62,10 +63,10 @@ function Objects({ d }: { d: FlowPage }) {
   const LABEL: Record<string, string> = { active: "Active people", risky: "Dormant or disabled", admin: "Admin", service: "Service" };
   return (
     <>
-      <Card title="People who reach sensitive data" sub="Each person once, in their main group; disabled and service users included (Sensitive data counts enabled persons only)">
+      <Card help={HELP["flow.people"]} title="People who reach sensitive data" sub="Each person once, in their main group; disabled and service users included (Sensitive data counts enabled persons only)">
         <StackBar parts={d.groups.map((g) => ({ key: g.id, label: LABEL[g.id] ?? g.label, value: g.count, cls: g.id === "risky" ? "medium" : g.id === "admin" ? "high" : "low" }))} />
       </Card>
-      <Card title="Sensitive objects" sub="People who can read each one, the roles they come through, and what is masked">
+      <Card help={HELP["flow.objects"]} title="Sensitive objects" sub="People who can read each one, the roles they come through, and what is masked">
         <DataTable csv="sensitive_objects.csv" rows={objs} rowTone={(r) => (r.unmasked?.length && !off ? "bad" : null)} onRowClick={(r) => c.nav("object", { name: r.id })}
           columns={[col("o", "Object", (r: Obj) => r.id, { wrap: "wrap" }), col("p", "People", (r: Obj) => r.count, { num: true }),
             col("r", "Through roles", (r: Obj) => r.roles ?? 0, { num: true }),
@@ -84,7 +85,7 @@ function Roles({ d }: { d: FlowPage }) {
   return (
     <>
     {top && <p className="ae-answer"><span className="ae-mono">{top.id}</span> brings in {top.count.toLocaleString("en-US")} of the {all.toLocaleString("en-US")} readers</p>}
-    {first.length > 0 && <Card title={(top?.idle ?? 0) > 0 ? `${top.idle!.toLocaleString("en-US")} of those ${top.count.toLocaleString("en-US")} are inactive` : `${idle.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} are inactive`}>
+    {first.length > 0 && <Card help={HELP["flow.idle"]} title={(top?.idle ?? 0) > 0 ? `${top.idle!.toLocaleString("en-US")} of those ${top.count.toLocaleString("en-US")} are inactive` : `${idle.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} are inactive`}>
       <div className="ae-hbars">{first.map((r) => (
         <div key={r.id} className="ae-hbar ae-flowbar"><button type="button" className="ae-link ae-area-name ae-mono" title={r.id} disabled={r.kind === "admin"} onClick={() => c.nav("access", { role: r.id })}>{r.id}</button>
           <span className="ae-area-track" style={{ width: `${(100 * r.count) / most}%` }}>{(r.idle ?? 0) > 0 && <span style={{ flex: r.idle, background: "#C0001A" }} />}{r.count > (r.idle ?? 0) && <span style={{ flex: r.count - (r.idle ?? 0), background: r.kind === "admin" ? "var(--ae-lvl_admin_bg)" : "var(--ae-accent)" }} />}</span>
@@ -92,7 +93,7 @@ function Roles({ d }: { d: FlowPage }) {
       {d.roles_total > first.length && <p className="ae-muted">The {first.length} with the most people of {d.roles_total.toLocaleString("en-US")}; a person can come in through several.</p>}
     </Card>}
     <div className="ae-bar-legend"><span><span className="ae-dot2" style={{ background: "#C0001A" }} />Inactive</span><span><span className="ae-dot2" style={{ background: "var(--ae-accent)" }} />Active or service</span><span><span className="ae-dot2 ae-lvl-admin" />Admin</span></div>
-    <Fold label="All of them as a table"><Card title={`Roles that lead there · ${d.roles_total}`} sub="Every role people were granted that reaches sensitive data, the people holding it and the sensitive objects it reaches; most people first">
+    <Fold label="All of them as a table"><Card help={HELP["flow.roles"]} title={`Roles that lead there · ${d.roles_total}`} sub="Every role people were granted that reaches sensitive data, the people holding it and the sensitive objects it reaches; most people first">
       <PagedTable path="flow" at="e_offset" total={d.roles_total} offset={d.roles_offset} pick={(x: FlowPage) => x.roles_all} csv="sensitive_roles.csv"
         rows={d.roles_all} onRowClick={(r: Role) => r.kind !== "admin" && c.nav("access", { role: r.id })}
         columns={[col("r", "Role", (r: Role) => r.id, { wrap: "wrap" }), col("k", "Kind", (r: Role) => r.kind),

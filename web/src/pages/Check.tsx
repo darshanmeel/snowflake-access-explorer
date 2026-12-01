@@ -11,6 +11,7 @@ import { accessLines, cutLabel, cutTexts, cutWhatIf, needOf, nearestNote, neares
 import { BuiltinNote, col, CutBanner, GraphCard, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag } from "./common";
 import { UseLine } from "./Activity";
 import { changeOfPath, WhatIfButton, whatIf } from "./Whatif";
+import { HELP } from "./help";
 
 export function CheckPageView() {
   const c = useApp();
@@ -114,7 +115,7 @@ function InsideCard({ d, x }: { d: CheckPage; x: Inside }) {
   useEffect(() => { const t = setTimeout(() => { if (q !== (c.params.in_q ?? "")) c.set({ in_q: q || null, offset: null }); }, 300); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const word = MODES.find(([k]) => k === x.mode)?.[1].toLowerCase() ?? "";
   return (
-    <Card title={`Inside ${d.object}`} sub={`${x.can} of ${x.total} tables and views: they can ${word}${x.blocked ? ` · ${x.blocked} blocked by a missing USAGE` : ""}`
+    <Card help={HELP["check.inside"]} title={`Inside ${d.object}`} sub={`${x.can} of ${x.total} tables and views: they can ${word}${x.blocked ? ` · ${x.blocked} blocked by a missing USAGE` : ""}`
       + (d.type === "SCHEMA" ? ` · new objects: ${x.create.length ? x.create.join(", ") : "no CREATE on the schema"}` : "")}>
       <div className="ae-row">
         <FilterChips label="What to check" value={x.mode} onPick={(v) => c.set({ inside: v === "read" ? null : v, offset: null })}
@@ -236,7 +237,7 @@ function Routes({ d, only }: { d: CheckPage; only?: string }) {
   return (
     <>
       {!only && <Tabs nav={2} active={part} onChange={(k) => c.set({ part: k === "routes" ? null : k })} tabs={tabs} />}
-      {part === "routes" && <Card title="How the access gets there" sub={`One lane per route, read left to right${d.lanes_total > d.lanes.length ? ` · first ${d.lanes.length} of ${d.lanes_total}` : ""}`}>
+      {part === "routes" && <Card help={HELP["check.routes"]} title="How the access gets there" sub={`One lane per route, read left to right${d.lanes_total > d.lanes.length ? ` · first ${d.lanes.length} of ${d.lanes_total}` : ""}`}>
         <div className="ae-routes">
           {d.lanes.map((l, i) => <Lane key={i} path={l.path} grant={l.privileges.join(", ")} refs={d.refs} cut={d.cut} user={d.subject.user} />)}
         </div>
@@ -248,7 +249,7 @@ function Routes({ d, only }: { d: CheckPage; only?: string }) {
       {part === "cut" && (
         <>
         {d.cuts[0] && <p className="ae-answer">{cutLabel(d.cuts[0].edges).replace(/^Revoke /, "Removing ")} hits {d.cuts[0].people.length === 1 ? `only ${d.cuts[0].people[0]}` : `${d.cuts[0].people.length} people`}</p>}
-        <Card title={d.cuts.length ? `${d.cuts.length} ${d.cuts.length === 1 ? "place" : "places"} to cut, smallest effect first` : "Take it away"} sub={d.cuts.length ? undefined
+        <Card help={HELP["check.cuts"]} title={d.cuts.length ? `${d.cuts.length} ${d.cuts.length === 1 ? "place" : "places"} to cut, smallest effect first` : "Take it away"} sub={d.cuts.length ? undefined
           : d.view === "mine" ? "Not worked out in My access: it needs everyone's grants." : (d.options.length ? "No single link is on every route: revoke these together." : "No single grant to revoke: it comes through PUBLIC, ownership or an admin role.")}>
           {d.cuts.length > 0 && <div className="ae-table-scroll"><table className="ae-table ae-cuttab">
             <thead><tr><th>Cut here</th><th>Who loses it</th><th>What else {d.user} loses</th><th /></tr></thead>
@@ -275,7 +276,7 @@ function RouteTable({ d }: { d: CheckPage }) {
   return (
     <>
       {d.paths.length > 0 && (
-        <Card title="Routes, one row per privilege" sub={`${(d.paths_total ?? d.paths.length).toLocaleString("en-US")} row(s) for ${d.priv === "*" ? "any privilege" : d.priv} on ${d.object}${
+        <Card help={HELP["check.rows"]} title="Routes, one row per privilege" sub={`${(d.paths_total ?? d.paths.length).toLocaleString("en-US")} row(s) for ${d.priv === "*" ? "any privilege" : d.priv} on ${d.object}${
           (d.paths_total ?? 0) > d.paths.length ? `: first ${d.paths.length} listed` : ""}`}>
           <DataTable csv="check_paths.csv" rows={d.paths}
             columns={[...(d.priv === "*" ? [col("p", "Privilege", (r: CheckPage["paths"][number]) => r.privilege, { wrap: "nowrap" })] : []),
@@ -289,7 +290,7 @@ function RouteTable({ d }: { d: CheckPage }) {
         <Banner tone="bad" title={`Reached through the roles granted to an admin role`} lines={d.admin_paths.map((p, i) => <PathCell key={i} path={p} refs={d.refs} />)} />
       )}
       {d.owner.length > 0 && (
-        <Card title="Through ownership" sub="The owner of an object can do everything on it">
+        <Card help={HELP["check.own"]} title="Through ownership" sub="The owner of an object can do everything on it">
           {d.owner.map((p, i) => <div key={i}><PathCell path={p} refs={d.refs} /></div>)}
         </Card>
       )}
@@ -323,7 +324,7 @@ function NearestList({ d, first }: { d: CheckPage; first?: boolean }) {
 /** The narrowest way in: only the privilege asked, granted to a role they already reach that can see the schema. */
 function Narrow({ d, n }: { d: CheckPage; n: NonNullable<CheckPage["narrow"]> }) {
   return (
-    <Card title="Narrowest way in" sub={`Only ${n.privilege}, granted to ${n.role}, which ${d.user} already reaches (its ${n.holders} holders get it too)`}>
+    <Card help={HELP["check.narrow"]} title="Narrowest way in" sub={`Only ${n.privilege}, granted to ${n.role}, which ${d.user} already reaches (its ${n.holders} holders get it too)`}>
       <CodeOutput changes={[n.change]} name={`grant_${n.privilege.toLowerCase()}_${n.role.toLowerCase()}`} />
     </Card>
   );
@@ -334,7 +335,7 @@ function WayList({ d, ways: all, priv, first, title }: { d: CheckPage; ways: Non
   const ways = first ? all.slice(0, 1) : all;
   const more = all.length - ways.length;
   return (
-    <Card title={title ?? (first ? "Nearest way in" : "Nearest ways in")} sub={<span title="Fewest missing links first, then the fewest people who would get it too, then the least else it brings">{`For ${priv}. Dashed red: the missing link.`}</span>}>
+    <Card help={HELP["check.nearest"]} title={title ?? (first ? "Nearest way in" : "Nearest ways in")} sub={<span title="Fewest missing links first, then the fewest people who would get it too, then the least else it brings">{`For ${priv}. Dashed red: the missing link.`}</span>}>
       <div className="ae-near">
         {ways.map((n, i) => (
           <div key={i} className={`ae-near-row${n.broad || n.rule1 ? " warn" : ""}`}>
@@ -370,7 +371,7 @@ const WIDE = 10; // a way in that brings this many other privileges is flagged: 
 function Layers({ d }: { d: CheckPage }) {
   return (
     <>
-      {d.layers && <Card title="Three layers, checked in order" sub="The grant lets the query run; a row access policy decides the rows; masking policies decide the columns.">
+      {d.layers && <Card help={HELP["check.layers"]} title="Three layers, checked in order" sub="The grant lets the query run; a row access policy decides the rows; masking policies decide the columns.">
         <div className="ae-layers">
           {(d.layers ?? []).map((l, i) => (
             <div key={l.step} className={`ae-layer ${l.ok ? "ok" : l.result === "Not reached" ? "skip" : "bad"}`}>
@@ -382,7 +383,7 @@ function Layers({ d }: { d: CheckPage }) {
         </div>
       </Card>}
       {d.read && (
-        <Card title="What they see" sub={d.read.summary}>
+        <Card help={HELP["check.see"]} title="What they see" sub={d.read.summary}>
           {d.use_role && (
             <>
               <p>Use role <NameLink id={d.use_role} refs={d.refs} />{d.warehouse ? ` with warehouse ${d.warehouse}` : ""}:</p>
@@ -453,12 +454,12 @@ function Answer({ d }: { d: CheckPage }) {
     <>
       {d.verdict === "no" && d.view !== "mine" && <NearestWays d={d} first />}
       {d.unblock && (
-        <Card title="Why it is blocked" sub="USAGE on the database and schema is checked first.">
+        <Card help={HELP["check.blocked"]} title="Why it is blocked" sub="USAGE on the database and schema is checked first.">
           <Blocked d={d} fix={d.unblock} />
         </Card>
       )}
       <CutBanner capped={d.capped} no={d.verdict === "no"} />
-      {d.access?.app && <Card title="The app runs as its owner" sub={d.access.app.shows_sensitive ? `Viewers see what the owner role reads: ${d.access.app.shows_sensitive} sensitive ${d.access.app.shows_sensitive === 1 ? "object" : "objects"}, whatever they hold themselves.` : undefined}>
+      {d.access?.app && <Card help={HELP["check.app"]} title="The app runs as its owner" sub={d.access.app.shows_sensitive ? `Viewers see what the owner role reads: ${d.access.app.shows_sensitive} sensitive ${d.access.app.shows_sensitive === 1 ? "object" : "objects"}, whatever they hold themselves.` : undefined}>
         <div className="ae-route">
           {([["user", d.user, "opens"], ["object", d.object.split(".").pop()!, "runs as"], ["technical", d.access.app.owner.join(", "), "reads"], ["object", (d.access.app.shows ?? []).map((x) => x.split(".").pop()).join(", ") || "nothing", ""]] as const).map(([k, t, w], i, xs) => (
             <span key={i} className="ae-route-step"><span className={`ae-route-node ae-route-${k}`}><span className="ae-mono">{t}</span><span className="ae-muted">{["Person", "Streamlit app", "owner of the app", d.access!.app!.shows_sensitive ? "sensitive" : "data"][i]}</span></span>
@@ -470,14 +471,14 @@ function Answer({ d }: { d: CheckPage }) {
       {!d.lanes_total && <RouteTable d={d} />}
       {a.yes && d.view !== "mine" && (
         <div className="ae-two">
-          {d.read && d.read.columns.length > 0 && <Card title={columnsTitle(d.read.columns)}>
+          {d.read && d.read.columns.length > 0 && <Card help={HELP["check.cols"]} title={columnsTitle(d.read.columns)}>
             <DataTable rows={d.read.columns} filter={false}
               columns={[col("c", "Column", (r: any) => r.column), col("s", `${d.user} sees`, (r: any) => r.state, { render: (r: any) => (r.state === "masked" ? "masked" : <span className="ae-bad">{r.state === "clear" ? "in clear" : r.state}</span>) }), col("r", "Policy", (r: any) => policyOf(r.reason), { render: (r: any) => <span title={r.reason}>{policyOf(r.reason)}</span> })]} />
           </Card>}
-          {d.subject.user && <Card title="What they did with it"><UseLine name={d.object} user={d.user} /></Card>}
+          {d.subject.user && <Card help={HELP["check.did"]} title="What they did with it"><UseLine name={d.object} user={d.user} /></Card>}
         </div>
       )}
-      {d.options.length > 0 && !d.lanes_total && <Card title="Ways to remove this access" sub="Text to copy into your infrastructure as code. This app never runs it."><RemoveOptions d={d} /></Card>}
+      {d.options.length > 0 && !d.lanes_total && <Card help={HELP["check.remove"]} title="Ways to remove this access" sub="Text to copy into your infrastructure as code. This app never runs it."><RemoveOptions d={d} /></Card>}
     </>
   );
 }

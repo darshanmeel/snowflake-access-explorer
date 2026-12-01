@@ -8,6 +8,7 @@ import type { PathIn } from "../components/graphs";
 import { useApp, useOpen } from "../ctx";
 import { Load, Pick, Sel } from "./common";
 import { addTo, changeText, cutLinks, plan, useSaved } from "./changeplan";
+import { HELP } from "./help";
 
 type Kind = "revoke" | "drop" | "priv" | "public";
 const KINDS: [Kind, string][] = [["revoke", "Revoke role"], ["drop", "Drop role"], ["priv", "Revoke privilege"], ["public", "Empty PUBLIC"]];
@@ -77,7 +78,7 @@ export function LossGraph({ d, changes }: { d: WhatIfPage; changes: WhatIfChange
   }, [d, changes]);
   if (!x) return null;
   return (
-    <Card title="What would be cut" sub="Databases and schemas are left out.">
+    <Card help={HELP["plan.cut"]} title="What would be cut" sub="Databases and schemas are left out.">
       <Graph graph={x.g} theme={c.theme} hi={x.hi} legend={false} maxHeight={460} onNodeClick={(n) => o.open(n.id)} />
       <div className="ae-bar-legend"><span><span className="ae-gline ae-gline-risk" aria-hidden />Link removed</span><span><span className="ae-gline ae-gline-read" aria-hidden />Access lost with it</span><span><span className="ae-gline ae-gline-use" aria-hidden />Kept another way</span>
         {d.groups_total > 6 && <span>First 6 of {d.groups_total} groups</span>}</div>
@@ -92,7 +93,7 @@ export function LossTable({ d }: { d: WhatIfPage }) {
   if (!d.groups.length) return <EmptyState title="Nobody loses anything" art="clear">Everyone keeps their access through another path.</EmptyState>;
   const gs = all ? d.groups : d.groups.slice(0, 8);
   return (
-    <Card title="Who loses what">
+    <Card help={HELP["plan.loses"]} title="Who loses what">
       <div className="ae-table-scroll"><table className="ae-table ae-losstab">
         <thead><tr><th>Person</th><th>Loses</th><th>Keeps another way</th></tr></thead>
         <tbody>{gs.map((g) => (

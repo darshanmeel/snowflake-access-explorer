@@ -9,6 +9,7 @@ import { apiParams, useApp } from "../ctx";
 import { lean, GraphCard, Load, Pick, PickFirst, ScopePick, Sel } from "./common";
 import { riskIds, startOf } from "./screens";
 import { WhatIfButton } from "./Whatif";
+import { HELP } from "./help";
 
 const MODES = [["object", "Table", "object"], ["role", "Role", "role"], ["user", "Person", "person"]] as const;
 const KIND_WORD: Record<string, string> = {
@@ -90,7 +91,7 @@ function OldDiagram({ mode, name }: { mode: string; name: string }) {
     const short = mode === "object" ? name.split(".").pop() : name; // a login can be an email: only objects are shortened
     return mode === "object" ? `${w(people, "person", "people")} come in to ${short} through ${w(roles, "role")}` : mode === "role" ? `${short} opens ${w(objs, "object")}${people ? ` for ${w(people, "person", "people")}` : ""}` : `${short} reaches ${w(objs, "object")} through ${w(roles, "role")}`;
   };
-  return <Load s={g}>{(x) => (x ? <><GraphCard leans={mode !== "object"} g={x} title={mode === "object" ? "Every way in" : mode === "role" ? "Who holds it, what it opens" : "Person to roles to objects"} /><p className="ae-answer">{x.focus ? `What passes through ${x.focus.label}` : said(x)}</p></> : <EmptyState title="Nothing to draw" />)}</Load>;
+  return <Load s={g}>{(x) => (x ? <><GraphCard help={HELP["map.graph"]} leans={mode !== "object"} g={x} title={mode === "object" ? "Every way in" : mode === "role" ? "Who holds it, what it opens" : "Person to roles to objects"} /><p className="ae-answer">{x.focus ? `What passes through ${x.focus.label}` : said(x)}</p></> : <EmptyState title="Nothing to draw" />)}</Load>;
 }
 
 function Trace({ d }: { d: MapPage }) {
@@ -114,7 +115,7 @@ function Trace({ d }: { d: MapPage }) {
       </div>
       {!node && <p className="ae-muted">Click any box in the graph to see who comes through it and what it leads to.</p>}
       <div className={node ? "ae-gmap" : undefined}>
-        <Card title="Click a box to trace everything through it" right={sel && <button type="button" className="ae-btn" onClick={() => c.set({ sel: null })}>Clear trace</button>}>
+        <Card help={HELP["map.trace"]} title="Click a box to trace everything through it" right={sel && <button type="button" className="ae-btn" onClick={() => c.set({ sel: null })}>Clear trace</button>}>
           {d.graph.nodes.length > 1 ? (
             <Graph graph={d.graph} theme={c.theme} focus={sel} hi={hi} flow maxHeight={760} minZoom={0.6}
               onPick={(n) => { setPicked(n); c.set({ sel: n.id }, { stay: true }); }}

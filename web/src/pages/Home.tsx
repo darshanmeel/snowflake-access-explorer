@@ -10,6 +10,7 @@ import { action, areaTakeaway, attention, busiest, depthRows, depthTakeaway, dot
 import { useApp } from "../ctx";
 import { Load, unread } from "./common";
 import { skipNote } from "./Risks";
+import { HELP } from "./help";
 
 const RECENT = "ae-recent";
 /** Side menu groups (server.GROUP); Home has no heading. */
@@ -114,7 +115,7 @@ export function HomePageView() {
         <>
           {d.me && (
             <div className="ae-two">
-              <Card title={c.view === "mine" ? "My access" : `Access of ${d.me.user}`} right={<button type="button" className="ae-btn" onClick={() => c.nav("access", c.view === "mine" ? {} : { user: d.me!.user })}>Open</button>}>
+              <Card help={HELP["home.me"]} title={c.view === "mine" ? "My access" : `Access of ${d.me.user}`} right={<button type="button" className="ae-btn" onClick={() => c.nav("access", c.view === "mine" ? {} : { user: d.me!.user })}>Open</button>}>
                 <Ladder counts={d.me.counts} />
                 <p className="ae-muted">Reads {d.me.counts.read} · changes {d.me.counts.change} · owns {d.me.counts.own} · runs {d.me.counts.runnable} · {d.me.counts.account} account powers</p>
               </Card>
@@ -220,7 +221,7 @@ function Attention({ d }: { d: HomePage }) {
         ))}
       </div>
       {all > 0 && !off("tags") && (
-        <Card title={idle ? `${idle.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} readers of sensitive data ${idle === 1 ? "is" : "are"} inactive` : `${all.toLocaleString("en-US")} can read sensitive data, all in use`}>
+        <Card help={HELP["home.idle"]} title={idle ? `${idle.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} readers of sensitive data ${idle === 1 ? "is" : "are"} inactive` : `${all.toLocaleString("en-US")} can read sensitive data, all in use`}>
           <div className="ae-dots" role="img" aria-label={rs.map((x) => `${x.label} ${x.n}`).join(", ")}>{pic.rows.flatMap((x) => Array.from({ length: x.dots }, (_, k) => <i key={`${x.id}${k}`} className={`ae-d-${x.id}`} />))}</div>
           <div className="ae-dotkey">{rs.map((x) => <span key={x.id}><i className={`ae-d-${x.id}`} />{x.label}: {x.n.toLocaleString("en-US")}</span>)}
             {pic.per > 1 && <span>1 dot = about {pic.per.toLocaleString("en-US")} people</span>}</div>
@@ -286,7 +287,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
         { key: "changes", label: "Changes", count: k.changes?.counts?.all ?? null }]} />}
       {tab === "risks" && <>
       <Attention d={d} />
-      <Card title="What to do first" sub="Biggest effect first. Open a line for the steps. Nothing changes in Snowflake.">
+      <Card help={HELP["home.todo"]} title="What to do first" sub="Biggest effect first. Open a line for the steps. Nothing changes in Snowflake.">
         {d.act_first && d.act_first.length > 0 ? <div className="ae-act" aria-label="What to do first">{d.act_first.map((r) => <ActRow key={`${r.severity}${r.num}`} r={r} prot={prot} />)}</div>
           : <p className="ae-muted">No critical or high findings.</p>}
       </Card>
@@ -300,13 +301,13 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
 
       {tab === "glance" && <section className="ae-home-sec" aria-labelledby="ae-glance-h">
         <h2 id="ae-glance-h" className="ae-home-sec-h">Your Snowflake at a glance</h2>
-      <Card title={severityTakeaway(risks)} sub={grantsOff ? `${grantsOff.title}: not read` : `${plural(total, "finding")} in ${plural(ruleN, "rule")}`}
+      <Card help={HELP["home.risks"]} title={severityTakeaway(risks)} sub={grantsOff ? `${grantsOff.title}: not read` : `${plural(total, "finding")} in ${plural(ruleN, "rule")}`}
         right={<button type="button" className="ae-link" onClick={() => c.nav("rules", {})}>All {grantsOff ? "" : `${total.toLocaleString("en-US")} `}findings</button>}>
         <StackBar label={`Findings: ${sevParts(risks).map((p) => `${p.label} ${p.value}`).join(", ")}`} parts={sevParts(risks)} onPick={(s) => c.nav("rules", { sev: s })} />
         {d.skipped && skipNote(d.skipped) && <p className="ae-muted">{skipNote(d.skipped).trim()} Their findings are not counted here.</p>}
       </Card>
         <div className="ae-home-grid">
-          <Card title={<>Admin holders <b className={`ae-hc-n${ad.total ? " ae-tone-bad" : ""}`}>{nr(grantsOff, ad.total)}</b></>} sub="Admin role or account privilege">
+          <Card help={HELP["home.admins"]} title={<>Admin holders <b className={`ae-hc-n${ad.total ? " ae-tone-bad" : ""}`}>{nr(grantsOff, ad.total)}</b></>} sub="Admin role or account privilege">
             <HBars label="Admin holders per admin role" rows={ad.by_role.map((r) => ({ key: r.role, label: r.role, n: r.people, cls: "high" }))
               .concat(ad.account_only ? [{ key: "acct", label: "Account privilege only", n: ad.account_only, cls: "medium" }] : [])} />
             <div className="ae-home-sub">
@@ -321,7 +322,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
             )}
             <button type="button" className="ae-link ae-home-more" onClick={() => c.nav("rules", { part: "admins" })}>All {plural(ad.total, "holder")} →</button>
           </Card>
-          <Card title={<>Dormant & disabled <b className={`ae-hc-n${k.stale.total ? " ae-tone-warn" : ""}`}>{nr(usersOff ?? grantsOff, k.stale.total)}</b></>}
+          <Card help={HELP["home.stale"]} title={<>Dormant & disabled <b className={`ae-hc-n${k.stale.total ? " ae-tone-warn" : ""}`}>{nr(usersOff ?? grantsOff, k.stale.total)}</b></>}
             sub="Still hold roles; dormant service users left out">
             {usersOff ? <p className="ae-muted">{usersOff.title}: {usersOff.meaning}</p> : <>
               <StackBar parts={stale} legend={false} />
@@ -333,7 +334,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
             </>}
             <div className="ae-home-sub"><NameList items={k.stale.names.map(open)} total={k.stale.total} max={TOP} onMore={() => c.nav("rules", { part: "stale" })} /></div>
           </Card>
-          <Card title={<>Sensitive data <b className="ae-hc-n">{nr(tagsOff, d.counts.sensitive)}</b> {!tagsOff && <span className="ae-muted ae-hc-unit">objects</span>}</>}
+          <Card help={HELP["home.sens"]} title={<>Sensitive data <b className="ae-hc-n">{nr(tagsOff, d.counts.sensitive)}</b> {!tagsOff && <span className="ae-muted ae-hc-unit">objects</span>}</>}
             sub={tagsOff ? `${tagsOff.title}: sensitivity unknown` : "Objects with a sensitive tag, and how their columns are protected."}>
             {polOff ? <p className="ae-muted">{polOff.title}: masked or not is unknown.</p>
               : <StackBar label={`Sensitive columns: ${prot.unmasked_columns} not masked, ${prot.masked} masked`} parts={[{ key: "u", label: "Not masked", value: prot.unmasked_columns, cls: "high" }, { key: "m", label: "Masked", value: prot.masked, cls: "low" }]} />}
@@ -346,7 +347,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
             <button type="button" className="ae-link ae-home-more" onClick={() => c.nav("sensitive", {})}>Open Sensitive data →</button>
           </Card>
         </div>
-        <Card title="Findings by area">
+        <Card help={HELP["home.areas"]} title="Findings by area">
           {d.subjects && (
             <div className="ae-sevrows" aria-label="People and roles per severity">
               {SEVERITIES.filter((s) => risks[s]).map((s) => (
@@ -361,31 +362,31 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
           <Areas ruleSev={d.rule_sev ?? {}} />
         </Card>
         <div className="ae-home-grid">
-          <Card title={<>People <b className="ae-hc-n">{d.counts.users.toLocaleString("en-US")}</b></>}
+          <Card help={HELP["home.people"]} title={<>People <b className="ae-hc-n">{d.counts.users.toLocaleString("en-US")}</b></>}
             right={<button type="button" className="ae-btn" onClick={() => c.nav("access", {})}>Find one</button>}>
             {usersOff ? <p className="ae-muted">{usersOff.title}: who is active, dormant or disabled is unknown.</p> : <>
               <StackBar parts={people} />
               <p className="ae-muted ae-home-say">{peopleTakeaway(k.people.by_status, k.people.service)}</p>
             </>}
           </Card>
-          <Card title={<>Roles <b className="ae-hc-n">{d.counts.roles.toLocaleString("en-US")}</b></>}
+          <Card help={HELP["home.roles"]} title={<>Roles <b className="ae-hc-n">{d.counts.roles.toLocaleString("en-US")}</b></>}
             right={<button type="button" className="ae-btn" onClick={() => c.nav("rules", { rule: "13" })}>Orphan roles</button>}>
             {!funcTech && d.counts.roles > 50
               ? <p className="ae-warn-word">No role starts with {c.meta.prefixes.func} / {c.meta.prefixes.tech}: set ROLE_PREFIXES to this account's naming. Rules 1 and 2 did not run.</p>
               : <HBars label="Roles by kind" rows={Object.entries(k.roles).sort((x, y) => y[1] - x[1]).map(([kind, n]) => ({ key: kind, label: KIND_WORD[kind] ?? kind, n, cls: kind === "admin" ? "high" : "low" }))} />}
           </Card>
-          <Card title={<>Objects <b className="ae-hc-n">{d.counts.objects.toLocaleString("en-US")}</b></>}
+          <Card help={HELP["home.objects"]} title={<>Objects <b className="ae-hc-n">{d.counts.objects.toLocaleString("en-US")}</b></>}
             right={<button type="button" className="ae-btn" onClick={() => c.nav("object", {})}>Find one</button>}>
             <HBars label="Objects by type" rows={k.objects.by_type.map((t) => ({ key: t.type, label: t.type.toLowerCase().replace(/_/g, " "), n: t.n, cls: "low" }))} />
           </Card>
           <DepthCard k={k} />
-          <Card title={`Biggest ${big}`}
+          <Card help={HELP["home.biggest"]} title={`Biggest ${big}`}
             sub={`${plural(k.biggest.n_schemas, "schema")} · ${plural(k.biggest.n_databases, "database")}`}
             right={<button type="button" className="ae-btn" onClick={() => c.nav("object", k.biggest[big][0] ? { name: k.biggest[big][0].name } : {})}>Open</button>}>
             <FilterChips label="Count by" value={big} onPick={(v) => setBig(v as typeof big)} items={[{ key: "schemas", label: "Schemas" }, { key: "databases", label: "Databases" }]} />
             <HBars mono label={`Objects per ${big === "schemas" ? "schema" : "database"}`} rows={k.biggest[big].map((x) => ({ key: x.name, label: x.name, n: x.n, cls: "low" }))} />
           </Card>
-          <Card title={<>Activity {k.activity.ok && <><b className="ae-hc-n">{k.activity.users.toLocaleString("en-US")}</b> <span className="ae-muted ae-hc-unit">people queried</span></>}</>}
+          <Card help={HELP["home.activity"]} title={<>Activity {k.activity.ok && <><b className="ae-hc-n">{k.activity.users.toLocaleString("en-US")}</b> <span className="ae-muted ae-hc-unit">people queried</span></>}</>}
             right={<button type="button" className="ae-btn" onClick={() => c.nav("rules", { area: "Activity", show: "list" })}>Rules 24–28</button>}>
             {k.activity.ok ? <DayBars days={k.activity.daily} /> : <p className="ae-muted">Not read: {k.activity.reason}</p>}
             {d.per_rule && k.activity.ok && (
@@ -404,14 +405,14 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
       </section>}
 
       {tab === "changes" && k.changes && (k.changes.counts ? (
-        <Card title={<>What changed <b className="ae-hc-n">{k.changes.counts.all.toLocaleString("en-US")}</b></>} sub={`since ${k.changes.before}`}
+        <Card help={HELP["home.changes"]} title={<>What changed <b className="ae-hc-n">{k.changes.counts.all.toLocaleString("en-US")}</b></>} sub={`since ${k.changes.before}`}
           right={<button type="button" className="ae-btn" onClick={() => c.nav("changes", {})}>Open</button>}>
           <StackBar parts={[{ key: "gain", label: "Gained", value: k.changes.counts.gain, cls: "medium" }, { key: "lose", label: "Lost", value: k.changes.counts.lose, cls: "low" }]} />
           <p className="ae-muted">{k.changes.counts.risk.toLocaleString("en-US")} with a new finding · {k.changes.counts.sensitive.toLocaleString("en-US")} on sensitive data · {k.changes.high.toLocaleString("en-US")} new high findings</p>
         </Card>
       ) : (
         <div className="ae-home-changes">
-          <Card title="What changed" sub={k.changes.reason ? "No earlier read kept" : "Not compared yet"}
+          <Card help={HELP["home.changes"]} title="What changed" sub={k.changes.reason ? "No earlier read kept" : "Not compared yet"}
             right={!k.changes.reason && <button type="button" className="ae-btn" onClick={() => c.nav("changes", {})}>Compare with the read before</button>}>
             <p className="ae-muted">{k.changes.reason ?? "The read before is kept: comparing takes a moment, then What changed opens."}</p>
           </Card>
@@ -457,7 +458,7 @@ function DepthCard({ k }: { k: HomeCards }) {
   const top = rows.length ? rows.reduce((a, b) => (b.n > a.n ? b : a)) : null;
   const max = Math.sqrt(Math.max(1, ...rows.map((r) => r.n)));
   return (
-    <Card title={<>Role chain depth {rows.length > 0 && <span className="ae-muted ae-hc-unit">shortest {rows[0].d} · deepest {rows[rows.length - 1].d}</span>}</>}
+    <Card help={HELP["home.depth"]} title={<>Role chain depth {rows.length > 0 && <span className="ae-muted ae-hc-unit">shortest {rows[0].d} · deepest {rows[rows.length - 1].d}</span>}</>}
       sub="Roles from the role granted to a user to the grant holder, holder included; each counted at its deepest. Users include service users."
       right={<button type="button" className="ae-btn" onClick={() => c.nav("rules", { rule: "14" })}>Deep chains</button>}>
       <FilterChips label="Count" value={on} onPick={(v) => setOn(v as typeof on)} items={DEPTH} />
@@ -481,7 +482,7 @@ function DepthCard({ k }: { k: HomeCards }) {
 function ObjUseCard({ u }: { u: HomeCards["objuse"] }) {
   const c = useApp();
   return (
-    <Card title="Object activity" sub={u.ok ? `${u.unused.toLocaleString("en-US")} objects not used in ${u.days} days${u.unused_new ? `, ${u.unused_new.toLocaleString("en-US")} of them new or changed` : ""}` : undefined}
+    <Card help={HELP["home.objuse"]} title="Object activity" sub={u.ok ? `${u.unused.toLocaleString("en-US")} objects not used in ${u.days} days${u.unused_new ? `, ${u.unused_new.toLocaleString("en-US")} of them new or changed` : ""}` : undefined}
       right={<button type="button" className="ae-btn" onClick={() => c.nav("objuse", {})}>Open</button>}>
       {u.notes.map((n) => <p key={n} className="ae-muted">Not read: {n}</p>)}
       <AgeBars types={u.types} onPick={(t) => c.nav("objuse", { type: t })} />

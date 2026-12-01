@@ -8,6 +8,7 @@ import { apiParams, useApp, useOpen, type Ctx } from "../ctx";
 import { col, Head, Load, NameLink, PathCell, Pick, Sel } from "./common";
 import { Gone, LoseKeep, Outcome, PlanTab } from "./Plan";
 import { addTo, changeText, plan, planTexts, useSaved } from "./changeplan";
+import { HELP } from "./help";
 
 const OPS: [WhatIfOp, string][] = [
   ["revoke_role_from_user", "Revoke a role from a user"],
@@ -146,14 +147,14 @@ function Result({ d, list }: { d: WhatIfPage; list: WhatIfChange[] }) {
         { key: "users", label: "Every person", count: d.users_total },
       ]} />
       {tab === "users" && (
-        <Card title="One row per person, with every path" sub={d.rows_capped ? `A person lists at most ${c.meta.limits.max_paths} objects: the CSV has all.` : undefined}>
+        <Card help={HELP["whatif.people"]} title="One row per person, with every path" sub={d.rows_capped ? `A person lists at most ${c.meta.limits.max_paths} objects: the CSV has all.` : undefined}>
           <LoseKeep d={d} />
           {d.users.map((u) => <UserRow key={u.user} u={u} refs={d.refs} changes={JSON.stringify(list)} />)}
           {d.users_total > d.users.length && <p className="ae-muted">First {d.users.length} of {d.users_total} people, most lost first: the CSV has all.</p>}
         </Card>
       )}
       {tab === "objects" && (
-        <Card title="Objects left behind" sub="Nobody reaches them any more, or they are left without an owner.">
+        <Card help={HELP["whatif.objects"]} title="Objects left behind" sub="Nobody reaches them any more, or they are left without an owner.">
           <DataTable csv="whatif_objects.csv" rows={d.objects} columns={[
             col("o", "Object", (r: WhatIfPage["objects"][number]) => r.object, { wrap: "nowrap", render: (r: WhatIfPage["objects"][number]) => <NameLink id={r.object} refs={d.refs} /> }),
             col("t", "Type", (r: WhatIfPage["objects"][number]) => r.type, { wrap: "nowrap" }),
@@ -165,7 +166,7 @@ function Result({ d, list }: { d: WhatIfPage; list: WhatIfChange[] }) {
         </Card>
       )}
       {tab === "roles" && (
-        <Card title="Roles left behind" sub="Orphan: no user or role holds it. Unreached: no user gets to it.">
+        <Card help={HELP["whatif.roles"]} title="Roles left behind" sub="Orphan: no user or role holds it. Unreached: no user gets to it.">
           <DataTable csv="whatif_roles.csv" rows={d.roles} columns={[
             col("r", "Role", (r: WhatIfPage["roles"][number]) => r.role, { wrap: "nowrap", render: (r: WhatIfPage["roles"][number]) => <NameLink id={r.role} refs={d.refs} /> }),
             col("k", "Kind", (r: WhatIfPage["roles"][number]) => r.kind, { wrap: "nowrap" }),
@@ -176,7 +177,7 @@ function Result({ d, list }: { d: WhatIfPage; list: WhatIfChange[] }) {
         </Card>
       )}
       {tab === "findings" && (
-        <Card title="Rule findings that change" sub={`${k.fixed} go away, ${k.new} new, ${k.changed} changed.`}>
+        <Card help={HELP["whatif.rules"]} title="Rule findings that change" sub={`${k.fixed} go away, ${k.new} new, ${k.changed} changed.`}>
           <DataTable csv="whatif_findings.csv" rows={d.findings} columns={fcols} onRowClick={(r: WhatIfFinding) => o.open(r.grantee)} />
           {d.findings_total > d.findings.length && <p className="ae-muted">First {d.findings.length} of {d.findings_total} findings: the CSV has all.</p>}
         </Card>
@@ -210,11 +211,11 @@ export function WhatIfPageView() {
       ]} />
       {show === "plan" && <PlanTab fromUrl={list} result={(d, l) => <Result d={d} list={l} />} />}
       {show === "text" && (every.length ? <Load s={tx}>{(d) => <><Gone d={d} /><p className="ae-answer">{d.changes.length} {d.changes.length === 1 ? "change" : "changes"} for your RBAC code</p>
-        <Card title="Text to apply"><CodeOutput changes={[]} name="what_if" texts={planTexts(d.changes.map((x) => x.change), d.sql)} /></Card></>}</Load>
+        <Card help={HELP["whatif.text"]} title="Text to apply"><CodeOutput changes={[]} name="what_if" texts={planTexts(d.changes.map((x) => x.change), d.sql)} /></Card></>}</Load>
         : <EmptyState title="No change yet" art="plan">Add one on Add a change.</EmptyState>)}
       {show === "changes" && <>
       {!list.length && <p className="ae-answer">Add a change, see who it hits before it is written down</p>}
-      <Card title="Pick" right={list.length > 0 && <button className="ae-btn" onClick={() => { plan.set(addTo(plan.get(), list)); c.set({ show: "plan" }); }}>Add to the change plan</button>}>
+      <Card help={HELP["whatif.pick"]} title="Pick" right={list.length > 0 && <button className="ae-btn" onClick={() => { plan.set(addTo(plan.get(), list)); c.set({ show: "plan" }); }}>Add to the change plan</button>}>
         <Builder onAdd={(ch) => put([...list.filter((x) => text(x) !== text(ch)), ch])} />
         {list.length > 0
           ? <div className="ae-chips">{list.map((x) => (

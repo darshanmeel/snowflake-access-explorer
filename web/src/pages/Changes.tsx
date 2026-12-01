@@ -10,6 +10,7 @@ import { useSaved } from "./changeplan";
 import { Head, Load, Pick, Sel } from "./common";
 import { answerOf, ICON, question, recheck, watches, watchId, type Filter, type Watch, type WatchKind } from "./history";
 import { PAGE } from "./paged";
+import { HELP } from "./help";
 
 const CTA: Record<string, string> = { object: "See who", access: "Open", rules: "Fix" };
 
@@ -49,8 +50,8 @@ function Feed({ d, only }: { d: ChangesPage; only?: "access" | "findings" }) {
   return (
     <>
     <p className="ae-answer">{only === "findings" ? `${d.new} ${d.new === 1 ? "finding is" : "findings are"} new${top ? `, ${top} of them critical or high` : ""}; ${d.fixed} fixed` : gained || said[0].toUpperCase() + said.slice(1)}</p>
-    {only === "findings" && d.severity && <Card title="New and fixed, by severity"><Strip s={d.severity} /></Card>}
-    <Card title={`${d.before} to ${d.now}`} right={only !== "findings" && <FilterChips label="Show" value={f} onPick={(k) => setF(k as Filter)} items={[
+    {only === "findings" && d.severity && <Card help={HELP["changes.sev"]} title="New and fixed, by severity"><Strip s={d.severity} /></Card>}
+    <Card help={HELP["changes.feed"]} title={`${d.before} to ${d.now}`} right={only !== "findings" && <FilterChips label="Show" value={f} onPick={(k) => setF(k as Filter)} items={[
         { key: "all", label: "All" }, { key: "gain", label: "Gained" }, { key: "lose", label: "Lost" }, ...(only ? [] : [{ key: "risk", label: "New findings" }]), { key: "sensitive", label: "Sensitive" }]} />}>
       {!shown.length ? <EmptyState title={n.all ? "Nothing under this filter" : "No changes"} art={n.all ? "search" : "clear"}>{n.all ? "Pick another filter." : `Nothing changed since ${d.before}.`}</EmptyState> : (
         <div className="ae-feed">
@@ -130,7 +131,7 @@ function Watched() {
   return (
     <>
       <p className="ae-answer">{list.length ? `${list.length} ${list.length === 1 ? "question is" : "questions are"} asked again on every snapshot` : "Pick a question to ask again on every snapshot"}</p>
-      <Card title="Answers today" sub="Saved in this browser. Asked again on each snapshot; the answer shows Changed when it differs from the one on the snapshot before.">
+      <Card help={HELP["changes.answers"]} title="Answers today" sub="Saved in this browser. Asked again on each snapshot; the answer shows Changed when it differs from the one on the snapshot before.">
         {!list.length ? (
           <EmptyState title="No watched questions yet" art="plan">
             Add one, or start with{" "}
