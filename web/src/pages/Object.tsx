@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
-import type { Lineage, LineageNode, ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
+import type { Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
 import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
@@ -197,7 +197,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const csvOn = useCsv();
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
-  if (!ln.ok && !up && !down) return <EmptyState title="No lineage in this data">{ln.reason}</EmptyState>;
+  if (!ln.ok && !up && !down) return <><EmptyState title="No lineage in this data">{ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
   const g = ln.graph;
   const hops: string[][] = [];
   const walk = (p: LineageNode, back: boolean) => p.children.forEach((x) => {
@@ -235,27 +235,44 @@ function LineageTab({ ln }: { ln: Lineage }) {
 
 type ColHop = NonNullable<Lineage["columns"]>[number];
 
-/** Which column comes from which, each chain followed to both ends: copies (a write filled it) and reads through a view. */
+/** A column's sensitivity chip: tagged, or maybe (copied from or into a tagged column; the title says which). */
+function SensChip({ m, from }: { m: SensMark; from?: MaybeFrom }) {
+  if (!m) return null;
+  const tip = m === "maybe" && from ? `Not tagged, but copied ${from.way} ${from.column}, which is tagged sensitive` : undefined;
+  return <span className={`ae-otag ${m === "sensitive" ? "ae-sens-tag" : "ae-maybe-tag"}`} title={tip} style={{ marginLeft: 6 }}>{m === "sensitive" ? "Sensitive" : "Maybe sensitive"}</span>;
+}
+
+const MARK_WORD = { sensitive: " (sensitive)", maybe: " (maybe sensitive)" };
+
+/** Which column comes from which, each chain followed to both ends: copies (a write filled it) and reads through a view.
+ * Always shown: its </> holds the SQL, Snowflake's own GET_LINEAGE up and down included. */
 function ColumnLineage({ ln }: { ln: Lineage }) {
   const c = useApp();
-  if (!ln.columns) return <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>;
-  if (!ln.columns.length) return null;
-  const obj = (n: string, k: string | null) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}</>;
+  const rows = ln.columns ?? [];
+  const word = (m: SensMark) => (m ? MARK_WORD[m] : "");
+  const obj = (n: string, k: string | null, m: SensMark) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}<SensChip m={m} from={k ? ln.origins[`${n}.${k}`] : undefined} /></>;
   const start = (r: ColHop) => r.start ?? "(read through it)";
-  const here = (r: ColHop) => (r.level === 1 ? <span className="ae-mono">{r.column ?? "(read through it)"}</span> : obj(r.at, r.column));
+  const here = (r: ColHop) => (r.level === 1
+    ? <><span className="ae-mono">{r.column ?? "(read through it)"}</span><SensChip m={r.marks.column} from={r.column ? ln.origins[`${r.at}.${r.column}`] : undefined} /></>
+    : obj(r.at, r.column, r.marks.column));
+  const name = ln.up.name;
   return (
-    <Card title="Columns" sub={`${plural(ln.columns.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use`} sql={ln.sql}>
-      <DataTable csv={`${ln.up.name.split(".").pop()}_column_lineage.csv`} rows={ln.columns} limit={25} columns={[
-        col("s", "Column here", start, { wrap: "nowrap", render: (r: ColHop) =>
-          <span className="ae-mono">{start(r)}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</span> }),
+    <Card title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
+      {!ln.columns && <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>}
+      {ln.columns && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
+      {ln.maybe.length > 0 && <p>Maybe sensitive here, not tagged: {ln.maybe.map((m, i) => <span key={m.name}>{i > 0 && ", "}<span className="ae-mono">{m.name}</span> <span className="ae-muted">(copied {m.way} {m.column})</span></span>)}. Tag them to count them in the rules.</p>}
+      {rows.length > 0 && <DataTable csv={`${name.split(".").pop()}_column_lineage.csv`} rows={rows} limit={25} columns={[
+        col("s", "Column here", (r: ColHop) => start(r) + word(r.marks.start), { wrap: "nowrap", render: (r: ColHop) =>
+          <><span className="ae-mono">{start(r)}</span><SensChip m={r.marks.start} from={r.start ? ln.origins[`${name}.${r.start}`] : undefined} /></> }),
         col("w", "Way", (r: ColHop) => (r.way === "in" ? "source" : "use"), { wrap: "nowrap" }),
         col("n", "Step", (r: ColHop) => r.level, { wrap: "nowrap" }),
-        col("c", "Column", (r: ColHop) => (r.level === 1 ? r.column ?? "" : `${r.at}.${r.column ?? ""}`), { wrap: "wrap", render: here }),
+        col("c", "Column", (r: ColHop) => (r.level === 1 ? r.column ?? "" : `${r.at}.${r.column ?? ""}`) + word(r.marks.column), { wrap: "wrap", render: here }),
         col("d", "", (r: ColHop) => (r.way === "in" ? "from" : "to"), { wrap: "nowrap" }),
-        col("o", "Other object and column", (r: ColHop) => `${r.other}.${r.other_column ?? ""}`, { wrap: "wrap", render: (r: ColHop) =>
-          !r.other_column ? <>{obj(r.other, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column) }),
+        col("o", "Other object and column", (r: ColHop) => `${r.other}.${r.other_column ?? ""}` + word(r.marks.other), { wrap: "wrap", render: (r: ColHop) =>
+          !r.other_column ? <>{obj(r.other, null, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column, r.marks.other) }),
         col("h", "How", (r: ColHop) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
-        col("l", "Last", (r: ColHop) => r.last, { wrap: "nowrap" })]} />
+        col("l", "Last", (r: ColHop) => r.last, { wrap: "nowrap" })]} />}
+      <p className="ae-muted" style={{ marginTop: 8 }}><span className="ae-otag ae-sens-tag">Sensitive</span> tagged · <span className="ae-otag ae-maybe-tag">Maybe sensitive</span> not tagged, copied from or into a tagged column · <span className="ae-mono">&lt;/&gt;</span>: the SQL, with Snowflake's GET_LINEAGE up and down for each column</p>
     </Card>
   );
 }

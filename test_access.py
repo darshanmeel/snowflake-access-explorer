@@ -662,6 +662,23 @@ def test_lineage():
     assert [(r["level"], r["start"], r["other"], r["other_column"]) for r in down if r["start"] == "EMAIL"] == [
         (1, "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL"), (2, "EMAIL", "SALES.CORE.TBL_CUSTOMER", "EMAIL"),
         (3, "EMAIL", "SALES.MART.VW_CUSTOMER", None)], down
+    # maybe sensitive: untagged columns copied into a tagged one (raw and clean email), or from one (a report copy)
+    assert a.maybe_sens() == {("SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL"): dict(way="into", column="SALES.CORE.TBL_CUSTOMER.EMAIL"),
+                              ("SALES.CLEAN.TBL_ORDER", "PHONE"): dict(way="into", column="SALES.CORE.TBL_CUSTOMER.PHONE"),
+                              ("SALES.RAW.TBL_ORDER_RAW", "EMAIL"): dict(way="into", column="SALES.CORE.TBL_CUSTOMER.EMAIL")}
+    assert [r["marks"] for r in down if r["start"] == "EMAIL"] == [
+        dict(start="maybe", column="maybe", other="maybe"), dict(start="maybe", column="maybe", other="sensitive"),
+        dict(start="maybe", column="sensitive", other=None)]
+    sql = a.lineage_sql("SALES.CORE.TBL_CUSTOMER")  # GET_LINEAGE up and down: the object, then each column
+    assert "GET_LINEAGE('SALES.CORE.TBL_CUSTOMER', 'TABLE', 'DOWNSTREAM', 5)" in sql
+    assert "GET_LINEAGE('SALES.CORE.TBL_CUSTOMER.EMAIL', 'COLUMN', 'UPSTREAM', 5)); -- sensitive" in sql
+    assert "GET_LINEAGE('SALES.CLEAN.TBL_ORDER.PHONE', 'COLUMN', 'UPSTREAM', 5)); -- maybe sensitive" in a.lineage_sql("SALES.CLEAN.TBL_ORDER")
+    d = a.fake()
+    d["LINEAGE"].append(dict(OBJECT_NAME="SALES.MART.TBL_REPORT", COLUMN_NAME="MAIL", SOURCE_NAME="SALES.CORE.TBL_CUSTOMER",
+                             SOURCE_COLUMN="EMAIL", HOW="COPY", LAST_USED="2026-11-02 07:00"))
+    a.build(d)
+    assert a.maybe_sens()[("SALES.MART.TBL_REPORT", "MAIL")] == dict(way="from", column="SALES.CORE.TBL_CUSTOMER.EMAIL")
+    a.build(a.fake())
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
     keep, since = a.lineage_start(old, "2026-11-02 07:00")  # out of the window dropped, its newest day read again

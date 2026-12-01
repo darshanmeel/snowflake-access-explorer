@@ -7080,7 +7080,27 @@ GROUP BY 1, 2, 3, 4 ORDER BY LAST_RUN DESC;
 -- 4. Columns: which column came from which (HOW = COPY: a write filled it; READ: a query read the base column through it)
 SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=ACTIVITY_DAYS)).isoformat())})
 WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
-"""
+
+{get_lineage_sql(obj)}"""
+
+
+def get_lineage_sql(obj):
+    """Section 5 of lineage_sql: Snowflake's own lineage (SNOWFLAKE.CORE.GET_LINEAGE) of obj and of its columns
+    (sensitive and maybe sensitive first, then those in its column lineage), up and down. Text only."""
+    q = lambda s: s.replace("'", "''")  # noqa: E731
+    call = lambda n, dom, way: f"SELECT * FROM TABLE(SNOWFLAKE.CORE.GET_LINEAGE('{q(n)}', '{dom}', '{way}', 5));"  # noqa: E731
+    dom = "STAGE" if kinds.get(obj) == "STAGE" else "TABLE"
+    maybe = {c for (o, c) in maybe_sens() if o == obj}
+    seen = {x["COLUMN_NAME"] for x in lin_in.get(obj, [])} | {x["SOURCE_COLUMN"] for x in lin_out.get(obj, [])}
+    cols = sorted(set(sensitive_cols(obj)) | maybe | (seen - {None}), key=lambda c: (not sens_col(obj, c), c not in maybe, c))
+    out = ["-- 5. Snowflake's own lineage, up to 5 levels each way (GET_LINEAGE, Enterprise edition; objects the role",
+           "--    can't see are left out). Run the lines you need.",
+           f"--    The object, then {'its columns' if cols else 'a column: put its name in'} (UPSTREAM: where it comes from, DOWNSTREAM: where it goes).",
+           call(obj, dom, "UPSTREAM"), call(obj, dom, "DOWNSTREAM")]
+    for c in cols or ["<COLUMN>"]:
+        mark = " -- sensitive" if sens_col(obj, c) else " -- maybe sensitive" if c in maybe else ""
+        out += [call(f"{obj}.{c}", "COLUMN", "UPSTREAM") + mark, call(f"{obj}.{c}", "COLUMN", "DOWNSTREAM")]
+    return "\n".join(out) + "\n"
 
 
 def lineage(obj):
@@ -7100,7 +7120,38 @@ def lineage(obj):
             rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
             exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
     return dict(ok=ok, reason=why, copies=act_state()[0], days=ACTIVITY_DAYS, up=lineage_tree(obj),
-                down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj))
+                down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj),
+                maybe=[dict(v, name=c) for (o, c), v in maybe_sens().items() if o == obj],
+                origins={f"{o}.{c}": v for (o, c), v in maybe_sens().items()})
+
+
+def maybe_sens():
+    """Untagged columns copied, at any step, from a sensitive column or into one (column lineage copies, each way
+    walked on its own): {(object, column): dict(way (from | into), column (the sensitive DB.SCHEMA.OBJECT.COLUMN))}.
+    No rule counts them; a tag makes them sensitive."""
+    def fill():
+        tagged = {(x["SOURCE_NAME"], x["SOURCE_COLUMN"]) for xs in lin_out.values() for x in xs
+                  if sens_col(x["SOURCE_NAME"], x["SOURCE_COLUMN"])} | {
+                 (x["OBJECT_NAME"], x["COLUMN_NAME"]) for xs in lin_in.values() for x in xs
+                  if sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"])}
+        out = {}
+        for way, hops, mine, them in (("from", lin_out, "SOURCE", "OBJECT"), ("into", lin_in, "OBJECT", "SOURCE")):
+            origin, todo = {k: f"{k[0]}.{k[1]}" for k in tagged}, sorted(tagged)
+            while todo:
+                o, c = todo.pop()
+                for x in hops.get(o, []):
+                    k = (x[them + "_NAME"], x[them + "_COLUMN" if them == "SOURCE" else "COLUMN_NAME"])
+                    if x[mine + "_COLUMN" if mine == "SOURCE" else "COLUMN_NAME"] == c and k[1] and k not in origin:
+                        origin[k] = origin[(o, c)]  # origin: tagged or already reached (cycles)
+                        out.setdefault(k, dict(way=way, column=origin[k]))
+                        todo.append(k)
+        return {k: v for k, v in sorted(out.items()) if not sens_col(*k)}
+    return cached("maybe_sens", fill)
+
+
+def sens_mark(obj, col):
+    """"sensitive" (tagged), "maybe" (maybe_sens) or None for column col of obj."""
+    return "sensitive" if sens_col(obj, col) else "maybe" if (obj, col) in maybe_sens() else None
 
 
 def sens_col(obj, col):
@@ -7112,8 +7163,8 @@ def column_lineage(obj):
     """obj's column lineage (LINEAGE rows), followed hop by hop to both ends: [dict(way (in: the column comes from the
     other, out: the other's comes from it), level (1: obj's own hop, 2: the next one, ...), start (obj's column the
     chain hangs off; None: read through obj), at (the object holding column), column (None: read through at), other,
-    other_column, how (COPY | READ), last, sensitive (a column on either side is))], into obj first, each chain in
-    order. None when the data has no column lineage."""
+    other_column, how (COPY | READ), last, sensitive (a column on either side is), marks (start, column, other:
+    sens_mark))], into obj first, each chain in order. None when the data has no column lineage."""
     if (source.get("data") or {}).get("LINEAGE") is None:
         return None
     out, seen = [], set()
@@ -7126,9 +7177,11 @@ def column_lineage(obj):
             if (col is not None and mine != col) or (way, at, mine, other, them) in seen:  # seen: cycles, shared hops
                 continue
             seen.add((way, at, mine, other, them))
-            out.append(dict(way=way, level=level, start=mine if level == 1 else start, at=at, column=mine, other=other,
+            s = mine if level == 1 else start
+            out.append(dict(way=way, level=level, start=s, at=at, column=mine, other=other,
                             other_column=them, how=x["HOW"], last=str(x["LAST_USED"] or "")[:16],
-                            sensitive=sens_col(x["SOURCE_NAME"], x["SOURCE_COLUMN"]) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"])))
+                            sensitive=sens_col(x["SOURCE_NAME"], x["SOURCE_COLUMN"]) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"]),
+                            marks=dict(start=sens_mark(obj, s), column=sens_mark(at, mine), other=sens_mark(other, them))))
             if them is not None:  # a read through a view names no view column to follow
                 walk(way, other, them, mine if level == 1 else start, level + 1)
     walk("in", obj, None, None, 1)

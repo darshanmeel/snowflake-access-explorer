@@ -255,6 +255,7 @@ div.ae-tile { cursor: default; }
 .ae-objtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ae-otag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--ae-sunk); color: var(--ae-ink2); border: 1px solid var(--ae-line); }
 .ae-otag.ae-sens-tag { background: var(--ae-sens_bg); color: var(--ae-sens_ink); border-color: transparent; }
+.ae-otag.ae-maybe-tag { background: var(--ae-maybe_bg); color: var(--ae-maybe_ink); border: 1px dashed var(--ae-maybe_ink); }
 .ae-otag-warn { background: var(--ae-warn_bg); color: var(--ae-warn_ink); border-color: var(--ae-warn_bd); }
 .ae-forstrip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding: 10px 14px; margin: 0 0 14px; border-radius: 12px; background: var(--ae-panel); border: 1px solid var(--ae-line); }
 .ae-forstrip > :not(.ae-field) { align-self: center; }

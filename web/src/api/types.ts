@@ -1259,7 +1259,12 @@ export interface Lineage {
    * other.other_column comes from at.column. level 1 is the object's own hop (at = the object), 2 the next, ...; start:
    * the object's column the chain hangs off. how COPY: a write filled it; READ: a query read the column through other
    * (other_column null). null: the data has no column lineage. */
-  columns: { way: "in" | "out"; level: number; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean }[] | null;
+  columns: { way: "in" | "out"; level: number; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean;
+    marks: { start: SensMark; column: SensMark; other: SensMark } }[] | null;
+  /** The object's untagged columns copied from a sensitive column or into one (any step): maybe sensitive. */
+  maybe: (MaybeFrom & { name: string })[];
+  /** Every maybe sensitive column, "DB.SCHEMA.OBJECT.COLUMN" -> where it was copied from or into. */
+  origins: Record<string, MaybeFrom>;
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 
@@ -1623,3 +1628,7 @@ export interface ActivityPage {
   objects?: Record<string, { kind: string; sensitive: boolean }>;
   refs?: Refs;
 }
+
+/** A column's mark: tagged sensitive, maybe sensitive (copied from or into a tagged column, not tagged), or none. */
+export type SensMark = "sensitive" | "maybe" | null;
+export type MaybeFrom = { way: "from" | "into"; column: string };
