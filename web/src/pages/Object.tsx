@@ -333,9 +333,9 @@ function List({ d, only }: { d: WhoPage; only: "trace" | "table" }) {
             ))}
             {list.length > 40 && <li className="ae-muted">+{(list.length - 40).toLocaleString("en-US")} more on the Who tab</li>}
           </ul>
-          {sel ? <div>
-            {mates && <div className="ae-who2-mates"><span className="ae-muted">{mates.length.toLocaleString("en-US")} people on this route, the same way in (pick one for their path):</span>
-              <NameList items={mates.map((m) => ({ key: m, label: m === sel.name ? `${m} (shown)` : m }))} max={5} onOpen={pick} /></div>}
+          {sel ? <div className={mates ? "ae-who2-split" : undefined}>
+            {mates && <div className="ae-who2-mates"><span className="ae-muted">{mates.length.toLocaleString("en-US")} people on this route (pick one for their path):</span>
+              <NameList items={mates.map((m) => ({ key: m, label: m === sel.name ? `${m} (shown)` : m }))} max={12} onOpen={pick} /></div>}
             <How e={sel} d={d} role={roles} onOpen={o.open} /></div> : <p className="ae-muted">Nobody reaches it.</p>}
         </div>
       </Card>

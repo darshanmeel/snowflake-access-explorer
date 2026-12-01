@@ -1285,3 +1285,10 @@ span.ae-route-node { cursor: default; }
 .ae-tree li { margin: 4px 0; }
 .ae-tree-row { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .ae-tree-row .ae-wrap { overflow-wrap: anywhere; text-align: left; }
+/* the people of the picked route beside their path, the path top to bottom: no row of boxes that wraps apart */
+.ae-who2-split { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ae-who2-mates { max-height: 340px; overflow: auto; min-width: 0; } .ae-who2-mates .ae-mono { overflow-wrap: anywhere; }
+.ae-who2-how .ae-route { flex-direction: column; align-items: flex-start; padding-top: 4px; }
+.ae-who2-how .ae-route-step { flex-direction: column; align-items: flex-start; }
+.ae-who2-how .ae-route-link { min-width: 2px; width: 2px; height: 16px; margin-left: 22px; }
+@media (max-width: 1100px) { .ae-who2-split { grid-template-columns: 1fr; } }
