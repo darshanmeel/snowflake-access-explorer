@@ -6,6 +6,7 @@ type MR = UserPage["multi"]["rows"][number];
 import { Fold, Rows, Banner, Card, DataTable, KpiRow, PrivilegeTabs, Tabs } from "../components";
 import { apiParams, useApp, useOpen } from "../ctx";
 import { lean, Banners, col, Controls, CutBanner, DataViews, Findings, GraphCard, Head, Load, NameLink, pathCol, Pick, PickFirst, Sel, Tog, unread, Usage, ScopeChips, ScopePick } from "./common";
+import { HELP } from "./help";
 
 export function UserPage() {
   const c = useApp();
@@ -34,14 +35,14 @@ export function UserPage() {
       <ScopeChips />
       {!name ? <PickFirst what="a user" /> : <Load s={s}>{(d) => {
         const u = d.user;
-        const privs = <Card title="Privileges" sub="Counts are grants; one row per object.">
+        const privs = <Card help={HELP["user.privs"]} title="Privileges" sub="Counts are grants; one row per object.">
           <PrivilegeTabs rows={[]} roles={d.roles} account={d.account} server={{ ...apiParams(c), name }}
             refs={d.refs} tabs={d.tabs} theme={c.theme} nav={2} csvName={`${u.name}_privileges`} onNodeClick={o.node} onOpen={o.open}
             focus={c.params.tfocus} onOnly={(id) => c.set({ tfocus: id }, { push: true, stay: true })} />
         </Card>;
         if (pane === "privs") return <><Banners list={d.banners} />{privs}</>;
         const multi = d.multi.rows.length > 0 && (
-          <Card title="Privileges reached more than one way" sub={`${d.multi.shown} of ${d.multi.total} paths`}>
+          <Card help={HELP["user.multi"]} title="Privileges reached more than one way" sub={`${d.multi.shown} of ${d.multi.total} paths`}>
             <DataTable csv={`${u.name}_multi_paths.csv`} rows={d.multi.rows}
               columns={[col("p", "Privilege", (r: MR) => r.privilege, { wrap: "nowrap" }), col("o", "Object", (r: MR) => r.object, { wrap: "nowrap" }),
                 col("d", "Depth", (r: MR) => r.depth, { num: true }), pathCol<MR>(d.refs)]} />
@@ -50,7 +51,7 @@ export function UserPage() {
         if (pane === "diagram") return (
           <>
             <Banners list={d.banners} />
-            <GraphCard leans g={d.graph} refs={d.refs} />
+            <GraphCard help={HELP["user.graph"]} leans g={d.graph} refs={d.refs} />
             <CutBanner capped={d.capped} />
             {multi && <Fold label={`Reached more than one way: ${d.multi.total} paths`}>{multi}</Fold>}
             <button type="button" className="ae-link" onClick={() => c.nav("see", { user: name })}>What they see →</button>
@@ -71,7 +72,7 @@ export function UserPage() {
             {u.disabled && <Banner tone="warn" title="Disabled user" lines={["This user cannot log in, but still holds the roles below."]} />}
             <Findings list={d.findings} total={d.findings_total} sev={d.findings_sev} grantee={d.user.name} of="user" refs={d.refs} />
             <Tabs nav active={part} onChange={(t) => { setPart(t); c.set({ otype: null, full: null }); }} tabs={parts} />
-            {part === "diagram" && <><GraphCard leans g={d.graph} refs={d.refs} /><CutBanner capped={d.capped} /></>}
+            {part === "diagram" && <><GraphCard help={HELP["user.graph"]} leans g={d.graph} refs={d.refs} /><CutBanner capped={d.capped} /></>}
             <KpiRow items={[
               { label: "Privileges", value: d.kpis.privileges, caption: `${d.kpis.objects} objects` },
               { label: "Roles", value: d.kpis.roles, caption: `${d.kpis.roles_direct} direct` },
@@ -82,7 +83,7 @@ export function UserPage() {
             {part === "multi" && multi}
             {part === "sees" && <DataViews s={d.can_read} path="user" title="What they see when they read" />}
             {part === "sens" && d.sensitive && (
-              <Card title="Sensitive reach" sub={`Reached through ${d.sensitive.roles.length} granted role(s)`}>
+              <Card help={HELP["user.sens"]} title="Sensitive reach" sub={`Reached through ${d.sensitive.roles.length} granted role(s)`}>
                 <DataTable csv="sensitive_reach.csv" rows={d.sensitive.rows}
                   columns={[col("o", "Object", (r: SensitiveReach) => r.object, { wrap: "nowrap" }),
                     col("c", "Columns", (r: SensitiveReach) => r.cols.join(", "), { wrap: "wrap", render: (r: SensitiveReach) => <Rows items={r.cols} /> }),

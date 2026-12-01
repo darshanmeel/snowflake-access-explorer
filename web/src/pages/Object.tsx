@@ -15,6 +15,7 @@ import { AdminTable } from "./Rules";
 import { changeOfPath, WhatIfButton } from "./Whatif";
 import { byLevel, NOTE, ORDER, sameLabel, stepsOf, TITLE } from "./who";
 import { doOf, usedHow } from "./verdict";
+import { HELP } from "./help";
 
 const STATES: [WhoState, string][] = [["active", "Active"], ["dormant", "Dormant"], ["disabled", "Disabled"], ["service", "Service"]];
 const STATUS: Record<string, string> = { active: "Active", dormant: "Dormant", never: "Never logged in", disabled: "Disabled" };
@@ -231,7 +232,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         </Banner>
       ))}
       <Tabs nav={2} active={view} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "table", label: "Table", count: hops.length }]} />
-      {view === "graph" && g && <Card title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
+      {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         <Graph graph={g} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
         <LineageLegend graph={g} theme={c.theme} />
@@ -239,7 +240,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
           <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days{ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
         </details>
       </Card>}
-      {view === "table" && <Card title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
+      {view === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
         <DataTable csv={`${name}_lineage.csv`} rows={hops} limit={50} columns={[
           col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),
           col("n", "Level", (r: Hop) => r.level, { wrap: "nowrap" }),
@@ -281,7 +282,7 @@ function ColumnLineage({ ln }: { ln: Lineage }) {
     : obj(r.at, r.column, r.marks.column));
   const name = ln.up.name;
   return (
-    <Card title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
+    <Card help={HELP["obj.columns"]} title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
       {!ln.columns && <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>}
       {ln.columns && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
       {ln.maybe.length > 0 && <p>Maybe sensitive here, not tagged: {ln.maybe.map((m, i) => <span key={m.name}>{i > 0 && ", "}<span className="ae-mono">{m.name}</span> <span className="ae-muted">(copied {m.way} {m.column})</span></span>)}. Tag them to count them in the rules.</p>}
@@ -336,7 +337,7 @@ function UsedNoGrant({ d }: { d: WhoPage }) {
   const inside = d.object.type === "DATABASE" || d.object.type === "SCHEMA";
   type R = (typeof u.rows)[number];
   return (
-    <Card title="Used it, no grant found" sub={`${plural(u.users, "user")} in ${u.days} days, not counted as having access${u.total > u.rows.length ? ` · first ${u.rows.length} of ${u.total} rows` : ""}`}>
+    <Card help={HELP["obj.used_nogrant"]} title="Used it, no grant found" sub={`${plural(u.users, "user")} in ${u.days} days, not counted as having access${u.total > u.rows.length ? ` · first ${u.rows.length} of ${u.total} rows` : ""}`}>
       <DataTable csv="used_no_grant.csv" rows={u.rows} columns={[
         col("u", "User", (r: R) => r.user, { wrap: "nowrap", render: (r: R) => (
           <button type="button" className="ae-link ae-mono" title="Their use of it" onClick={() => c.set({ show: "activity", as: r.user, part: null })}>{r.user}</button>) }),
@@ -377,7 +378,7 @@ function List({ d, only }: { d: WhoPage; only: "trace" | "table" }) {
   const mates = sel && !roles ? groupOf(sel)?.names : undefined; // the picked row stands for a group: name them all
   const on = (x: WhoEntry) => sel?.name === x.name || (!!mates && mates[0] === x.name);
   if (only === "trace") return (
-      <Card title={roles ? "Pick a role to see how it gets in" : "Pick a person to see how they get in"}
+      <Card help={HELP["obj.pick"]} title={roles ? "Pick a role to see how it gets in" : "Pick a person to see how they get in"}
         right={<KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v, sel: null })} />}>
         <div className="ae-who2">
           <ul className="ae-who2-list" aria-label={roles ? "Roles" : "People"}>
@@ -396,7 +397,7 @@ function List({ d, only }: { d: WhoPage; only: "trace" | "table" }) {
   );
   return (
     <>
-      <Card title={roles ? `All ${n.roles.toLocaleString("en-US")} roles, side by side` : `All ${n.people.toLocaleString("en-US")}, side by side`}>
+      <Card help={HELP["obj.side"]} title={roles ? `All ${n.roles.toLocaleString("en-US")} roles, side by side` : `All ${n.people.toLocaleString("en-US")}, side by side`}>
         <Fold label="People or roles, status, access kind, search" on={roles || !!d.st || !!q || !!c.params.same || !!c.params.kinds}>
           <div className="ae-row">
             <FilterChips label="Show" value={roles ? "roles" : "people"} onPick={(k) => c.set({ by: k === "roles" ? k : null, sel: null })}
@@ -439,7 +440,7 @@ const through = (x: WhoEntry) => x.path.slice(1, -1).join(" → ") || (x.level =
 /** Each sensitive column: how many readers see it in the clear, and its masking policies. */
 function ColumnsCard({ d }: { d: WhoPage }) {
   return (
-    <Card title="Who sees each column in the clear">
+    <Card help={HELP["obj.clear"]} title="Who sees each column in the clear">
       <ul className="ae-whocols">
         {d.columns.map((k) => (
           <li key={k.column}>
@@ -525,7 +526,7 @@ function AdminRoleLine({ g, refs }: { g: ObjectPage["admin_roles"][number]; refs
 function AdminDetail() {
   const c = useApp();
   const s = useApi<RulesPage>("rules", { view: c.view, builtin: c.params.builtin });
-  return <Load s={s}>{(r) => <Card title="People with admin roles or account privileges" scroll><AdminTable admins={r.admins} refs={r.refs} /></Card>}</Load>;
+  return <Load s={s}>{(r) => <Card help={HELP["obj.admins"]} title="People with admin roles or account privileges" scroll><AdminTable admins={r.admins} refs={r.refs} /></Card>}</Load>;
 }
 
 type AdminRow = { admin: string[]; unknown: string[]; real: boolean; cells: Record<string, { has: boolean; admin: string | null }> };
@@ -563,7 +564,7 @@ export function ObjectDetail({ part }: { part: string }) {
           <>
             {part === "summary" && <>  {/* the counts, owner, admin reach and paths diagram; the other parts are tables */}
               <CutBanner capped={d.capped} />
-              <GraphCard g={d.graph} refs={d.refs} title="Every way in" />
+              <GraphCard help={HELP["obj.graph"]} g={d.graph} refs={d.refs} title="Every way in" />
               <Fold label="Owner, admin roles, filters" on={c.params.active === "1" || c.params.users === "1" || !!c.params.priv}>
               <Controls>
                 <Tog label="Active users only" on={c.params.active === "1"} onPick={(v) => c.set({ active: v ? "1" : null })} />
@@ -587,7 +588,7 @@ export function ObjectDetail({ part }: { part: string }) {
               </Fold>
             </>}
             {part === "sens" && d.sensitivity && (
-              <Card title="Sensitivity" sub={`${d.sensitivity.readers.people + d.sensitivity.readers.admin + d.sensitivity.readers.service} can read it: ${d.sensitivity.readers.people} people, ${d.sensitivity.readers.service} service, ${d.sensitivity.readers.admin} as admin`}>
+              <Card help={HELP["obj.sensitivity"]} title="Sensitivity" sub={`${d.sensitivity.readers.people + d.sensitivity.readers.admin + d.sensitivity.readers.service} can read it: ${d.sensitivity.readers.people} people, ${d.sensitivity.readers.service} service, ${d.sensitivity.readers.admin} as admin`}>
                 <Chips items={d.sensitivity.object_tags.map((t) => ({ id: t.label, title: t.origin, tone: t.sensitive ? "bad" : null }))} />
                 {d.sensitivity.row_policies.map((p) => (
                   <p key={p.name}><strong>Row policy {p.name}</strong> on {p.args}: <code>{p.text}</code>{!p.from_text && <span className="ae-muted"> (condition unknown)</span>}</p>
@@ -603,7 +604,7 @@ export function ObjectDetail({ part }: { part: string }) {
                 {Object.entries(d.sensitivity.policy_text).map(([n, t]) => <details key={n}><summary>{n}</summary><pre className="ae-code">{t}</pre></details>)}
               </Card>
             )}
-            {part === "users" && <Card title="Users" sub="Every user, with what they can do here" scroll
+            {part === "users" && <Card help={HELP["obj.users"]} title="Users" sub="Every user, with what they can do here" scroll
               right={c.view === "shared" && <button type="button" className="ae-btn" onClick={() => c.nav("review", { show: "grid", object: o.id, columns: "privileges" })}>Review people × privileges</button>}>
               <PagedTable path="object" at="m_offset" total={d.matrix.total} offset={d.matrix.offset} pick={(x: ObjectPage) => x.matrix.rows}
                 csv={`${o.name}_users.csv`} rows={d.matrix.rows}
@@ -623,7 +624,7 @@ export function ObjectDetail({ part }: { part: string }) {
                 ]} />
             </Card>}
             {part === "sees" && d.sees && (
-              <Card title="What each role sees" sub="Columns clear or masked, rows all or filtered, per role that can read the object" scroll>
+              <Card help={HELP["obj.roles_see"]} title="What each role sees" sub="Columns clear or masked, rows all or filtered, per role that can read the object" scroll>
                 <DataTable csv={`${o.name}_role_view.csv`} rows={d.sees.rows}
                   columns={[col("r", "Role", (r: any) => r.role, { render: (r: any) => <NameLink id={r.role} refs={d.refs} /> }),
                     ...(d.sees.row_policy ? [col("rows", "Rows", (r: any) => r.rows.state, { render: (r: any) => StateTag(r.rows) })] : []),
@@ -632,7 +633,7 @@ export function ObjectDetail({ part }: { part: string }) {
               </Card>
             )}
             {part === "who" && (
-              <Card title="By path" sub="Users and roles that come in through the same chain are one row" right={
+              <Card help={HELP["obj.bypath"]} title="By path" sub="Users and roles that come in through the same chain are one row" right={
                 <FilterChips label="Show" value={tab} onPick={setTab} items={d.tabs.map((t) => ({ key: t.key, label: t.label, count: t.count }))} />}>
                 <GroupedGrantees key={tab} params={{ ...apiParams(c), name: o.id, tab }} total={d.tabs.find((t) => t.key === tab)?.count ?? 0}
                   kinds={d.refs.kinds} onOpen={op.open} csv={`${o.name}_grantees_${tab}.csv`} />

@@ -6,6 +6,7 @@ import { Banner, Card, Combo, copyText, DataTable, EmptyState, FindingList, Grap
 import { useApp, useOpen } from "../ctx";
 import { PagedTable } from "./paged";
 import { changeOfPath, WhatIfButton } from "./Whatif";
+import type { CardHelp } from "../components";
 
 export function col<R>(key: string, label: string, get: Column<R>["get"], more: Partial<Column<R>> = {}): Column<R> {
   return { key, label, get, ...more };
@@ -197,13 +198,13 @@ export const lean = (c: ReturnType<typeof useApp>) => (c.params.every || c.param
 /** The page's main graph with its Show only this. Over-big summaries offer "draw all"; schema / type filters show as a
  * removable chip row. param: the URL param of its focus (a page with two graphs: one each, so a focus in one never
  * narrows the other), sent to the server as focus=. leans: a person's or role's graph, asked with lean=. */
-export function GraphCard({ g, title, refs, param = "focus", leans }: { g: G | null; title?: string; refs?: Refs; param?: string; leans?: boolean }) {
+export function GraphCard({ g, title, refs, param = "focus", leans, help }: { g: G | null; title?: string; refs?: Refs; param?: string; leans?: boolean; help?: CardHelp }) {
   const c = useApp();
   const o = useOpen(refs);
   if (!g) return null;
   const filters = (["schema", "otype"] as const).filter((k) => c.params[k]);
   return (
-    <Card title={title ?? g.title} sub={<>{g.header}{leans && (g.header.includes("left out:") || c.params.every) && <> · <button type="button" className="ae-link" onClick={() => c.set({ every: c.params.every ? null : "1" })}>{c.params.every ? "Leave out PUBLIC, schemas and future grants" : "Show them"}</button></>}</>}
+    <Card help={help} title={title ?? g.title} sub={<>{g.header}{leans && (g.header.includes("left out:") || c.params.every) && <> · <button type="button" className="ae-link" onClick={() => c.set({ every: c.params.every ? null : "1" })}>{c.params.every ? "Leave out PUBLIC, schemas and future grants" : "Show them"}</button></>}</>}
       right={g.level === "summary" && !g.full ? <button className="ae-btn" onClick={() => c.set({ full: "1" })}>Draw all</button>
         : c.params.full ? <button className="ae-btn" onClick={() => c.set({ full: null })}>Fold again</button> : undefined}>
       {filters.length > 0 && (

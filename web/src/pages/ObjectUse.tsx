@@ -6,6 +6,7 @@ import type { ObjUsePage, ObjUseRow } from "../api/types";
 import { Fold, StackBar, Figs, AgeBars, Card, DataTable, EmptyState, FilterChips, Tabs } from "../components";
 import { useApp } from "../ctx";
 import { col, Controls, Load, Pick, Sel } from "./common";
+import { HELP } from "./help";
 
 const TABS = ["unused", "read_only", "write_only", "all"] as const;
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
@@ -64,16 +65,16 @@ function Body({ d }: { d: ObjUsePage }) {
         { key: "all", label: "All objects", count: d.tabs.all },
       ]} />
       {tab === "unused" && (
-        <Card title="When they were last used">
+        <Card help={HELP["objuse.when"]} title="When they were last used">
           <StackBar parts={[["30", "Used in 30 days", "lvl-own"], ["90", "31 to 90 days", "lvl-read"], ["180", "91 to 180 days", "medium"], ["none", "Never used", "high"], ["nodata", "No data", "low"]].map(([key, label, cls]) => ({ key, label, cls,
             value: d.types.reduce((x, y) => x + (y.buckets[key as keyof typeof y.buckets] ?? 0), 0) }))} />
         </Card>)}
       {tab === "unused" && d.places.length > 0 && <Places d={d} />}
       {tab === "unused" && <Fold label="Per type" on={!!d.type}>
-        <Card title="Last use per type" sub="A type picks the table below.">
+        <Card help={HELP["objuse.types"]} title="Last use per type" sub="A type picks the table below.">
           <AgeBars types={d.types} onPick={(t) => c.set({ type: t === d.type ? null : t })} />
         </Card></Fold>}
-      <Card title={TITLE[tab](d.days)} sub={tab === "unused" && d.rolled ? `${SUB[tab]} ${d.rolled.toLocaleString("en-US")} more are in the unused schemas and databases above.` : SUB[tab]}
+      <Card help={HELP["objuse.table"]} title={TITLE[tab](d.days)} sub={tab === "unused" && d.rolled ? `${SUB[tab]} ${d.rolled.toLocaleString("en-US")} more are in the unused schemas and databases above.` : SUB[tab]}
         right={tab === "unused" && (d.rolled > 0 || d.each) ? <button type="button" className="ae-btn" aria-pressed={d.each} onClick={() => c.set({ each: d.each ? null : "1" })}>{d.each ? "Roll up unused schemas" : "List every object"}</button> : undefined}>
         <Table d={d} />
         <p className="ae-muted ae-foot">{`History: data ${d.history.data} days · warehouses ${d.history.warehouse} days · apps ${d.history.app} days.`}</p>
@@ -96,7 +97,7 @@ function Places({ d }: { d: ObjUsePage }) {
   type P = ObjUsePage["places"][number];
   const dbs = d.places.filter((x) => x.kind === "database").length;
   return (
-    <Card title={`Nothing used in ${d.days} days: ${plural(dbs, "database")}, ${plural(d.places.length - dbs, "schema")}`}
+    <Card help={HELP["objuse.places"]} title={`Nothing used in ${d.days} days: ${plural(dbs, "database")}, ${plural(d.places.length - dbs, "schema")}`}
       sub="No object in it was read or written. A database is listed when all its schemas are.">
       <DataTable rows={d.places} limit={10} csv={`unused_places_${d.days}d.csv`} columns={[
         col("n", "Database or schema", (x: P) => x.name, { wrap: "wrap", render: (x: P) =>

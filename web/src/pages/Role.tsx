@@ -6,6 +6,7 @@ import { apiParams, useApp, useOpen } from "../ctx";
 import { lean, Banners, col, Controls, DataViews, GraphCard, Head, Load, NameLink, pathCol, Pick, Risks, ScopePick, Sel, Tog } from "./common";
 import { PagedTable } from "./paged";
 import { changeOfPath, WhatIfButton } from "./Whatif";
+import { HELP } from "./help";
 
 type RW = RolePage["readonly_writes"][number];
 const CELL: Record<HoldCell, string> = { direct: "direct", inherited: "inherited", owner: "owner", lacks: "lacks" };
@@ -118,7 +119,7 @@ export function RolePageView() {
           <Banners list={d.banners} />
           {!pane && <Tabs nav active={part} onChange={setPart} tabs={tabs} />}
           {!tabs.some((t) => t.key === part) && <EmptyState title="Nothing here">Clear the filters above, or open another tab.</EmptyState>}
-          {part === "diagram" && <GraphCard leans g={d.graph} refs={d.refs} />}
+          {part === "diagram" && <GraphCard help={HELP["role.graph"]} leans g={d.graph} refs={d.refs} />}
           {part === "diagram" && !pane && <KpiRow items={d.scope_kpis ? [
             { label: "Effective privileges", value: d.scope_kpis.effective, caption: `in scope · ${d.scope_kpis.objects} objects, ${d.scope_kpis.direct} direct` },
             { label: "Users", value: d.scope_kpis.holders, caption: "in scope" },
@@ -129,7 +130,7 @@ export function RolePageView() {
             { label: "Sensitive objects", value: d.kpis.sensitive, tone: d.kpis.sensitive ? "warn" : null },
           ]} />}
           {part === "rw" && d.readonly_writes.length > 0 && (
-            <Card title="Read-only role that can write" sub="Named like a reader, yet holds a write privilege">
+            <Card help={HELP["role.readonly_write"]} title="Read-only role that can write" sub="Named like a reader, yet holds a write privilege">
               <DataTable csv={`${d.role.name}_readonly_writes.csv`} rows={d.readonly_writes} rowTone={() => "bad"}
                 columns={[col("o", "Object", (r: RW) => r.object, { wrap: "wrap" }), col("p", "Privileges", (r: RW) => r.privileges.join(", ")),
                   col("h", "Holder", (r: RW) => r.holder, { render: (r: RW) => <NameLink id={r.holder} refs={d.refs} /> }),
@@ -137,13 +138,13 @@ export function RolePageView() {
                   col("n", "Read-only objects", (r: RW) => `${r.read_only} of ${r.objects}`)]} />
             </Card>
           )}
-          {part === "privs" && <Card title="Effective privileges and roles held" sub="Split by what they allow">
+          {part === "privs" && <Card help={HELP["role.privs"]} title="Effective privileges and roles held" sub="Split by what they allow">
             <PrivilegeTabs rows={[]} roles={d.roles} account={d.account} refs={d.refs} tabs={d.tabs} theme={c.theme}
               server={{ ...apiParams(c), name: d.role.name, of: "role" }} nav={2}
               csvName={`${d.role.name}_privileges`} onNodeClick={o.node} onOpen={o.open}
               focus={c.params.tfocus} onOnly={(id) => c.set({ tfocus: id }, { push: true, stay: true })} />
           </Card>}
-          {part === "held" && <Card title="Taking it away">
+          {part === "held" && <Card help={HELP["role.held"]} title="Taking it away">
             <HeldBy d={d} />
             {d.filters.cuts_total > 0 && (
               <Controls><Pick label="If revoked from" value={d.filters.cut} what="direct_holders" params={{ role: d.role.name }} onPick={(v) => c.set({ cut: v })} />
@@ -158,7 +159,7 @@ export function RolePageView() {
             )}
           </Card>}
           {part === "holds" && d.holds.types.length > 0 && (
-            <Card title="What it holds" sub={`${d.holds.count} privileges on ${d.holds.objects} objects. Green: has it, red: lacks it.`}>
+            <Card help={HELP["role.holds"]} title="What it holds" sub={`${d.holds.count} privileges on ${d.holds.objects} objects. Green: has it, red: lacks it.`}>
               <Holds d={d} />
               {d.holds.other_total > 0 && (
                 <details><summary>Account and other privileges ({d.holds.other_total})</summary><PagedTable path="role" at="o_offset" total={d.holds.other_total}

@@ -12,6 +12,7 @@ import { lean, Load, Pick, PickFirst, Risks, Sel, unread } from "./common";
 import { recent, remember } from "./Home";
 import { groupKey, type GroupBy } from "./screens";
 import { doOf } from "./verdict";
+import { HELP } from "./help";
 
 const nameOf = (o: AccessObject) => o.label ?? o.object;
 /** A long role name cut in the middle, where technical role names differ least (T_DB_SCHEMA_..._READ). */
@@ -96,7 +97,7 @@ function Body({ d }: { d: AccessPage }) {
     w.last_login && w.status !== "never" ? ` · last login ${w.last_login}` : ""}` : "";
   const all = lvl === "all" && !q && !otype && !cell && !usage && !rest ? list.total : 0; // stages, streams, tasks: in the list, not tables or views
   const objects_ = (
-      <Card title={tagsOff || !tb.clear ? (user ? "What they can access" : "What it opens") : `${tb.clear.toLocaleString("en-US")} of ${tb.read.toLocaleString("en-US")} show sensitive columns in clear`}>
+      <Card help={HELP["access.what"]} title={tagsOff || !tb.clear ? (user ? "What they can access" : "What it opens") : `${tb.clear.toLocaleString("en-US")} of ${tb.read.toLocaleString("en-US")} show sensitive columns in clear`}>
         <details className="ae-filter" open={lvl !== "all" || !!c.params.kinds || !!q || usage || group !== "none" || !!otype || !!cell || undefined}><summary>Filter, group, CSV</summary>
         <ListToolbar search={q} onSearch={setQ} onCsv={() => saveCsv("access.csv", { ...ask, offset: null }, `${w.name}_access.csv`)}>
           <FilterChips label="Filter by access" value={lvl} onPick={setLvl} items={[
@@ -187,13 +188,13 @@ function Body({ d }: { d: AccessPage }) {
       </p>}
       {figs}
       {n.read > 0 && objects_}
-      {d.runs_total + d.powers_total > 0 && <Card title="Can also run">
+      {d.runs_total + d.powers_total > 0 && <Card help={HELP["access.run"]} title="Can also run">
         <ul className="ae-runlist">{[...powers.slice(0, 2), ...runs.slice(0, 5)].map((x) => <li key={x.object + x.privileges.join()}><span><b className="ae-mono">{x.category === "account" ? x.privileges.join(", ") : x.object.split(".").pop()}</b> <span className={x.category === "account" ? "ae-bad" : "ae-muted"}>{x.category === "account" ? (x.object === "ACCOUNT" ? "account power" : `on ${x.object}`) : `${x.type.toLowerCase()}${x.level === "own" ? " (owns)" : ""}`}</span></span><span className="ae-mono ae-muted">{x.holder === "PUBLIC" ? "PUBLIC (everyone)" : x.holder}</span></li>)}</ul>
         {d.runs_total + d.powers_total > Math.min(2, powers.length) + Math.min(5, runs.length) && <button type="button" className="ae-link" onClick={() => c.set({ show: "runs" })}>All {(d.runs_total + d.powers_total).toLocaleString("en-US")}</button>}
       </Card>}
       <details className="ae-fold"><summary>Why, risks, identity, other questions</summary><div className="ae-fold-in">
       <div>
-        <Card title={user ? "Why they have it" : "Who holds it, what it holds"} sub={`${plural(d.roles, "role")} · deepest ${d.deepest}`}>
+        <Card help={HELP["access.why"]} title={user ? "Why they have it" : "Who holds it, what it holds"} sub={`${plural(d.roles, "role")} · deepest ${d.deepest}`}>
           <ul className="ae-why">
             {(whyAll ? d.why : d.why.slice(0, 3)).map((r) => (
               <li key={r.role}>
@@ -222,18 +223,18 @@ function Body({ d }: { d: AccessPage }) {
       </>}
       {show === "runs" && <>
       <div className="ae-two" id="runs">
-        <Card title="Things they can run" sub="Warehouses, tasks, functions and procedures: not on the ladder.">
+        <Card help={HELP["access.things"]} title="Things they can run" sub="Warehouses, tasks, functions and procedures: not on the ladder.">
           {runs.length ? <Items xs={runs} open={o.open} rule={ruleLink} /> : <EmptyState title="Nothing to run" />}
           {d.runs_total > runs.length && <p className="ae-muted">First {runs.length} of {d.runs_total}.</p>}
         </Card>
-        <Card title="Powers over the account" sub="Account privileges, and CREATE or MODIFY on a database or schema.">
+        <Card help={HELP["access.powers"]} title="Powers over the account" sub="Account privileges, and CREATE or MODIFY on a database or schema.">
           {powers.length ? <Items xs={powers} open={o.open} rule={ruleLink} power /> : <EmptyState title="No account powers" />}
           {d.powers_total > powers.length && <p className="ae-muted">First {powers.length} of {d.powers_total}.</p>}
         </Card>
       </div>
       </>}
       {show === "summary" && <>
-      <Card title="Where the access is" sub={`Objects per schema, each at the most they can do; riskiest ${d.heat_total > HEAT_MIN ? `${heat.heat.length} of ${d.heat_total} ` : ""}schemas first. Click a cell to filter the list.`}>
+      <Card help={HELP["access.heat"]} title="Where the access is" sub={`Objects per schema, each at the most they can do; riskiest ${d.heat_total > HEAT_MIN ? `${heat.heat.length} of ${d.heat_total} ` : ""}schemas first. Click a cell to filter the list.`}>
         {d.heat_total > HEAT_MIN && <input className="ae-input" placeholder={`Search ${d.heat_total} schemas`} value={hq} onChange={(e) => setHq(e.target.value)} aria-label="Search schemas" />}
         {heat.heat.length ? (
           <div className={`ae-heat${sq2 && hs.loading ? " ae-fade" : ""}`} role="table">
