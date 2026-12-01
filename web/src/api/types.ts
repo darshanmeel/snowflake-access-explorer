@@ -115,6 +115,7 @@ export interface GraphEdge {
   rules: RuleHit[];
   has: string[] | null;
   lacks: string[] | null;
+  tip?: string; // its own hover text (a lineage hop), instead of the grant sentence
 }
 
 export interface GraphGroup {
@@ -1252,6 +1253,7 @@ export interface LineageNode {
  * why; copies false: no activity read, so no copied hops. */
 export interface Lineage {
   ok: boolean; reason: string | null; copies: boolean; days: number; up: LineageNode; down: LineageNode;
+  graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 

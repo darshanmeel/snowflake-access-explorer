@@ -161,6 +161,13 @@ def test_paged():
     assert [x["name"] for x in vw["up"]["children"]] == ["SALES.CORE.TBL_CUSTOMER"] and vw["exposed"][0]["object"] == "SALES.CORE.TBL_CUSTOMER"
     assert [x["name"] for x in w["lineage"]["down"]["children"]] == ["SALES.MART.VW_CUSTOMER", "SALES.PIPELINE.STR_CUSTOMER"]
     assert server.who_data("SALES.MART.VW_CUSTOMER", "mine")["lineage"] is None  # My access reads no dependencies
+    g = w["lineage"]["graph"]  # drawn like the role graphs: the stage in the first lane, the table after its copies
+    lane = {n["id"]: n["lane"] for n in g["nodes"]}
+    assert lane["SALES.PIPELINE.STG_LANDING"] == 0 and lane["SALES.CORE.TBL_CUSTOMER"] == 3 < lane["SALES.MART.VW_CUSTOMER"]
+    hop = {(e["source"], e["target"]): e for e in g["edges"]}
+    assert hop[("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER")]["privs"] == ["MERGE"] and "MERGE copied" in hop[
+        ("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER")]["tip"]
+    assert hop[("SALES.CORE.TBL_CUSTOMER", "SALES.MART.VW_CUSTOMER")]["cls"] == "use"
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
     ck = js("/api/check?name=SVC_DEPLOY&obj=SALES.CORE.TBL_CUSTOMER")

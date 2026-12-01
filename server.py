@@ -2591,13 +2591,68 @@ def who_data(o, view):
     return dict(o=o, head=head, people=w["people"], roles=w["roles"], groups=a.same_paths(w["people"]),
                 used=a.used_by(o, {x["name"] for x in w["people"]}) if o and view == "shared" and a.act_state()[0] else None,
                 app=a.app_exposure(o) if o and a.kinds.get(o) == "STREAMLIT" else None, columns=cols,
-                lineage=a.lineage(o) if o and view == "shared" else None,  # My access reads no dependencies
+                lineage=lineage_of(o) if o and view == "shared" else None,  # My access reads no dependencies
                 counts=dict(levels=levels, blocked=sum(bool(x["blocked"]) for x in w["people"]),
                             people=len(w["people"]), roles=len(w["roles"]), admin_only=only,
                             states=dict(Counter(x["state"] for x in w["people"])),
                             disabled=sum(x["status"] == "disabled" for x in w["people"]),
                             dormant=sum(x["status"] in ("dormant", "never") and not a.is_service(x["name"])
                                         for x in w["people"])))
+
+
+def lineage_of(o):
+    """a.lineage(o) plus graph: its trees drawn like the role graphs (lineage_graph)."""
+    ln = a.lineage(o)
+    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]))
+
+
+def lineage_graph(o, up, down):
+    """An object's lineage as a graph: one lane per level, stages and base tables on the left, o in the middle, what is
+    built on it on the right; a line per hop from the object read to the object made, defined (a view, dynamic table
+    or stream reads it) or copied (a write, its statements on the line). None when there is no hop."""
+    if not up["children"] and not down["children"]:
+        return None
+    at, hops = {o: 0}, {}
+
+    def walk(n, d, sign):
+        for x in n["children"]:
+            at[x["name"]] = sign * max(abs(at.get(x["name"], 0)), d) if x["name"] != o else 0
+            src, dst = (x["name"], n["name"]) if sign < 0 else (n["name"], x["name"])
+            hops[(src, dst)] = x
+            if not (x["cycle"] or x["seen"]):
+                walk(x, d + 1, sign)
+    walk(up, 1, -1)
+    walk(down, 1, 1)
+    lanes = sorted(set(at.values()))
+    idx = {v: i for i, v in enumerate(lanes)}
+    info = {o: dict(name=o, type=a.kinds.get(o), known=True, sensitive=o in S["sens"])}
+    for x in hops.values():
+        info[x["name"]] = x
+
+    def node(n):
+        x, (db, sc, nm) = info[n], a.split_name(n, a.kinds.get(n))
+        typ = x["type"]
+        return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
+                    kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[at[n]], depth=None,
+                    badge="", tip=n + ("" if x["known"] else " (not in this data: dropped, in a share, or not visible)"),
+                    marks=["sensitive"] if x["sensitive"] else [], rules=[], group=None,
+                    action=dict(kind="page", page="object", params=dict(name=n)) if x["known"] and n != o else None)
+
+    def edge(src, dst, x):
+        c = x["copy"]
+        how = ["defined"] * x["defined"] + (c["types"] if c else [])
+        tip = (f"{dst} is defined on {src}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
+            f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by "
+            f"{', '.join(c['roles'])}" if c else "")
+        return dict(id=f"{src}>{dst}", source=src, target=dst, cls="write" if c else "use", privs=how, count=None,
+                    back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
+    label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
+    nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
+    return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
+                f"what is built on it on the right", level="object", note=None, full=True, selected=o,
+                lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)], nodes=nodes,
+                edges=[edge(s_, d_, x) for (s_, d_), x in hops.items()], groups={}, src=None, focus=None,
+                legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
 
 
 def who_page(p, view):

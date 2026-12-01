@@ -316,6 +316,7 @@ const nameOf = (n: GraphNode) => (n.kind === "object" ? `${(n.type ?? "object").
 /** An edge in words: "F_ANALYST is granted role T_SALES_READ", "T_READ has SELECT on 12 tables in SALES.CORE",
  * "Folded: 6 of the 18 database roles in HR ...", then rule hits. by: the drawn nodes. */
 export function edgeTip(e: GraphEdge, by: Map<string, GraphNode>, groups: Record<string, GraphGroup>): string {
+  if (e.tip) return e.tip;
   const s = by.get(e.source);
   const t = by.get(e.target);
   if (!s || !t) return "";

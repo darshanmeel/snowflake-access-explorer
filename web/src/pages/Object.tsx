@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import type { Lineage, LineageNode, ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, Graph, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
 import { ActivityTab, UseLine } from "./Activity";
@@ -212,38 +212,12 @@ function LineageTab({ ln }: { ln: Lineage }) {
           {x.roles.length > 0 && <>Roles (rule 30):<NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} /></>}
         </Banner>
       ))}
-      <Card title="Built from" sub={up ? `${plural(up, "object")} below it, every level down to the stages and base tables` : "Nothing: it reads no other object"}>
-        {up > 0 && <Tree n={ln.up} />}
-      </Card>
-      <Card title="Used by" sub={down ? `${plural(down, "object")} built on it` : "Nothing is built on it"}>
-        {down > 0 && <Tree n={ln.down} />}
-      </Card>
+      {ln.graph && <Card title="Lineage" sub={`${plural(up, "object")} before it, ${plural(down, "object")} built on it, every level from the stages on the left`}>
+        <p className="ae-graph-hintbar">Dashed grey line: defined (a view, dynamic table or stream reads it). Thick blue line: copied by a write. Hover a line for the statement, click a box to open it.</p>
+        <Graph graph={ln.graph} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+      </Card>}
       <p className="ae-muted">Defined: a view, dynamic table or stream reads it (OBJECT_DEPENDENCIES, up to 3 hours behind). Copied: a COPY INTO, CREATE TABLE AS, INSERT, MERGE or UPDATE wrote it from the other object in the last {ln.days} days (ACCESS_HISTORY){ln.copies ? "" : ", not read in this data"}. Objects reached only through a function or a procedure's separate queries are not linked.</p>
     </>
-  );
-}
-
-function Tree({ n }: { n: LineageNode }) {
-  return <ul className="ae-tree">{n.children.map((x, i) => <TreeRow key={`${x.name}-${i}`} x={x} />)}{n.more > 0 && <li className="ae-muted">+{n.more} more</li>}</ul>;
-}
-
-function TreeRow({ x }: { x: LineageNode }) {
-  const c = useApp();
-  return (
-    <li>
-      <span className="ae-tree-row">
-        {x.known ? <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: x.name })}>{x.name}</button>
-          : <span className="ae-mono ae-muted ae-wrap" title="Not in this data: dropped, in a share, or not visible to the snapshot's role">{x.name}</span>}
-        {x.type && <span className="ae-otag">{x.type.toLowerCase()}</span>}
-        {x.sensitive && <span className="ae-otag ae-sens-tag">Sensitive</span>}
-        {x.defined && <span className="ae-muted">defined</span>}
-        {x.copy && <span className="ae-muted" title={`Roles: ${x.copy.roles.join(", ")}`}>copied by {x.copy.types.join(", ")} · {x.copy.queries.toLocaleString("en-US")} {x.copy.queries === 1 ? "query" : "queries"} · last {x.copy.last}</span>}
-        {!x.known && <span className="ae-muted">not in this data</span>}
-        {x.cycle && <span className="ae-muted">↺ back to an object above</span>}
-        {x.seen && <span className="ae-muted">shown above</span>}
-      </span>
-      {x.children.length > 0 || x.more > 0 ? <Tree n={x} /> : null}
-    </li>
   );
 }
 

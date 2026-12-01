@@ -1280,11 +1280,6 @@ span.ae-route-node { cursor: default; }
 .ae-gone { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--ae-warn_bd); background: var(--ae-warn_bg); border-radius: 8px; overflow-wrap: anywhere; }
 .ae-gone ul { margin: 4px 0 8px; padding-left: 18px; }
 @media (min-width: 1001px) { .left .side-hide { z-index: 21; } .app.side-shut .top-more > div { left: auto; } .app:not(.side-shut) .left .top > .top-more { margin: 0; } }
-.ae-tree { list-style: none; margin: 0; padding-left: 18px; border-left: 1px solid var(--ae-line); }
-.ae-tree:first-child { border-left: 0; padding-left: 0; }
-.ae-tree li { margin: 4px 0; }
-.ae-tree-row { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
-.ae-tree-row .ae-wrap { overflow-wrap: anywhere; text-align: left; }
 /* the people of the picked route beside their path, the path top to bottom: no row of boxes that wraps apart */
 .ae-who2-split { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .ae-who2-mates { max-height: 340px; overflow: auto; min-width: 0; } .ae-who2-mates .ae-mono { overflow-wrap: anywhere; }
