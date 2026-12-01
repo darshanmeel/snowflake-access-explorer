@@ -238,7 +238,7 @@ type ColHop = NonNullable<Lineage["columns"]>[number];
 /** Which column comes from which: copies (a write filled it) and reads through a view (the base columns behind it). */
 function ColumnLineage({ ln }: { ln: Lineage }) {
   const c = useApp();
-  if (!ln.columns) return <p className="ae-muted">Columns: not in this data (run sql/1_setup.sql again, then a new snapshot).</p>;
+  if (!ln.columns) return <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>;
   if (!ln.columns.length) return null;
   const obj = (n: string, k: string | null) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}</>;
   const here = (r: ColHop) => r.column ?? "(read through it)";
