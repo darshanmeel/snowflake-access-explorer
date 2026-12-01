@@ -19,7 +19,7 @@ OVERVIEW = {
     "dev": ("actor", C0[1], R0[0], 180, 60, "", "Developer or app user", "CALL or Rebuild snapshot"),
     "sf": ("data", C0[0], R0[1], 180, 80, "DATA", "Snowflake", "ACCOUNT_USAGE · SHOW"),
     "sp": ("code", C0[1], R0[1], 180, 80, "PROCEDURE", "SP_ACCESS_SNAPSHOT", "owner's rights"),
-    "tbl": ("data", C0[2], R0[1], 180, 80, "DATA", "TBL_ACCESS_*", "9 tables · one run per CALL"),
+    "tbl": ("data", C0[2], R0[1], 180, 80, "DATA", "TBL_ACCESS_*", "13 tables · one run per CALL"),
     "app": ("entry", C0[3], R0[1], 180, 80, "ENTRY", "Access explorer", "web or Streamlit · read-only"),
     "tf": ("code", C0[2], R0[2], 180, 80, "SQL FUNCTIONS", "TF_ACCESS_OF", "TF_WHO_CAN · TF_CAN"),
     "user": ("actor", C0[3], R0[2], 180, 80, "", "Viewer · auditor", "browser or worksheet"),
