@@ -1376,7 +1376,10 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
 def test_objuse():  # Object activity: counts per type and age, the tabs, server paging, filters, CSV, Home's card
     d = js("/api/objuse", ["available", "days", "periods", "tab", "types", "tabs", "patterns", "new", "rows", "total", "notes", "refs"])
     assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=30, read_only=5, write_only=1, all=50)  # with the learning warehouse
-    assert [(x["name"], x["kind"], x["objects"]) for x in d["places"]] == [("DW", "database", 15), ("HR.PEOPLE", "schema", 1)]
+    dead = [(x["name"], x["kind"], x["objects"]) for x in d["places"] if x["unused"]]
+    assert ("DW", "database", 15) in dead and ("HR.PEOPLE", "schema", 1) in dead and len(d["places"]) > len(dead)
+    lasts = [x["last"] for x in d["places"]]  # every place, used ones too: never first, then most days unused
+    assert lasts == sorted(lasts, key=lambda v: (v is not None, -(v or 0))) and any(not x["unused"] for x in d["places"])
     assert d["total"] == 30 - d["rolled"] == 14 and not any(r["object"].startswith(("DW.", "HR.PEOPLE.")) for r in d["rows"])  # rolled up
     d = js("/api/objuse?each=1")  # every unused object, as before the roll-up
     assert d["total"] == 30 and all(r["bucket"] in ("180", "none") for r in d["rows"]) and d["rows"][0]["days_since"] is None  # never used first

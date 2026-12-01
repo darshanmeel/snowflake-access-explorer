@@ -145,7 +145,7 @@ export const HELP: Record<string, CardHelp> = {
     use: ["Not used: candidates to drop or archive", "Read, never written: check loads have stopped", "Written, never read: stop loading data nobody reads"],
   },
   "objuse.places": {
-    shows: ["Whole databases and schemas where nothing was read or written"],
+    shows: ["Every database and schema: when anything in it was last used, most days unused first", "Not used: nothing in it read or written in the window"],
     use: ["The biggest cleanup wins: archive or drop a whole schema", "Click a name to list its objects"],
   },
   "access.what": {

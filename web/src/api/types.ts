@@ -1518,9 +1518,9 @@ export interface ObjUsePage {
   patterns: Record<UsePattern, number>;
   new: number;
   unused_new: number; // of tabs.unused: new or changed in the activity window
-  /** Databases and schemas where no object with activity data was used in the window (a schema of such a database is
-   * in its line); last: days since the latest use in it, null never. */
-  places: { name: string; kind: "database" | "schema"; schemas: number; objects: number; last: number | null }[];
+  /** Every database and schema with activity data, most days unused first; last: days since the latest use in it, null
+   * never; unused: nothing in it used in the window (a database: none of its schemas). */
+  places: { name: string; kind: "database" | "schema"; schemas: number; objects: number; used: number; last: number | null; unused: boolean }[];
   rolled: number; // unused objects left out of the Not used table: their schema or database is a line in places
   each: boolean; // every unused object listed, places too
   rows: ObjUseRow[];

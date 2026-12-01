@@ -91,21 +91,24 @@ function Body({ d }: { d: ObjUsePage }) {
   );
 }
 
-/** Whole databases and schemas with nothing used: one line each instead of a row per object. */
+/** Last use per database and schema, most days unused first; the ones with nothing used are marked. */
 function Places({ d }: { d: ObjUsePage }) {
   const c = useApp();
   type P = ObjUsePage["places"][number];
-  const dbs = d.places.filter((x) => x.kind === "database").length;
+  const dbs = d.places.filter((x) => x.unused && x.kind === "database").length;
+  const scs = d.places.filter((x) => x.unused && x.kind === "schema").length;
+  const ago = (n: number | null) => (n === null ? "never in this data" : n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
   return (
-    <Card help={HELP["objuse.places"]} title={`Nothing used in ${d.days} days: ${plural(dbs, "database")}, ${plural(d.places.length - dbs, "schema")}`}
-      sub="No object in it was read or written. A database is listed when all its schemas are.">
-      <DataTable rows={d.places} limit={10} csv={`unused_places_${d.days}d.csv`} columns={[
-        col("n", "Database or schema", (x: P) => x.name, { wrap: "wrap", render: (x: P) =>
-          <button type="button" className="ae-link ae-mono" title="Show its objects" onClick={() => c.set({ scope: x.name, each: "1" })}>{x.name}</button> }),
+    <Card help={HELP["objuse.places"]} title="Last use per database and schema"
+      sub={`Most days unused first · nothing used in ${d.days} days: ${plural(dbs, "database")}, ${plural(scs, "schema")}`}>
+      <DataTable rows={d.places} limit={10} csv={`last_use_places_${d.days}d.csv`} columns={[
+        col("n", "Database or schema", (x: P) => x.name, { wrap: "wrap", render: (x: P) => <>
+          <button type="button" className="ae-link ae-mono" title="Show its objects" onClick={() => c.set({ scope: x.name, each: "1" })}>{x.name}</button>
+          {x.unused && <span className="ae-otag ae-otag-warn" style={{ marginLeft: 6 }}>not used</span>}</> }),
         col("k", "Kind", (x: P) => x.kind, { wrap: "nowrap" }),
-        col("s", "Schemas", (x: P) => x.schemas, { num: true }),
         col("o", "Objects", (x: P) => x.objects, { num: true }),
-        col("l", "Last used", (x: P) => (x.last === null ? "never in this data" : `${x.last} days ago`), { wrap: "nowrap" })]} />
+        col("u", `Used in ${d.days} days`, (x: P) => x.used, { num: true }),
+        col("l", "Last used", (x: P) => ago(x.last), { wrap: "nowrap" })]} />
     </Card>
   );
 }

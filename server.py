@@ -3324,9 +3324,9 @@ def schema_of(r):
 
 
 def objuse_places(rows, unused):
-    """Schemas where no object with activity data was used, and databases where none was: ([dict(name, kind (database |
-    schema), objects, last (days since the latest use in it, None: never))], the unused schema names). A schema of an
-    unused database is in its database's line, not its own."""
+    """Every database and schema with objects that have activity data: ([dict(name, kind (database | schema), schemas,
+    objects, used (objects used in the window), last (days since the latest use in it, None: never), unused (nothing
+    in it used in the window; a database: none of its schemas))], most days unused first, the unused schema names)."""
     sch = {}
     for r in rows:
         k = schema_of(r)
@@ -3343,11 +3343,10 @@ def objuse_places(rows, unused):
     out = []
     for db, xs in dbs.items():
         lasts = [x["last"] for _, x in xs if x["last"] is not None]
-        if all(k in dead for k, _ in xs):
-            out.append(dict(name=db, kind="database", schemas=len(xs), objects=sum(x["objects"] for _, x in xs), last=min(lasts) if lasts else None))
-        else:
-            out += [dict(name=k, kind="schema", schemas=1, objects=x["objects"], last=x["last"]) for k, x in xs if k in dead]
-    out.sort(key=lambda x: (x["kind"] != "database", x["last"] is not None, -(x["last"] or 0), -x["objects"], x["name"]))
+        out.append(dict(name=db, kind="database", schemas=len(xs), objects=sum(x["objects"] for _, x in xs),
+                        used=sum(x["used"] for _, x in xs), last=min(lasts) if lasts else None, unused=all(k in dead for k, _ in xs)))
+        out += [dict(name=k, kind="schema", schemas=1, objects=x["objects"], used=x["used"], last=x["last"], unused=k in dead) for k, x in xs]
+    out.sort(key=lambda x: (x["last"] is not None, -(x["last"] or 0), x["name"]))  # never used first, then most days unused
     return out, dead
 
 
