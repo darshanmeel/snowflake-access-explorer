@@ -1742,7 +1742,7 @@ def live(query, old=None, old_use=None):
     except Exception as e:
         note("streams", "UNAVAILABLE", line(e))
     try:  # what each object is built from: ACCOUNT_USAGE.OBJECT_DEPENDENCIES only, no SHOW gives it
-        if not streams_au:
+        if src.get("grants") != "ACCOUNT_USAGE":
             raise RuntimeError("ACCOUNT_USAGE not read; OBJECT_DEPENDENCIES has no SHOW")
         d["DEPENDENCY"] = [{k.upper(): v for k, v in x.items()} for x in say("ACCOUNT_USAGE.OBJECT_DEPENDENCIES…") or rows(DEPS_SQL)]
         note("dependencies", "ACCOUNT_USAGE", None)
@@ -8213,7 +8213,7 @@ def rule30():
     reaches a sensitive object with data in clear (bare_cols) that the role cannot read itself."""
     out, s = [], sensitive()
     for v in sorted(o for o in deps if is_data(kinds.get(o, "")) and kinds[o] != "STREAM"):  # streams: rule 22
-        hit = {b: c for b, c in bases(v).items() if b in s and bare_cols(b) is not None}
+        hit = {b: (chain, bare_cols(b)) for b, chain in bases(v).items() if b in s and bare_cols(b) is not None}
         if not hit:
             continue
         best = {}
@@ -8224,9 +8224,8 @@ def rule30():
                         and (x not in best or len(p) < len(best[x][1]))):
                     best[x] = (pv, p)
         for x, (pv, p) in sorted(best.items()):
-            for b, chain in sorted(hit.items()):
-                if b not in reads([x]):
-                    cols = bare_cols(b)
+            for b, (chain, cols) in sorted(hit.items()):
+                if x not in read_roles(b):
                     via = f" through {', '.join(chain[1:-1])}" if len(chain) > 2 else ""
                     out.append(find("30", x, f"reads {v}, built on sensitive {b}{via}, but cannot read {b}"
                                     + (f" (in clear: {', '.join(cols)})" if cols else ""), p + [v], [holder_edge(p[-1], pv, v)]))
@@ -8357,6 +8356,8 @@ def skipped_rules():
     for k, v in src.items():
         if v == "UNAVAILABLE" and (k in RULE_SOURCES or k in ("grants", "user_roles")):
             out |= {n: out.get(n, f"not read ({k} unavailable)") for n in RULE_SOURCES.get(k, RULES)}
+    if not dep_state()[0]:  # an older setup without TBL_ACCESS_DEPENDENCY, or nothing read: rule 30 is not passing
+        out.setdefault("30", "not read (object dependencies unavailable)")
     if src.get("activity") == "ACCOUNT_USAGE" and (run.get("NOTES") or {}).get("activity"):  # SESSIONS unread: no client
         out.setdefault("25", "not read (SESSIONS unavailable)")
     if not cached("prefix_hit", lambda: len(roles) <= 50 or any(role_kind(r) in ("functional", "technical") for r in roles)):

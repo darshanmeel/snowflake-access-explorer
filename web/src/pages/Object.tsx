@@ -183,7 +183,7 @@ function ExposedNote({ ln }: { ln: Lineage }) {
   if (!hit.length) return null;
   const n = Math.max(...hit.map((x) => x.users)), r = Math.max(...hit.map((x) => x.roles.length));
   return (
-    <Banner tone="bad" title={`Built on sensitive data ${n ? (n === 1 ? "1 of its readers" : `${n} of its readers`) : (r === 1 ? "1 role that reads it" : `${r} roles that read it`)} can't read directly`}>
+    <Banner tone="bad" title={`${n ? (n === 1 ? "1 of its readers" : `${n} of its readers`) : (r === 1 ? "1 role that reads it" : `${r} roles that read it`)} can't read the sensitive data below it directly`}>
       <p>A view runs with its owner's rights, so they see what it selects from {hit.length === 1 ? hit[0].object : `${hit.length} sensitive objects`}.{" "}
         <button type="button" className="ae-link" onClick={() => c.set({ show: "lineage", part: null })}>Lineage →</button></p>
     </Banner>

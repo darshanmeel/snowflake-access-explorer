@@ -657,6 +657,7 @@ def test_lineage():
     a.build(dict(d, DEPENDENCY=None))
     ok, why = a.dep_state()
     assert not ok and "TBL_ACCESS_DEPENDENCY" in why and not a.lineage("SALES.MART.VW_CUSTOMER")["up"]["children"]
+    assert a.skipped_rules().get("30", "").startswith("not read")  # not read is not passing
     a.build(d)
 
 

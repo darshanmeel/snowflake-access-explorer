@@ -160,6 +160,7 @@ def test_paged():
     vw = js("/api/who?name=SALES.MART.VW_CUSTOMER")["lineage"]  # the Lineage tab: built from, used by, rule 30's gap
     assert [x["name"] for x in vw["up"]["children"]] == ["SALES.CORE.TBL_CUSTOMER"] and vw["exposed"][0]["object"] == "SALES.CORE.TBL_CUSTOMER"
     assert [x["name"] for x in w["lineage"]["down"]["children"]] == ["SALES.MART.VW_CUSTOMER", "SALES.PIPELINE.STR_CUSTOMER"]
+    assert server.who_data("SALES.MART.VW_CUSTOMER", "mine")["lineage"] is None  # My access reads no dependencies
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
     ck = js("/api/check?name=SVC_DEPLOY&obj=SALES.CORE.TBL_CUSTOMER")

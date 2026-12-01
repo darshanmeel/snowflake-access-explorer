@@ -2591,7 +2591,7 @@ def who_data(o, view):
     return dict(o=o, head=head, people=w["people"], roles=w["roles"], groups=a.same_paths(w["people"]),
                 used=a.used_by(o, {x["name"] for x in w["people"]}) if o and view == "shared" and a.act_state()[0] else None,
                 app=a.app_exposure(o) if o and a.kinds.get(o) == "STREAMLIT" else None, columns=cols,
-                lineage=a.lineage(o) if o else None,
+                lineage=a.lineage(o) if o and view == "shared" else None,  # My access reads no dependencies
                 counts=dict(levels=levels, blocked=sum(bool(x["blocked"]) for x in w["people"]),
                             people=len(w["people"]), roles=len(w["roles"]), admin_only=only,
                             states=dict(Counter(x["state"] for x in w["people"])),
