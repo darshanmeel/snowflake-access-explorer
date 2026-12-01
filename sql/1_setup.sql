@@ -113,12 +113,13 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_ACTIVITY (   -- table use per 
     ROLE_NAME VARCHAR(255),          -- the query's primary role
     CLIENT VARCHAR(255),             -- SESSIONS.CLIENT_APPLICATION_ID without its version; NULL when SESSIONS is not readable
     OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT as ACCESS_HISTORY names it
-    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified) or DDL (created, altered, dropped)
+    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified), DDL (created, altered, dropped), MOVE
     QUERY_TYPE VARCHAR(100),         -- QUERY_HISTORY.QUERY_TYPE: SELECT, INSERT, MERGE, DELETE, ALTER_TABLE_..., ...
     QUERIES NUMBER,
     LAST_USED TIMESTAMP_LTZ,
     HOURS VARIANT,                   -- {UTC hour of day: queries}; DAY is the UTC day too
-    APP VARCHAR(2000)                -- the Streamlit app the queries ran for (QUERY_TAG StreamlitName), else NULL
+    APP VARCHAR(2000),               -- the Streamlit app the queries ran for (QUERY_TAG StreamlitName), else NULL
+    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_ACTIVITY_HOURS (may fail)
@@ -126,6 +127,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS HOURS VARIA
 
 -- name: TABLE_ACTIVITY_APP (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS APP VARCHAR(2000);
+
+-- name: TABLE_ACTIVITY_SOURCE (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS SOURCE VARCHAR(2000);
 
 -- name: TABLE_APP
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamlit app runs, from DESCRIBE STREAMLIT
@@ -1161,8 +1165,9 @@ def activity_sql(since, client=True):
     The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
     working hours without reading again. APP: the Streamlit app the query ran for (Snowflake tags them with
-    {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. The same text is in access.py and
-    SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. MOVE rows: a write (COPY INTO, CTAS, INSERT,
+    MERGE, ...) copied from SOURCE (an object it read, a stage too) into OBJECT_NAME; NULL on the other rows. The same
+    text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     col = "S.CLIENT" if client else "NULL"
     tag, app = (v.replace("\\", "\\\\").replace("'", "''") for v in (QUERY_TAG, APP_ST))  # quotes cannot end the strings
     # SESSIONS from a week before since: unbounded it scans a year of sessions; a session open longer has no CLIENT
@@ -1174,14 +1179,19 @@ def activity_sql(since, client=True):
                    CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
         H AS (
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION,
+                   NULL AS SOURCE
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
             UNION ALL
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE'
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE', NULL
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O
             UNION ALL
-            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL'
-            FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL),
+            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
+            FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
+            UNION ALL  -- one row per object written and object read by the same query: the copy hops of the lineage
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
                    COALESCE(TRY_PARSE_JSON(QUERY_TAG):StreamlitName::STRING,
@@ -1191,18 +1201,18 @@ def activity_sql(since, client=True):
               AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
         G AS (
             SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
-                   HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N, MAX(H.T) AS LAST_USED
+                   H.SOURCE, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N, MAX(H.T) AS LAST_USED
             FROM H JOIN Q ON Q.QUERY_ID = H.QUERY_ID {join}
             WHERE H.OBJECT_NAME IS NOT NULL AND NOT STARTSWITH(SPLIT_PART(H.OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
-            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
-               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP
-        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP"""
+               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
+        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
 def activity(session, run_id, why, plan=False):
     """Table activity per day, user, role, client, object and statement (access.activity_sql has the same text). To
     keep the cost down only the days the last OK run lacks are read: its rows are copied up to the day before its last
-    day, and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
+    day (none when it has no MOVE rows, from before them), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
     same). why: run()'s ACCESS_HISTORY probe. No fallback: UNAVAILABLE, the run stays OK and the Activity tabs explain it.
     plan: for history(), (first day read, this step's own INSERT, its (source, note), SESSIONS readable) instead."""
     try:
@@ -1210,9 +1220,10 @@ def activity(session, run_id, why, plan=False):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
-        last = prev and session.sql(f"SELECT MAX(DAY) AS D FROM {ACTIVITY} WHERE RUN_ID = '{prev}'").collect(**TIMED)[0]["D"]
+        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION = 'MOVE') > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
+                                         WHERE RUN_ID = '{prev}'""").collect(**TIMED)[0]["D"]  # no MOVE rows: read whole
         since = max(first, last - timedelta(days=1)) if last else first
-        cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP"
+        cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
         if last:
             session.sql(f"""INSERT INTO {ACTIVITY} (RUN_ID, {cols}) SELECT '{run_id}', {cols} FROM {ACTIVITY}
                             WHERE RUN_ID = '{prev}' AND DAY >= '{first}' AND DAY < '{since}'""").collect(**TIMED)
@@ -1242,10 +1253,11 @@ def history_sql(use_since, act_since, client=True):
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= LEAST('{use_since}'::TIMESTAMP_LTZ,
                 '{act_since} 00:00:00 +00:00'::TIMESTAMP_TZ::TIMESTAMP_LTZ))
         SELECT 'USE' AS PART, USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED, NULL AS DAY, NULL AS ROLE_NAME,
-               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP
+               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP, NULL AS SOURCE
         FROM ({own(use_sql(use_since))}) U
         UNION ALL
-        SELECT 'ACT', USER_NAME, OBJECT_NAME, NULL, ACTION, QUERIES, LAST_USED, DAY, ROLE_NAME, CLIENT, QUERY_TYPE, HOURS, APP
+        SELECT 'ACT', USER_NAME, OBJECT_NAME, NULL, ACTION, QUERIES, LAST_USED, DAY, ROLE_NAME, CLIENT, QUERY_TYPE, HOURS, APP,
+               SOURCE
         FROM ({own(activity_sql(act_since, client))}) V"""
 
 
@@ -1260,7 +1272,7 @@ def history(session, run_id, why):
         return [use if callable(use) else later(session, OBJECT_USE, run_id, use[1], ("ACCOUNT_USAGE", None)),
                 act if callable(act) else later(session, ACTIVITY, run_id, act[1], act[2])]
     ucols = "USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED"
-    acols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP"
+    acols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
     shared = later(session, None, run_id, f"""INSERT ALL
             WHEN PART = 'USE' THEN INTO {OBJECT_USE} (RUN_ID, {ucols}) VALUES (RUN_ID, {ucols})
             WHEN PART = 'ACT' THEN INTO {ACTIVITY} (RUN_ID, {acols}) VALUES (RUN_ID, {acols})

@@ -1238,14 +1238,20 @@ export interface WhoPage {
   refs: Refs;
 }
 
-/** One object in a lineage tree (OBJECT_DEPENDENCIES): known = in this data; cycle = back to an object on its own
- * chain; seen = drawn above already, so no children again; more = children past the cap. */
-export interface LineageNode { name: string; type: string | null; known: boolean; sensitive: boolean; cycle: boolean; seen: boolean; children: LineageNode[]; more: number }
+/** One object in a lineage tree: known = in this data; defined = the hop to it is a definition (OBJECT_DEPENDENCIES:
+ * a view, dynamic table or stream reads it); copy = writes copied it (ACCESS_HISTORY, the activity window); cycle =
+ * back to an object on its own chain; seen = drawn above already, so no children again; more = children past the cap. */
+export interface LineageNode {
+  name: string; type: string | null; known: boolean; sensitive: boolean; defined: boolean;
+  copy: { queries: number; last: string; types: string[]; roles: string[] } | null;
+  cycle: boolean; seen: boolean; children: LineageNode[]; more: number;
+}
 
-/** What an object is built from (up) and what is built on it (down); exposed: sensitive objects below it with data in
- * clear, and how many of its readers can't read them (rule 30). ok false: not read, reason says why. */
+/** What an object is built from (up) and what is built on it (down), every level; exposed: sensitive objects below it
+ * with data in clear, and how many of its readers can't read them (rule 30). ok false: no definitions read, reason says
+ * why; copies false: no activity read, so no copied hops. */
 export interface Lineage {
-  ok: boolean; reason: string | null; up: LineageNode; down: LineageNode;
+  ok: boolean; reason: string | null; copies: boolean; days: number; up: LineageNode; down: LineageNode;
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 

@@ -193,11 +193,12 @@ function ExposedNote({ ln }: { ln: Lineage }) {
 /** What the object is built from, down to the base tables, and what is built on it (OBJECT_DEPENDENCIES). */
 function LineageTab({ ln }: { ln: Lineage }) {
   const c = useApp();
-  if (!ln.ok) return <EmptyState title="No lineage in this data">{ln.reason}</EmptyState>;
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
+  if (!ln.ok && !up && !down) return <EmptyState title="No lineage in this data">{ln.reason}</EmptyState>;
   return (
     <>
+      {!ln.ok && <Banner tone="warn" title="Only copied hops: view and table definitions were not read">{ln.reason}</Banner>}
       {ln.exposed.map((x) => (
         <Banner key={x.object} tone={x.users || x.roles.length ? "bad" : "info"} title={x.users
           ? `${x.users === 1 ? "1 reader" : `${x.users} readers`} see sensitive ${x.object} only through this object`
@@ -211,13 +212,13 @@ function LineageTab({ ln }: { ln: Lineage }) {
           {x.roles.length > 0 && <>Roles (rule 30):<NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} /></>}
         </Banner>
       ))}
-      <Card title="Built from" sub={up ? `${plural(up, "object")} below it, down to the base tables` : "Nothing: it reads no other object"}>
+      <Card title="Built from" sub={up ? `${plural(up, "object")} below it, every level down to the stages and base tables` : "Nothing: it reads no other object"}>
         {up > 0 && <Tree n={ln.up} />}
       </Card>
       <Card title="Used by" sub={down ? `${plural(down, "object")} built on it` : "Nothing is built on it"}>
         {down > 0 && <Tree n={ln.down} />}
       </Card>
-      <p className="ae-muted">From SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES, up to 3 hours behind. Objects reached through a function, or copied with CREATE TABLE AS or INSERT, are not listed.</p>
+      <p className="ae-muted">Defined: a view, dynamic table or stream reads it (OBJECT_DEPENDENCIES, up to 3 hours behind). Copied: a COPY INTO, CREATE TABLE AS, INSERT, MERGE or UPDATE wrote it from the other object in the last {ln.days} days (ACCESS_HISTORY){ln.copies ? "" : ", not read in this data"}. Objects reached only through a function or a procedure's separate queries are not linked.</p>
     </>
   );
 }
@@ -235,6 +236,8 @@ function TreeRow({ x }: { x: LineageNode }) {
           : <span className="ae-mono ae-muted ae-wrap" title="Not in this data: dropped, in a share, or not visible to the snapshot's role">{x.name}</span>}
         {x.type && <span className="ae-otag">{x.type.toLowerCase()}</span>}
         {x.sensitive && <span className="ae-otag ae-sens-tag">Sensitive</span>}
+        {x.defined && <span className="ae-muted">defined</span>}
+        {x.copy && <span className="ae-muted" title={`Roles: ${x.copy.roles.join(", ")}`}>copied by {x.copy.types.join(", ")} · {x.copy.queries.toLocaleString("en-US")} {x.copy.queries === 1 ? "query" : "queries"} · last {x.copy.last}</span>}
         {!x.known && <span className="ae-muted">not in this data</span>}
         {x.cycle && <span className="ae-muted">↺ back to an object above</span>}
         {x.seen && <span className="ae-muted">shown above</span>}

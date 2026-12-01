@@ -102,7 +102,7 @@ COLUMNS = {
                   "LAST_USED TIMESTAMPTZ",
     "ACTIVITY": "RUN_ID VARCHAR, DAY DATE, USER_NAME VARCHAR, ROLE_NAME VARCHAR, CLIENT VARCHAR, OBJECT_NAME VARCHAR, "
                 "ACTION VARCHAR, QUERY_TYPE VARCHAR, QUERIES BIGINT, LAST_USED TIMESTAMPTZ, HOURS JSON, "
-                "APP VARCHAR",
+                "APP VARCHAR, SOURCE VARCHAR",
     "APP": "RUN_ID VARCHAR, APP_NAME VARCHAR, QUERY_WAREHOUSE VARCHAR, COMPUTE_POOL VARCHAR, RUNTIME_NAME VARCHAR, "
            "SOURCE_LOCATION VARCHAR, MAIN_FILE VARCHAR",
     "DEPENDENCY": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, OBJECT_TYPE VARCHAR, REFERENCED_NAME VARCHAR, "
@@ -531,7 +531,16 @@ def fake_activity(end):
             hours = {str(h): q - late, "22": late} if late else {str(h): q}
             out.append(dict(DAY=dd.isoformat(), USER_NAME=u, ROLE_NAME=r, CLIENT=cl, OBJECT_NAME=o, ACTION=act,
                             QUERY_TYPE=qt, QUERIES=q, LAST_USED=f"{dd.isoformat()} {22 if late else h:02}:15", HOURS=hours,
-                            APP="SALES.MART.ST_CUSTOMER_LOOKUP" if u == "SUPPORT_01" else None))
+                            APP="SALES.MART.ST_CUSTOMER_LOOKUP" if u == "SUPPORT_01" else None, SOURCE=None))
+    # the pipeline's copy hops (MOVE): stage -> raw orders -> clean orders -> customers, which VW_CUSTOMER reads
+    for src, o, qt in [("SALES.PIPELINE.STG_LANDING", "SALES.RAW.TBL_ORDER_RAW", "COPY"),
+                       ("SALES.RAW.TBL_ORDER_RAW", "SALES.CLEAN.TBL_ORDER", "INSERT"),
+                       ("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER", "MERGE")]:
+        for i in range(0, n, 7):
+            dd = e - timedelta(days=i)
+            out.append(dict(DAY=dd.isoformat(), USER_NAME="SVC_DEPLOY", ROLE_NAME=F + "DEPLOY", CLIENT="PythonConnector",
+                            OBJECT_NAME=o, ACTION="MOVE", QUERY_TYPE=qt, QUERIES=24, LAST_USED=f"{dd.isoformat()} 06:15",
+                            HOURS={"6": 24}, APP=None, SOURCE=src))
     return out
 
 
@@ -1019,7 +1028,7 @@ READS = dict(GRANT="GRANTS_TO_ROLES", USER_ROLE="GRANTS_TO_USERS", USER="USERS",
              HISTORY="ACCESS_HISTORY object use + activity")  # live()'s heavy reads, as the progress lines name them
 USE_COLS = ("USER_NAME", "OBJECT_NAME", "WEEK", "ACTION", "QUERIES", "LAST_USED")  # use_sql's columns
 ACT_COLS = ("DAY", "USER_NAME", "ROLE_NAME", "CLIENT", "OBJECT_NAME", "ACTION", "QUERY_TYPE", "QUERIES", "LAST_USED",
-            "HOURS", "APP")  # activity_sql's columns
+            "HOURS", "APP", "SOURCE")  # activity_sql's columns
 TAG_FALLBACK_MAX = 300  # tables/views read per object (SHOW_THREADS at a time) when the ACCOUNT_USAGE views are not readable
 
 
@@ -1810,8 +1819,9 @@ def activity_sql(since, client=True):
     The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
     working hours without reading again. APP: the Streamlit app the query ran for (Snowflake tags them with
-    {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. The same text is in access.py and
-    SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. MOVE rows: a write (COPY INTO, CTAS, INSERT,
+    MERGE, ...) copied from SOURCE (an object it read, a stage too) into OBJECT_NAME; NULL on the other rows. The same
+    text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     col = "S.CLIENT" if client else "NULL"
     tag, app = (v.replace("\\", "\\\\").replace("'", "''") for v in (QUERY_TAG, APP_ST))  # quotes cannot end the strings
     # SESSIONS from a week before since: unbounded it scans a year of sessions; a session open longer has no CLIENT
@@ -1823,14 +1833,19 @@ def activity_sql(since, client=True):
                    CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
         H AS (
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION,
+                   NULL AS SOURCE
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
             UNION ALL
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE'
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE', NULL
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O
             UNION ALL
-            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL'
-            FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL),
+            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
+            FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
+            UNION ALL  -- one row per object written and object read by the same query: the copy hops of the lineage
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
                    COALESCE(TRY_PARSE_JSON(QUERY_TAG):StreamlitName::STRING,
@@ -1840,13 +1855,13 @@ def activity_sql(since, client=True):
               AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
         G AS (
             SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
-                   HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N, MAX(H.T) AS LAST_USED
+                   H.SOURCE, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N, MAX(H.T) AS LAST_USED
             FROM H JOIN Q ON Q.QUERY_ID = H.QUERY_ID {join}
             WHERE H.OBJECT_NAME IS NOT NULL AND NOT STARTSWITH(SPLIT_PART(H.OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
-            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
-               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP
-        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP"""
+               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
+        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
 
 def history_sql(use_since, act_since, client=True):
@@ -1865,10 +1880,11 @@ def history_sql(use_since, act_since, client=True):
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= LEAST('{use_since}'::TIMESTAMP_LTZ,
                 '{act_since} 00:00:00 +00:00'::TIMESTAMP_TZ::TIMESTAMP_LTZ))
         SELECT 'USE' AS PART, USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED, NULL AS DAY, NULL AS ROLE_NAME,
-               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP
+               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP, NULL AS SOURCE
         FROM ({own(use_sql(use_since))}) U
         UNION ALL
-        SELECT 'ACT', USER_NAME, OBJECT_NAME, NULL, ACTION, QUERIES, LAST_USED, DAY, ROLE_NAME, CLIENT, QUERY_TYPE, HOURS, APP
+        SELECT 'ACT', USER_NAME, OBJECT_NAME, NULL, ACTION, QUERIES, LAST_USED, DAY, ROLE_NAME, CLIENT, QUERY_TYPE, HOURS, APP,
+               SOURCE
         FROM ({own(activity_sql(act_since, client))}) V"""
 
 
@@ -1893,9 +1909,10 @@ def use_start(old, now):
 def activity_start(old, now):
     """(rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; an earlier read
     is kept up to the day before its last day, which is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh
-    reads only the days it lacks. SP_ACCESS_SNAPSHOT does the same in SQL."""
+    reads only the days it lacks; a read without MOVE rows (from before them) is read again whole, so the copy hops
+    cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = day(now) - timedelta(days=ACTIVITY_DAYS)
-    old = [x for x in old or [] if dated(x.get("DAY"))]  # a row without a day is read again, not an error
+    old = [x for x in old or [] if dated(x.get("DAY"))] if any(x.get("ACTION") == "MOVE" for x in old or []) else []
     last = max((day(x["DAY"]) for x in old or []), default=None)
     since = max(first, last - timedelta(days=1)) if last else first
     return [x for x in old or [] if first <= day(x["DAY"]) < since], since
@@ -1923,6 +1940,8 @@ tags, policies, sens = [], [], {}  # TAG rows, POLICY rows, sensitive(): object 
 streams = {}  # stream -> source table (STREAM rows)
 app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool, source)
 deps, dep_of = {}, {}  # object -> {object it is built from: type}, object -> {object built on it: type} (DEPENDENCY rows)
+moved_from, moved_to = {}, {}  # target -> {source: copy}, source -> {target: copy}: ACTIVITY MOVE rows, the same copy
+# dict(queries, last, types {QUERY_TYPE}, roles) both ways
 obj_use = {}  # user -> OBJECT_USE rows (ACCESS_HISTORY per object, week and READ / WRITE)
 acts = []  # ACTIVITY rows (activity_sql: per day, user, role, client, object, action, statement)
 capped = set()  # start of every walk cut at MAX_HOPS; the UI clears it before a page and warns when it is not empty
@@ -1968,7 +1987,8 @@ def build(d, key=None, builtin=False):
     tidy(d)
     source.update(data=d, builtin=builtin)
     for x in (role_grants, user_grants, privs, holds, held_by, users_of, roles_of, profile, used, kinds, granted, on,
-              capped, tags, policies, sens, streams, app_runs, deps, dep_of, db_roles, hidden, obj_use, acts, admin_links):
+              capped, tags, policies, sens, streams, app_runs, deps, dep_of, moved_from, moved_to, db_roles, hidden, obj_use,
+              acts, admin_links):
         x.clear()
     for g in d["GRANT"]:
         if not builtin and builtin_grant(g):
@@ -2022,7 +2042,19 @@ def build(d, key=None, builtin=False):
     for x in d["OBJECT_USE"] or []:
         if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
-    acts.extend(x for x in d["ACTIVITY"] or [] if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]))
+    for x in d["ACTIVITY"] or []:
+        o = x["OBJECT_NAME"]
+        if not INFO_SCHEMA and info_schema(o):
+            continue
+        if x["ACTION"] != "MOVE":
+            acts.append(x)
+            continue
+        e = moved_from.setdefault(o, {}).get(x["SOURCE"]) or dict(queries=0, last="", types=set(), roles=set())
+        moved_from[o][x["SOURCE"]] = moved_to.setdefault(x["SOURCE"], {})[o] = e
+        e["queries"] += int(x["QUERIES"] or 0)
+        e["last"] = max(e["last"], str(x["LAST_USED"] or x["DAY"])[:16])
+        e["types"].add(x["QUERY_TYPE"] or "?")
+        e["roles"].add(x["ROLE_NAME"] or "?")
     rules = tag_rules()
     for o in objects:
         hit = [t for t in tags_of(o) if tag_hit(rules, t[1], t[2])]
@@ -2068,7 +2100,8 @@ def usable(t, r):
         return False
     if t not in ("OBJECT_USE", "ACTIVITY"):
         return True
-    return dated(r["DAY" if t == "ACTIVITY" else "WEEK"]) and (t == "OBJECT_USE" or r["ACTION"] in ("READ", "WRITE", "DDL"))
+    return dated(r["DAY" if t == "ACTIVITY" else "WEEK"]) and (t == "OBJECT_USE" or r["ACTION"] in ("READ", "WRITE", "DDL")
+                                                              or r["ACTION"] == "MOVE" and bool(r["SOURCE"]))
 
 
 def spell(kind):
@@ -6009,7 +6042,7 @@ def search(q, names):
 WHAT_IF_OPS = ("revoke_role_from_user", "revoke_role_from_role", "revoke_priv", "drop_role", "empty_public")
 REBOUND = ("roles", "users", "objects", "run")  # build() binds these anew; it refills the other lookups in place
 STATE = REBOUND + ("role_grants", "user_grants", "privs", "holds", "held_by", "users_of", "roles_of", "profile", "used",
-                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "capped", "db_roles", "memo",
+                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "moved_from", "moved_to", "capped", "db_roles", "memo",
                    "hidden", "source", "obj_use", "acts", "admin_links")
 
 
@@ -6866,23 +6899,26 @@ def dep_state():
 
 
 def lineage_tree(obj, up=True):
-    """obj and what it is built from (up) or what is built on it, as a tree from OBJECT_DEPENDENCIES. Node: dict(name,
-    type, known (in this data), sensitive, cycle (back to an object on its own chain), seen (drawn above already:
-    no children again), children, more (children past LINEAGE_MAX))."""
-    links, done, left = deps if up else dep_of, set(), [LINEAGE_MAX]
+    """obj and what it is built from (up) or what is built on it, every level: defined hops (OBJECT_DEPENDENCIES: a
+    view, dynamic table or stream reads it) and copied hops (ACTIVITY MOVE rows: a write copied it, from a stage too).
+    Node: dict(name, type, known (in this data), sensitive, defined, copy (dict(queries, last, types, roles) or None),
+    cycle (back to an object on its own chain), seen (drawn above already: no children again), children, more
+    (children past LINEAGE_MAX))."""
+    links, moves, done, left = deps if up else dep_of, moved_from if up else moved_to, set(), [LINEAGE_MAX]
 
-    def node(x, t, chain):
-        n = dict(name=x, type=kinds.get(x) or t, known=x in kinds, sensitive=x in sens, cycle=x in chain,
+    def node(x, t, chain, defined=False, copy=None):
+        n = dict(name=x, type=kinds.get(x) or t, known=x in kinds, sensitive=x in sens, defined=defined,
+                 copy=copy and dict(copy, types=sorted(copy["types"]), roles=sorted(copy["roles"])), cycle=x in chain,
                  seen=x in done and x not in chain, children=[], more=0)
         if n["cycle"] or n["seen"]:
             return n
         done.add(x)
-        for y, ty in sorted(links.get(x, {}).items()):
+        for y in sorted(links.get(x, {}).keys() | moves.get(x, {}).keys()):
             if left[0] <= 0:
                 n["more"] += 1
                 continue
             left[0] -= 1
-            n["children"].append(node(y, ty, chain | {x}))
+            n["children"].append(node(y, links.get(x, {}).get(y), chain | {x}, y in links.get(x, {}), moves.get(x, {}).get(y)))
         return n
     return node(obj, kinds.get(obj), frozenset())
 
@@ -6912,7 +6948,8 @@ def bare_cols(obj):
 
 
 def lineage(obj):
-    """An object's lineage: dict(ok, reason (dep_state), up (lineage_tree), down, exposed [dict(object (sensitive,
+    """An object's lineage: dict(ok, reason (dep_state: defined hops), copies (act_state: copied hops read), days,
+    up (lineage_tree), down, exposed [dict(object (sensitive,
     at any depth below obj), columns (bare_cols), chain, users (count reading obj, not the object), names (the first 5),
     roles (consumer roles reading obj, not the object: rule 30's grantees))])."""
     ok, why = dep_state()
@@ -6926,7 +6963,8 @@ def lineage(obj):
             gap, theirs = sorted(mine[0] - readers(b)), read_roles(b)
             rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
             exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
-    return dict(ok=ok, reason=why, up=lineage_tree(obj), down=lineage_tree(obj, False), exposed=exposed)
+    return dict(ok=ok, reason=why, copies=act_state()[0], days=ACTIVITY_DAYS, up=lineage_tree(obj),
+                down=lineage_tree(obj, False), exposed=exposed)
 
 
 def access_words(kind, held):

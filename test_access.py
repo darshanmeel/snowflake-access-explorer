@@ -639,6 +639,15 @@ def test_lineage():
     assert [x["name"] for x in down["children"]] == ["SALES.MART.VW_CUSTOMER", "SALES.PIPELINE.STR_CUSTOMER"]  # VW_GONE: dropped
     fx = next(x for x in a.lineage("FINANCE.REPORT.VW_REVENUE_MONTHLY")["up"]["children"] if x["name"] == "FINANCE.REF.TBL_FX_RATE")
     assert not fx["known"] and fx["type"] == "TABLE"
+    chain, n = [], a.lineage("SALES.MART.VW_CUSTOMER")["up"]  # every level, a definition then copies, to the stage
+    while n["children"]:
+        n = n["children"][0]
+        chain.append((n["name"], n["defined"], (n["copy"] or {}).get("types")))
+    assert chain == [("SALES.CORE.TBL_CUSTOMER", True, None), ("SALES.CLEAN.TBL_ORDER", False, ["MERGE"]),
+                     ("SALES.RAW.TBL_ORDER_RAW", False, ["INSERT"]), ("SALES.PIPELINE.STG_LANDING", False, ["COPY"])], chain
+    assert not [x for x in a.acts if x["ACTION"] == "MOVE"]  # copy hops are no activity: the Activity tabs never see them
+    old = [x for x in d["ACTIVITY"] if x["ACTION"] != "MOVE"]  # a read from before MOVE rows is read again whole
+    assert a.activity_start(old, "2026-11-02") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
     x = a.lineage("SALES.MART.VW_CUSTOMER")["exposed"]
     assert [(e["object"], e["columns"]) for e in x] == [("SALES.CORE.TBL_CUSTOMER", ["BIRTH_DATE", "PHONE"])], x
     f = [c for c in a.checks() if c[0] == "30"]
@@ -2550,7 +2559,7 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     for part in (a.use_sql("2026-05-04"), a.activity_sql("2026-09-04", False)):
         assert part.replace(f"FROM {a.AU}.ACCESS_HISTORY WHERE", "FROM A0 WHERE") in h
     assert h.count(f"{a.AU}.ACCESS_HISTORY") == 1 and h.count("FROM A0 WHERE") == 2
-    use, act = dict(zip(a.USE_COLS, "UOWAQL")), dict(zip(a.ACT_COLS, "DURCOAYQLHP"))
+    use, act = dict(zip(a.USE_COLS, "UOWAQL")), dict(zip(a.ACT_COLS, "DURCOAYQLHPS"))
     assert a.history_rows([dict(dict.fromkeys(a.ACT_COLS), **use, PART="USE"),
                            dict(dict.fromkeys(a.USE_COLS), **act, PART="ACT")]) == ([use], [act])
     sql = a.activity_sql("2026-01-01")
@@ -2616,7 +2625,7 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     assert "24" not in {c[0] for c in a.checks()}
     a.build(dict(a.fake(), ACTIVITY=None))
     assert a.act_state()[0] is False and "TBL_ACCESS_ACTIVITY" in a.act_state()[1] and not a.rules_activity()
-    old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31")]
+    old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="MOVE")]
     keep, since = a.activity_start(old, "2026-11-02 07:00")  # kept up to the day before the last, older than 60 days dropped
     assert keep == old[1:2] and since.isoformat() == "2026-10-30"
     assert a.activity_start(None, "2026-11-02") == ([], a.day("2026-09-03"))

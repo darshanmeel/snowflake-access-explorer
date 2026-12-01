@@ -1339,7 +1339,7 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     assert not js("/api/activity?name=SALES.CORE&as=HR_01")["rows"]  # a schema: only that person's use too
     assert {r["area"] for r in js("/api/meta")["rules"] if 24 <= int(r["num"]) <= 28} == {"Activity"}
     al = js("/api/activity?days=60", ["total", "dims", "n", "cross", "who", "who_total"])  # the whole account
-    acts = a.source["data"]["ACTIVITY"]
+    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] != "MOVE"]  # copy hops are lineage, not activity
     assert al["total"] == sum(x["QUERIES"] for x in acts) == al["reads"] + al["writes"] + al["ddl"]
     assert al["n"]["user"] == len({x["USER_NAME"] for x in acts}) and sum(x["n"] for x in al["dims"]["client"]) == al["total"]
     for r_, c_ in (("user", "client"), ("role", "object"), ("client", "user")):
