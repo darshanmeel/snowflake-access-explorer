@@ -7,22 +7,22 @@ flowchart LR
   R -->|DELETE all + append| F[(TBL_ACCESS_FINDING)]
 ```
 
-DDL: `sql/1_setup.sql:175-185`. Grain: one row per finding of the last run (`DELETE FROM` the whole table before the append, `sql/1_setup.sql:1605`).
+DDL: `sql/1_setup.sql:206-216`. Grain: one row per finding of the last run (`DELETE FROM` the whole table before the append, `sql/1_setup.sql:1727`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
-| RUN_ID | VARCHAR(36) | snapshot run checked | 132 |
-| RULE_NUM | VARCHAR(10) | rule 1..29 | 133 |
-| TITLE | VARCHAR(500) | | 134 |
-| SEVERITY | VARCHAR(20) | High, Medium, Low | 135 |
-| GRANTEE | VARCHAR(2000) | user, role or object (may be a user name) | 136 |
-| KIND | VARCHAR(20) | user, admin, functional, technical, group, object | 137 |
-| DETAIL | VARCHAR | | 138 |
-| PATH | VARCHAR | `A > B > C` | 139 |
-| CREATED_AT | TIMESTAMP_LTZ | default CURRENT_TIMESTAMP() | 140 |
+| RUN_ID | VARCHAR(36) | snapshot run checked | 207 |
+| RULE_NUM | VARCHAR(10) | rule 1..29 | 208 |
+| TITLE | VARCHAR(500) | | 209 |
+| SEVERITY | VARCHAR(20) | High, Medium, Low | 210 |
+| GRANTEE | VARCHAR(2000) | user, role or object (may be a user name) | 211 |
+| KIND | VARCHAR(20) | user, admin, functional, technical, group, object | 212 |
+| DETAIL | VARCHAR | | 213 |
+| PATH | VARCHAR | `A > B > C` | 214 |
+| CREATED_AT | TIMESTAMP_LTZ | default CURRENT_TIMESTAMP() | 215 |
 
-- Procedure: `sql/1_setup.sql:1556-1618`; code from stage `STG_ACCESS_CODE` (`sql/1_setup.sql:1550-1554`, IMPORTS `sql/1_setup.sql:1562`).
-- Flow: settings -> `access.snapshot` -> `build` -> `rule_rows` (`sql/1_setup.sql:1586-1598`); write in a transaction (`sql/1_setup.sql:1603-1612`).
-- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:216`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:1605`; README.md:294).
-- Readers: SELECT granted to APP_ROLE `sql/1_setup.sql:1664`; no reader in `access.py` / `server.py` (grep); not in the DuckDB copy (`access.py:86-108`).
-- Test: `test_sql.py:274-276` runs the DDL and procedure body on DuckDB.
+- Procedure: `sql/1_setup.sql:1678-1740`; code from stage `STG_ACCESS_CODE` (`sql/1_setup.sql:1672-1676`, IMPORTS `sql/1_setup.sql:1684`).
+- Flow: settings -> `access.snapshot` -> `build` -> `rule_rows` (`sql/1_setup.sql:1708-1720`); write in a transaction (`sql/1_setup.sql:1725-1734`).
+- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:251`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:1727`; README.md:294).
+- Readers: SELECT granted to APP_ROLE `sql/1_setup.sql:1792`; no reader in `access.py` / `server.py` (grep); not in the DuckDB copy (`access.py:86-112`).
+- Test: `test_sql.py:276-278` runs the DDL and procedure body on DuckDB.

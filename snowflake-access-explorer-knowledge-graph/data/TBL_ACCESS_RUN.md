@@ -13,7 +13,7 @@ DDL: `sql/1_setup.sql:13-21`.
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
-| RUN_ID | VARCHAR(36) | uuid4 (`sql/1_setup.sql:1254`) | 14 |
+| RUN_ID | VARCHAR(36) | uuid4 (`sql/1_setup.sql:1370`) | 14 |
 | STARTED_AT | TIMESTAMP_LTZ | CALL start | 15 |
 | FINISHED_AT | TIMESTAMP_LTZ | end; ordering key for "last run" | 16 |
 | STATUS | VARCHAR(10) | RUNNING, OK, FAILED | 17 |
@@ -21,8 +21,8 @@ DDL: `sql/1_setup.sql:13-21`.
 | ROW_COUNTS | VARIANT | dataset -> rows | 19 |
 | NOTES | VARIANT | dataset -> fallback reason, skipped roles, error | 20 |
 
-- Written: INSERT `sql/1_setup.sql:1257`; UPDATE `sql/1_setup.sql:1327-1330`; row counts `sql/1_setup.sql:1320-1323`.
-- Busy guard (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1255-1263`; test `test_run_overlap` (`test_sql.py:594`).
-- Read: `access.py:559-587` (RUN_ID, FINISHED_AT, SOURCES, NOTES; VARIANT parsed from JSON text); `sql/1_setup.sql:1363` (TF LAST_RUN); `sql/2_snapshot_verify.sql:5-6`.
-- Dataset keys in SOURCES: grants, user_roles, future_grants, users, usage, tags, policies, streams, object_use (`sql/1_setup.sql:1285-1305`).
-- Triggered from the app: Rebuild snapshot -> `CALL SP_ACCESS_SNAPSHOT('AUTO')` (`server.py:4309-4366`).
+- Written: INSERT `sql/1_setup.sql:1373`; UPDATE `sql/1_setup.sql:1449-1452`; row counts `sql/1_setup.sql:1441-1445`.
+- Busy guard (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1371-1379`; test `test_run_overlap` (`test_sql.py:641`).
+- Read: `access.py:600-628` (RUN_ID, FINISHED_AT, SOURCES, NOTES; VARIANT parsed from JSON text); `sql/1_setup.sql:1485` (TF LAST_RUN); `sql/2_snapshot_verify.sql:5-6`.
+- Dataset keys in SOURCES: grants, user_roles, future_grants, users, usage, tags, policies, streams, object_use (`sql/1_setup.sql:1401-1424`).
+- Triggered from the app: Rebuild snapshot -> `CALL SP_ACCESS_SNAPSHOT('AUTO')` (`server.py:4377-4434`).

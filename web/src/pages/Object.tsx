@@ -41,6 +41,7 @@ export function ObjectPageView() {
           {admin ? "Who holds an admin role" : <>Who has access to
             <Pick label="Object" value={id} width={360} what="objects" params={{ type }}
               onPick={(v) => c.nav("object", { name: v, ...(type && { type }), ...(c.params.builtin && { builtin: c.params.builtin }), ...(c.params.as && { as: c.params.as }), ...(c.params.show && { show: c.params.show }) })} />
+            {s.data?.object.type && <span className="ae-otag" title="Type of the picked object">{s.data.object.type.toLowerCase()}</span>}
             <Sel label="Type" value={c.params.type ?? ""} onPick={(v) => c.set({ type: v || null })}
               options={[["", "any type"], ...(types.data?.items ?? []).map((i): [string, string] => [i.id, i.id.toLowerCase()])]} /></>}
         </div>
@@ -58,8 +59,9 @@ function Who({ d }: { d: WhoPage }) {
   const [all, setAll] = useState(false);
   const sh = c.params.show, pp = c.params.part;
   const cols = !admin && (d.columns.length > 0 || o.sensitive);
-  const ln = d.lineage, built = /VIEW|STREAM|DYNAMIC/.test(o.type); // a view's tab says why when the data has no lineage
-  const lin = !!ln && (ln.up.children.length > 0 || ln.down.children.length > 0 || (!ln.ok && built));
+  // every table-like object: the tab says why when nothing is linked, and its </> holds Snowflake's GET_LINEAGE text
+  const ln = d.lineage;
+  const lin = !!ln && (ln.up.children.length > 0 || ln.down.children.length > 0 || /TABLE|VIEW|STREAM|STAGE/.test(o.type));
   // old links: show=who is People by level; part=users|who (People) and sens|sees (Columns) without a show
   const show = sh === "who" || sh === "people" ? "people" : sh === "columns" && cols ? "columns"
     : (sh === "history" || sh === "activity") && !admin ? sh : sh === "lineage" && lin ? sh
@@ -197,7 +199,9 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const csvOn = useCsv();
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
-  if (!ln.ok && !up && !down) return <><EmptyState title="No lineage in this data">{ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
+  if (!up && !down) return <><EmptyState title="No lineage in this data">{ln.ok
+    ? `Nothing is defined on it or built from it, and nothing was copied into or out of it in the last ${ln.days} days. Snowflake's own lineage may know more: see </> under Columns.`
+    : ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
   const g = ln.graph;
   const hops: string[][] = [];
   const walk = (p: LineageNode, back: boolean) => p.children.forEach((x) => {

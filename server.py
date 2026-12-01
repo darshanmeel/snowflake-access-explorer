@@ -2609,7 +2609,9 @@ def lineage_of(o):
 def lineage_graph(o, up, down):
     """An object's lineage as a graph: one lane per level, stages and base tables on the left, o in the middle, what is
     built on it on the right; a line per hop from the object read to the object made, defined (a view, dynamic table
-    or stream reads it) or copied (a write, its statements on the line). None when there is no hop."""
+    or stream reads it) or copied (a write, its statements on the line). A level over a.MAX_OBJECTS keeps the objects
+    linked to a kept one, sensitive ones first, and folds the rest into one box (the CSV lists every hop). None when
+    there is no hop."""
     if not up["children"] and not down["children"]:
         return None
     at, hops = {o: 0}, {}
@@ -2628,6 +2630,24 @@ def lineage_graph(o, up, down):
     info = {o: dict(name=o, type=a.kinds.get(o), known=True, sensitive=o in S["sens"])}
     for x in hops.values():
         info[x["name"]] = x
+    keep, fold = {o}, {}  # fold: object -> its level's fold box
+    for v in sorted(lanes, key=abs)[1:]:  # outwards from o, so a level keeps what links to the one before it
+        ns = [n for n in at if at[n] == v]
+        if len(ns) <= a.MAX_OBJECTS:
+            keep.update(ns)
+            continue
+        linked = {n for s_, d_ in hops for n, m in ((s_, d_), (d_, s_)) if m in keep}
+        ns.sort(key=lambda n: (n not in linked, not info[n]["sensitive"], n))
+        keep.update(ns[:a.MAX_OBJECTS - 1])
+        box = f"⋯ {len(ns) - a.MAX_OBJECTS + 1} more ⋯ {v}"
+        fold.update((n, box) for n in ns[a.MAX_OBJECTS - 1:])
+
+    def folded(box):
+        ns = sorted(n for n, b in fold.items() if b == box)
+        return dict(id=box, name=box, label=box.rsplit(" ⋯ ", 1)[0] + " ⋯", sub="objects: Export CSV lists them", kind="fold",
+                    raw_kind=None, type=None, db=None, schema=None, lane=idx[at[ns[0]]], depth=None, badge="",
+                    tip=", ".join(ns[:20]) + (f" ... ({len(ns)})" if len(ns) > 20 else ""),
+                    marks=["sensitive"] if any(info[n]["sensitive"] for n in ns) else [], rules=[], group=None, action=None)
 
     def node(n):
         x, (db, sc, nm) = info[n], a.split_name(n, a.kinds.get(n))
@@ -2647,11 +2667,25 @@ def lineage_graph(o, up, down):
         return dict(id=f"{src}>{dst}", source=src, target=dst, cls="write" if c else "use", privs=how, count=None,
                     back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
-    nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
-    return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
-                f"what is built on it on the right", level="lineage", note=None, full=True, selected=o,
+    nodes = [node(n) for n in sorted(keep, key=lambda n: (at[n], n))] + [folded(b) for b in sorted(set(fold.values()))]
+    lines = {}  # hops between kept objects; those of folded ones merged per pair of boxes
+    for (s_, d_), x in hops.items():
+        k = (fold.get(s_, s_), fold.get(d_, d_))
+        if k[0] != k[1]:
+            lines.setdefault(k, []).append(x)
+
+    def line(s_, d_, xs):
+        if len(xs) == 1 and s_ not in fold.values() and d_ not in fold.values():
+            return edge(s_, d_, xs[0])
+        cp = any(x["copy"] for x in xs)
+        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="write" if cp else "use", privs=["copied" if cp else "defined"],
+                    count=None, back=False, rules=[], has=None, lacks=None, tip=f"{len(xs)} hops: Export CSV lists them")
+    return dict(title="Lineage", header=f"{len(at) - 1} objects, {len(lanes)} levels: sources on the left, "
+                f"what is built on it on the right" + (f"; {len(fold)} in fold boxes" if fold else ""), level="lineage",
+                note=f"Over {a.MAX_OBJECTS} objects on a level: the rest in one box, Export CSV lists every hop" if fold else None,
+                full=not fold, selected=o,
                 lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)], nodes=nodes,
-                edges=[edge(s_, d_, x) for (s_, d_), x in hops.items()], groups={}, src=None, focus=None,
+                edges=[line(s_, d_, xs) for (s_, d_), xs in lines.items()], groups={}, src=None, focus=None,
                 legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
 
 

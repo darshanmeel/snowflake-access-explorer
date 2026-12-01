@@ -19,7 +19,7 @@ flowchart LR
 | Page | Source | One line |
 |---|---|---|
 | [readme-md.md](readme-md.md) | README.md | Quick start, run modes, settings, login incl. PrivateLink, deploy options, queries without the app |
-| [readme-html.md](readme-html.md) | README.html | Full guide: every screen, 29 rules, Activity tabs, run modes, login (SSO, key pair, PrivateLink), settings, limits |
+| [readme-html.md](readme-html.md) | README.html | Full guide: every screen, 30 rules, Activity tabs, Lineage, run modes, login (SSO, key pair, PrivateLink), settings, limits |
 | [claude-md.md](claude-md.md) | CLAUDE.md | Project standards and hard rules |
 | [web-api-md.md](web-api-md.md) | web/API.md | JSON API contract of server.py |
 | [web-st-md.md](web-st-md.md) | web/ST.md | React app as a Streamlit component, SiS packaging |

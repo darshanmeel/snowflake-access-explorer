@@ -5,7 +5,7 @@ Presentation constants only, mostly sent to the React app in `/api/meta`; no dat
 
 ```mermaid
 flowchart LR
-  UI[ui.py] -->|tokens, help, type_icon, pclass| M[server.meta<br/>server.py:4236-4237]
+  UI[ui.py] -->|tokens, help, type_icon, pclass| M[server.meta<br/>server.py:4304-4305]
   M --> W[web/src/components/theme.ts<br/>copy of TOKENS]
   UI -->|psort| S[server.py privilege order]
 ```
@@ -16,10 +16,10 @@ flowchart LR
 | `SHAPE` | radius + border style per kind (user pill, group/database dashed) | ui.py:6-8 |
 | `_kinds(rows)` | kind -> bg / border / text / radius / dash | ui.py:11-13 |
 | `TOKENS` | light and dark colour tokens + node kind styles (Snowflake blues, dark left menu `side`, one white panel) | ui.py:16-21 |
-| `PCLASS` | privilege class labels (read, write, own, use, manage, admin, inherit, also) | ui.py:22-23 |
-| `TYPE_ICON` | object type -> (text glyph, label) | ui.py:25-30 |
-| `HELP` | plain-language definitions for tooltips; "Admin" names all five admin roles (ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN), as `access.ADMIN` (ui.py:41) | ui.py:33-64 |
-| `PRIVS` / `psort` | fixed privilege order; `'SELECT ×120'` sorts as SELECT | ui.py:65-72 |
+| `PCLASS` | privilege class labels (read, write, own, use, manage, admin, inherit, also) | ui.py:29-30 |
+| `TYPE_ICON` | object type -> (text glyph, label) | ui.py:32-37 |
+| `HELP` | plain-language definitions for tooltips; "Admin" names all five admin roles (ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN), as `access.ADMIN` (ui.py:48) | ui.py:40-72 |
+| `PRIVS` / `psort` | fixed privilege order; `'SELECT ×120'` sorts as SELECT | ui.py:73-80 |
 
 - Node colour scheme matches CLAUDE.md: functional blue, technical coffee, group dashed amber, database dashed grey-blue, admin red (ui.py:18).
 - `theme.ts` says it copies these tokens and must be kept in step (web/src/components/theme.ts:1).

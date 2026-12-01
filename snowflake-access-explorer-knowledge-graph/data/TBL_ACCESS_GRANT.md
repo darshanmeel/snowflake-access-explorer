@@ -22,13 +22,13 @@ DDL: `sql/1_setup.sql:24-33`. Grain: run x grantee x privilege x granted_on x ob
 | OBJECT_NAME | VARCHAR(2000) | `DB.SCHEMA.OBJECT` unquoted; future: `DB.SCHEMA.<TABLE>` | 29 |
 | IS_FUTURE | BOOLEAN | future grant | 30 |
 | GRANT_OPTION | BOOLEAN | with grant option | 31 |
-| GRANTED_BY | VARCHAR(255) | granting role; NULL on future grants (`sql/1_setup.sql:507`) | 32 |
+| GRANTED_BY | VARCHAR(255) | granting role; NULL on future grants (`sql/1_setup.sql:541`) | 32 |
 
-- ACCOUNT_USAGE path: `sql/1_setup.sql:405-413` (`DELETED_ON IS NULL`, `GRANTED_TO IN ('ROLE','DATABASE_ROLE')`; DB role grantee qualified `DB.ROLE` at `sql/1_setup.sql:406-407`; OBJECT_NAME built at `sql/1_setup.sql:409-411`; refused in full -> SHOW path, timed out -> the run fails, `sql/1_setup.sql:417-419`).
-- SHOW path: roles `sql/1_setup.sql:425-434`, database roles `sql/1_setup.sql:440-463`, saved `sql/1_setup.sql:464`.
-- Future grants: `sql/1_setup.sql:472-511` (STANDARD databases only `sql/1_setup.sql:480`; INFORMATION_SCHEMA skipped `sql/1_setup.sql:487`).
-- Role link = USAGE on ROLE / DATABASE_ROLE, admin grantees dropped: `access.py:1945-1949`, `sql/1_setup.sql:1374-1378`.
-- Other rows -> `privs` / `kinds`: `access.py:1953-1956`. Database roles collected: `access.py:1957-1960`.
-- Built-in grants hidden unless `builtin=1`: `access.py:1916-1918,1853-1855`.
-- Same shape from `live()`: `access.py:1339-1378,1408-1434,1454-1458`; from `mine()`: `access.py:897-909` (no GRANT_OPTION / GRANTED_BY keys).
-- Per-object fallbacks of tags / policies list tables and views from this table: `sql/1_setup.sql:580-584`.
+- ACCOUNT_USAGE path: `sql/1_setup.sql:439-447` (`DELETED_ON IS NULL`, `GRANTED_TO IN ('ROLE','DATABASE_ROLE')`; DB role grantee qualified `DB.ROLE` at `sql/1_setup.sql:440-441`; OBJECT_NAME built at `sql/1_setup.sql:443-445`; refused in full -> SHOW path, timed out -> the run fails, `sql/1_setup.sql:451-453`).
+- SHOW path: roles `sql/1_setup.sql:459-468`, database roles `sql/1_setup.sql:474-497`, saved `sql/1_setup.sql:498`.
+- Future grants: `sql/1_setup.sql:506-545` (STANDARD databases only `sql/1_setup.sql:514`; INFORMATION_SCHEMA skipped `sql/1_setup.sql:521`).
+- Role link = USAGE on ROLE / DATABASE_ROLE, admin grantees dropped: `access.py:2081-2085`, `sql/1_setup.sql:1496-1500`.
+- Other rows -> `privs` / `kinds`: `access.py:2089-2092`. Database roles collected: `access.py:2093-2096`.
+- Built-in grants hidden unless `builtin=1`: `access.py:2051-2053,1853-1855`.
+- Same shape from `live()`: `access.py:1387-1426,1408-1434,1454-1458`; from `mine()`: `access.py:938-950` (no GRANT_OPTION / GRANTED_BY keys).
+- Per-object fallbacks of tags / policies list tables and views from this table: `sql/1_setup.sql:614-618`.

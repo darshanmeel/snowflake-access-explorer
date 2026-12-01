@@ -18,54 +18,57 @@ flowchart LR
 
 | Key | Table | Row keys | Consumed in `build` |
 |---|---|---|---|
-| `run` | `TBL_ACCESS_RUN` (one row) | RUN_ID, FINISHED_AT, SOURCES, NOTES (`access.py:559-587`) | `access.py:1980` |
-| `GRANT` | `TBL_ACCESS_GRANT` | GRANTEE_ROLE, PRIVILEGE, GRANTED_ON, OBJECT_NAME, IS_FUTURE, GRANT_OPTION, GRANTED_BY | `access.py:1941-1960` |
-| `USER_ROLE` | `TBL_ACCESS_USER_ROLE` | USER_NAME, ROLE_NAME, GRANTED_BY | `access.py:1964` |
-| `USER` | `TBL_ACCESS_USER` | USER_NAME, TYPE, DISABLED, DEFAULT_*, LAST_SUCCESS_LOGIN | `access.py:1974` |
-| `USAGE` | `TBL_ACCESS_USAGE` | USER_NAME, KIND, NAME, QUERIES, LAST_USED | `access.py:1975-1976` |
-| `TAG` | `TBL_ACCESS_TAG` | OBJECT_NAME, DOMAIN, COLUMN_NAME, TAG_NAME, TAG_VALUE, APPLY_METHOD | `access.py:1981` |
-| `POLICY` | `TBL_ACCESS_POLICY` | POLICY_NAME, POLICY_KIND, OBJECT_NAME, COLUMN_NAME, ARG_COLUMNS, TAG_NAME, POLICY_BODY | `access.py:1982` |
-| `STREAM` | `TBL_ACCESS_STREAM` | STREAM_NAME, SOURCE_NAME, SOURCE_TYPE | `access.py:1983` |
-| `APP` | `TBL_ACCESS_APP` (optional) | APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE | `access.py:1984` (`app_runs`) |
-| `OBJECT_USE` | `TBL_ACCESS_OBJECT_USE` (optional) | USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED | `access.py:1985-1986` |
-| `ACTIVITY` | `TBL_ACCESS_ACTIVITY` (optional) | DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED | `access.py:1987` (`acts`) |
+| `run` | `TBL_ACCESS_RUN` (one row) | RUN_ID, FINISHED_AT, SOURCES, NOTES (`access.py:600-628`) | `access.py:2116` |
+| `GRANT` | `TBL_ACCESS_GRANT` | GRANTEE_ROLE, PRIVILEGE, GRANTED_ON, OBJECT_NAME, IS_FUTURE, GRANT_OPTION, GRANTED_BY | `access.py:2077-2096` |
+| `USER_ROLE` | `TBL_ACCESS_USER_ROLE` | USER_NAME, ROLE_NAME, GRANTED_BY | `access.py:2100` |
+| `USER` | `TBL_ACCESS_USER` | USER_NAME, TYPE, DISABLED, DEFAULT_*, LAST_SUCCESS_LOGIN | `access.py:2110` |
+| `USAGE` | `TBL_ACCESS_USAGE` | USER_NAME, KIND, NAME, QUERIES, LAST_USED | `access.py:2111-2112` |
+| `TAG` | `TBL_ACCESS_TAG` | OBJECT_NAME, DOMAIN, COLUMN_NAME, TAG_NAME, TAG_VALUE, APPLY_METHOD | `access.py:2117` |
+| `POLICY` | `TBL_ACCESS_POLICY` | POLICY_NAME, POLICY_KIND, OBJECT_NAME, COLUMN_NAME, ARG_COLUMNS, TAG_NAME, POLICY_BODY | `access.py:2118` |
+| `STREAM` | `TBL_ACCESS_STREAM` | STREAM_NAME, SOURCE_NAME, SOURCE_TYPE | `access.py:2119` |
+| `APP` | `TBL_ACCESS_APP` (optional) | APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE | `access.py:2120` (`app_runs`) |
+| `OBJECT_USE` | `TBL_ACCESS_OBJECT_USE` (optional) | USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED | `access.py:2126-2127` |
+| `ACTIVITY` | `TBL_ACCESS_ACTIVITY` (optional) | DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE | `access.py:2133-2145` (`acts`; ACTION = MOVE rows -> `moved_from` / `moved_to`, the copy hops of the lineage) |
+| `DEPENDENCY` | `TBL_ACCESS_DEPENDENCY` (optional) | OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE, DEPENDENCY_TYPE | `access.py:2121-2125` (`deps` / `dep_of`; rows of objects not in the grants left out) |
+| `LINEAGE` | `TBL_ACCESS_LINEAGE` (optional, history) | OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, LAST_USED | `access.py:2129-2132` (`lin_in` / `lin_out`) |
 
-- Mapping key -> table: `TABLES` / `OPTIONAL` `access.py:82-83`, `SELECT * EXCLUDE (RUN_ID) FROM {where}.TBL_ACCESS_{t}` `access.py:593`.
-- No producer's rows carry RUN_ID: `snapshot()` reads `SELECT * EXCLUDE (RUN_ID)` (`access.py:593`); `live()` / `mine()` rows have no RUN_ID key (`access.py:1339-1380,885-885`).
-- `ACTIVITY=0`: `OBJECT_USE` and `ACTIVITY` are `[]` and `run.SOURCES` say `SKIPPED` (`access.py:617-618`, `access.py:1690`, `access.py:1702`).
-- `APP` is OPTIONAL too (`OPTIONAL = HISTORY + ["APP"]`, `access.py:84`) but read with `ACTIVITY=0` as well (`access.py:578`); a held run without it stays held (`access.py:580-581`).
-- `OBJECT_USE` and `ACTIVITY` are None when the table is missing (older setup): `access.py:601`; `act_state()` then explains it (`access.py:6254-6256`). Direct mode reads `ACTIVITY` incrementally from the kept dict (`server.py:174-176`, `access.py:1692-1702`).
+- Mapping key -> table: `TABLES` / `HISTORY` / `OPTIONAL` `access.py:82-84`, `SELECT * EXCLUDE (RUN_ID) FROM {where}.TBL_ACCESS_{t}` `access.py:634`.
+- No producer's rows carry RUN_ID: `snapshot()` reads `SELECT * EXCLUDE (RUN_ID)` (`access.py:634`); `live()` / `mine()` rows have no RUN_ID key (`access.py:1387-1428,885-885`).
+- `ACTIVITY=0`: the `HISTORY` tables `OBJECT_USE`, `ACTIVITY` and `LINEAGE` are `[]` and `run.SOURCES` say `SKIPPED` (`access.py:83`, `access.py:658`, `access.py:1743`, `access.py:1755`, `access.py:1765`).
+- `APP` and `DEPENDENCY` are OPTIONAL too (`OPTIONAL = HISTORY + ["APP", "DEPENDENCY"]`, `access.py:84`) but read with `ACTIVITY=0` as well (`access.py:619`); a held run without them stays held (`access.py:621-622`). `dep_state()` explains a missing `DEPENDENCY` (`access.py:6981-6988`).
+- Direct mode: `DEPENDENCY` from `DEPS_SQL` only when ACCOUNT_USAGE is read (`access.py:1784-1790`); `LINEAGE` read from `lineage_start(old_lin)` and merged by `lineage_merge` (`access.py:1469-1470`, `access.py:1757-1765`), the kept rows passed in by `server.read_shared` (`server.py:176`).
+- `OBJECT_USE`, `ACTIVITY`, `LINEAGE`, `APP`, `DEPENDENCY` are None when the table is missing (older setup): `access.py:642`; `act_state()` explains a missing ACTIVITY (`access.py:6450-6452`), `column_lineage()` returns None for a missing LINEAGE (`access.py:7168-7169`). Direct mode reads `ACTIVITY` incrementally from the kept dict (`server.py:174-176`, `access.py:1745-1755`).
 
-## Shape guaranteed by `tidy()` (`access.py:2042-2102`)
+## Shape guaranteed by `tidy()` (`access.py:2203-2263`)
 
-- Once per data set and code version: tidy() returns early when d["_tidy"] equals tidy_stamp() (`access.py:2048`) and sets `_tidy` before it returns (`access.py:2101`), so a rebuild of the same set (restart, What if) skips the row scan; `test_missing_names` checks it (`test_access.py:989-992`).
-- `run` is a dict with dict `SOURCES` and `NOTES`; every table key is a list of dicts with every column of `sql/1_setup.sql` (`COLUMNS`, `access.py:86-108`; missing columns None; `GRANT_OPTION`, `GRANTED_BY` filled without a note, `QUIET` `access.py:1998`); an `OPTIONAL` table that is None stays None.
-- A missing table -> `[]`, its source `UNAVAILABLE`, a note (`access.py:2055-2061`).
-- Rows without the `NEED` columns (`access.py:1999-2002`), a parseable DAY / WEEK or an action READ / WRITE / DDL (`usable`, `access.py:2027-2033`) are left out; NOTES `missing_names` counts them with up to 3 short examples (`access.py:2087-2096`).
-- Snapshot tables lacking newer columns -> NOTES `missing_columns` ("run sql/1_setup.sql again") (`access.py:2097-2099`; not for live / direct reads).
-- ACTIVITY `HOURS` becomes `{hour: queries}` (`hours`, `access.py:2010-2024`).
-- Explained on the page by `server.note_info` (`server.py:592-652`); [business_rule:missing_data_never_fails](../logic/rules.md).
+- Once per data set and code version: tidy() returns early when d["_tidy"] equals tidy_stamp() (`access.py:2209`) and sets `_tidy` before it returns (`access.py:2262`), so a rebuild of the same set (restart, What if) skips the row scan; `test_missing_names` checks it (`test_access.py:1074-1077`).
+- `run` is a dict with dict `SOURCES` and `NOTES`; every table key is a list of dicts with every column of `sql/1_setup.sql` (`COLUMNS`, `access.py:86-112`; missing columns None; `GRANT_OPTION`, `GRANTED_BY` filled without a note, `QUIET` `access.py:2155`); an `OPTIONAL` table that is None stays None.
+- A missing table -> `[]`, its source `UNAVAILABLE`, a note (`access.py:2216-2222`).
+- Rows without the `NEED` columns (`access.py:2156-2160`), a parseable DAY / WEEK or an action READ / WRITE / DDL, or MOVE with a SOURCE (`usable`, `access.py:2187-2194`) are left out; NOTES `missing_names` counts them with up to 3 short examples (`access.py:2248-2257`).
+- Snapshot tables lacking newer columns -> NOTES `missing_columns` ("run sql/1_setup.sql again") (`access.py:2258-2260`; not for live / direct reads).
+- ACTIVITY `HOURS` becomes `{hour: queries}` (`hours`, `access.py:2170-2184`).
+- Explained on the page by `server.note_info` (`server.py:595-655`); [business_rule:missing_data_never_fails](../logic/rules.md).
 
 ## Producers
 
 | Producer | `run.RUN_ID` | Evidence | Notes |
 |---|---|---|---|
-| `snapshot(query, where, old)` | uuid of the last OK run | `access.py:557-621` | no OK run, no RUN_ID or `TBL_ACCESS_RUN` unreadable -> every table `[]`, RUN_ID None, every source UNAVAILABLE, NOTES `no_run` (`access.py:567-576`); a table that fails -> `[]`, UNAVAILABLE, noted, in `run.UNREAD` (`access.py:602-606`); the run held (`old`) is returned as is (`access.py:579-585`) |
-| `live(query)` | `"direct"` | `access.py:1299-1744` | same sources as SP_ACCESS_SNAPSHOT; `FINISHED_AT` = CURRENT_TIMESTAMP (`access.py:1324`, `access.py:1744`) |
-| `mine(query, db)` | `"live"` | `access.py:827-995` | TAG / POLICY / STREAM empty, no OBJECT_USE; tags/policies UNAVAILABLE (`access.py:989`) |
-| `fake()` | `"fake"` | `access.py:222-450` | `access.py:440,438-439` |
-| `fake_previous()` | `"fake-previous"` | `access.py:543-554` | What changed demo |
-| `only(d, user)` | `"live"` | `access.py:1873-1882` | demo of mine() |
+| `snapshot(query, where, old)` | uuid of the last OK run | `access.py:598-662` | no OK run, no RUN_ID or `TBL_ACCESS_RUN` unreadable -> every table `[]`, RUN_ID None, every source UNAVAILABLE, NOTES `no_run` (`access.py:608-617`); a table that fails -> `[]`, UNAVAILABLE, noted, in `run.UNREAD` (`access.py:643-647`); the run held (`old`) is returned as is (`access.py:620-626`) |
+| `live(query)` | `"direct"` | `access.py:1347-1815` | same sources as SP_ACCESS_SNAPSHOT; `FINISHED_AT` = CURRENT_TIMESTAMP (`access.py:1372`, `access.py:1815`) |
+| `mine(query, db)` | `"live"` | `access.py:868-1036` | TAG / POLICY / STREAM empty, no OBJECT_USE; tags/policies UNAVAILABLE (`access.py:1030`) |
+| `fake()` | `"fake"` | `access.py:229-457` | `access.py:447,438-439` |
+| `fake_previous()` | `"fake-previous"` | `access.py:584-595` | What changed demo |
+| `only(d, user)` | `"live"` | `access.py:2004-2013` | demo of mine() |
 
 - Shared data chosen by `server.read_shared` `server.py:166-178` (fake / live / snapshot by MODE and SOURCE from `cache.config()` `cache.py:43-56`, `server.py:27`), cached via `load_shared` `server.py:222-243` (stage 1 parts in `.cache/reads/<key>/`, [flows/two-stage-load.md](../flows/two-stage-load.md)).
 - My access: `server.py:302-309` (`cache.get("my_data", ...)` around `a.mine`).
-- SP_ACCESS_FINDINGS also builds it inside Snowflake: `sql/1_setup.sql:1596-1597`.
+- SP_ACCESS_FINDINGS also builds it inside Snowflake: `sql/1_setup.sql:1718-1719`.
 
 ## Kept where
 
 - Memory `cache.MEM`, 24 h (`TTL`): `cache.py:30-31,127-133`.
 - `.cache/<key>.pkl` for `CACHE_HOURS` (24, 0 = memory only), not inside Snowflake: `cache.py:29,69-75,134-141`.
-- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:90-99`; read by `cache.prev` `cache.py:102-108` for What changed `server.py:3302`.
+- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:90-99`; read by `cache.prev` `cache.py:102-108` for What changed `server.py:3370`.
 - `drop` sets the file aside as `.old.pkl` (Read again): `cache.py:190-200`.
 - Cache key: `shared_data` for the shared data on Snowflake, `my_data` for My access (one copy of each per `CACHE_DIR`), `cache.name` in fake mode: `server.py:29-30`, `server.py:302`, `cache.py:59-65`.
-- `build()` keeps `KEEP_BUILT` (3) built data sets: `access.py:1903-1904,1839-1845`.
+- `build()` keeps `KEEP_BUILT` (3) built data sets: `access.py:2038-2039,1839-1845`.

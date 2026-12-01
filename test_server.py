@@ -172,6 +172,13 @@ def test_paged():
     assert "OBJECT_DEPENDENCIES" in w["lineage"]["sql"] and "'COPY' AS HOW" in w["lineage"]["sql"]
     assert [r["start"] for r in w["lineage"]["columns"] if r["way"] == "in"] == ["EMAIL", "EMAIL", "PHONE"]  # column lineage sent, EMAIL to its first source
     assert "COLUMN', 'DOWNSTREAM', 5));" in w["lineage"]["sql"] and w["lineage"]["origins"]  # GET_LINEAGE text, maybe sensitive
+    kid = lambda i: dict(name=f"DB.S.V{i:03}", type="VIEW", known=True, sensitive=i == 50, defined=True, copy=None,  # noqa: E731
+                         cycle=False, seen=False, children=[])
+    o = "SALES.CORE.TBL_CUSTOMER"
+    g = server.lineage_graph(o, dict(name=o, children=[]), dict(name=o, children=[kid(i) for i in range(300)]))
+    box = [n for n in g["nodes"] if n["kind"] == "fold"]  # a crowded level: 11 boxes, the sensitive one kept, the rest folded
+    assert len(g["nodes"]) == a.MAX_OBJECTS + 1 and "DB.S.V050" in {n["id"] for n in g["nodes"]} and len(box) == 1
+    assert box[0]["label"] == "⋯ 289 more ⋯" and {e["target"] for e in g["edges"]} >= {box[0]["id"]} and g["note"]
     assert [m["name"] for m in js("/api/who?name=SALES.CLEAN.TBL_ORDER")["lineage"]["maybe"]] == ["CUSTOMER_EMAIL", "PHONE"]
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}

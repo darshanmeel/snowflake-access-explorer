@@ -25,13 +25,13 @@ sequenceDiagram
 ## Steps
 
 1. Page key `objuse`, title "Used or not" (menu Act > Used or not, Granted vs used as its second tab), shared only (`SHARED_ONLY`), risk group — server.py:41, server.py:45, server.py:47; the same list and the menu entry in the React app — web/src/App.tsx:33-36, web/src/App.tsx:199-200.
-2. `objuse_page()`: My access gets `available=False` and a reason (no ACCESS_HISTORY there); else the counts, the tab, `use_state()` and one page (`paged`) — server.py:3255-3270.
-3. `objuse_rows()`: `days` must be one of `PERIODS`, `scope=` keeps a database or schema and what is inside, tabs `unused` / `read_only` / `write_only` / `all`, `type=` and `q=` filters, sort per tab — server.py:3212-3244, server.py:3202-3209.
-4. `object_activity()`: tables and views (read through a view counts as read), warehouses (their queries, `DAYS_USAGE` days), Streamlit apps (queries run for viewers, `ACTIVITY_DAYS` days), procedures / functions / tasks as "no activity data"; no use inside a type's history is `nodata`, not "none"; `new` marks DDL within `ACTIVITY_DAYS` so a fresh object is not taken for a dead one — access.py:7118-7228, access.py:7109-7111.
-5. CSV: `objuse_csv()` with the same rows — server.py:3273-3284.
-6. Home card: `home_cards()` sends `objuse` (unused in 90 days, new among them, types, types with no data, read-only / write-only counts) — server.py:2010-2015; drawn by `ObjUseCard` — web/src/pages/Home.tsx:481.
+2. `objuse_page()`: My access gets `available=False` and a reason (no ACCESS_HISTORY there); else the counts, the tab, `use_state()` and one page (`paged`) — server.py:3323-3338.
+3. `objuse_rows()`: `days` must be one of `PERIODS`, `scope=` keeps a database or schema and what is inside, tabs `unused` / `read_only` / `write_only` / `all`, `type=` and `q=` filters, sort per tab — server.py:3280-3312, server.py:3270-3277.
+4. `object_activity()`: tables and views (read through a view counts as read), warehouses (their queries, `DAYS_USAGE` days), Streamlit apps (queries run for viewers, `ACTIVITY_DAYS` days), procedures / functions / tasks as "no activity data"; no use inside a type's history is `nodata`, not "none"; `new` marks DDL within `ACTIVITY_DAYS` so a fresh object is not taken for a dead one — access.py:7552-7662, access.py:7543-7545.
+5. CSV: `objuse_csv()` with the same rows — server.py:3341-3352.
+6. Home card: `home_cards()` sends `objuse` (unused in 90 days, new among them, types, types with no data, read-only / write-only counts) — server.py:2017-2022; drawn by `ObjUseCard` — web/src/pages/Home.tsx:481.
 7. The page calls `/api/objuse` twice: counts with `limit=0`, rows through the paged table — web/src/pages/ObjectUse.tsx:16, web/src/pages/ObjectUse.tsx:128 ([paged-tables.md](paged-tables.md)).
 
 ## Tests
-- `test_object_activity`: age buckets, read / write patterns, new objects, no-data types — test_access.py:2370.
-- `test_objuse`: counts per type and age, tabs, paging, filters, CSV, Home's card — test_server.py:1340.
+- `test_object_activity`: age buckets, read / write patterns, new objects, no-data types — test_access.py:2455.
+- `test_objuse`: counts per type and age, tabs, paging, filters, CSV, Home's card — test_server.py:1371.

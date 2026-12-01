@@ -5,49 +5,49 @@ What changed compares the loaded snapshot with the previous one: `facts()` per d
 
 ```mermaid
 flowchart LR
-  RN["server.renew: swap, then compared(d)<br/>server.py:4376-4377"] --> CMP["server.compared<br/>server.py:4384-4395"]
-  CP["server.changes_page<br/>server.py:3290-3329"] -->|FAKE| FP["twin.data_previous()<br/>twin.py:655-656<br/>a.fake_previous()<br/>access.py:543-554"]
+  RN["server.renew: swap, then compared(d)<br/>server.py:4444-4445"] --> CMP["server.compared<br/>server.py:4452-4463"]
+  CP["server.changes_page<br/>server.py:3358-3397"] -->|FAKE| FP["twin.data_previous()<br/>twin.py:658-659<br/>a.fake_previous()<br/>access.py:584-595"]
   CP -->|snowflake, local| PR["cache.prev(KEY)<br/>cache.py:102-108"]
-  CP --> DO["server.diff_of(prev)<br/>server.py:3332-3351"]
+  CP --> DO["server.diff_of(prev)<br/>server.py:3400-3419"]
   CMP --> DO
   DO -->|stamp matches| PK[".cache/&lt;key&gt;.diff.pkl"]
-  DO --> D["a.diff(prev, kept, key, pairs=False)<br/>access.py:7516-7601"]
-  D --> FN["facts() now / old<br/>access.py:7277-7292"]
-  D --> MB["moved_blocks()<br/>access.py:7356-7387"]
-  D --> GE["grant_events()<br/>access.py:7448-7497"]
+  DO --> D["a.diff(prev, kept, key, pairs=False)<br/>access.py:7950-8035"]
+  D --> FN["facts() now / old<br/>access.py:7711-7726"]
+  D --> MB["moved_blocks()<br/>access.py:7790-7821"]
+  D --> GE["grant_events()<br/>access.py:7882-7931"]
 ```
 
-## When it is made (`server.py:4384-4395`, `server.py:3332-3351`)
-- After a refresh swaps in new data, `renew()` calls `compared(d)` (`server.py:4376-4377`).
-- `compared()` runs only while the previous snapshot is still kept built (`a.built` holds its `shared_key`); a same-run refresh keeps an older previous one, and building that again would hold every page behind `LOCK`, so then the first open compares (`server.py:4388-4389`). A failure only says so in the load log (`server.py:4394-4395`).
-- `diff_of(prev)` keeps one result per pair of data sets: `a.cached(("diff", cache.run_of(prev)), ...)` (`server.py:3351`). Stamp = (previous key, loaded key, builtin, `a.rules_stamp()`, `SERVER_STAMP`) (`server.py:3339`); in Snowflake mode with a local cache it reads and writes `.cache/<key>.diff.pkl` (temp file then replace) and reuses it while the stamp matches (`server.py:3340-3349`).
-- The previous snapshot's findings come from `prev_findings()` (`.cache/<key>.prev.rules.pkl` with the same stamp shape), so they are not checked again (`server.py:411-418`, `access.py:7527-7528`).
-- `a.diff` is passed `key` (the previous build key), so `loaded()` restores a data set still kept built instead of building it again (`access.py:7264-7274`).
+## When it is made (`server.py:4452-4463`, `server.py:3400-3419`)
+- After a refresh swaps in new data, `renew()` calls `compared(d)` (`server.py:4444-4445`).
+- `compared()` runs only while the previous snapshot is still kept built (`a.built` holds its `shared_key`); a same-run refresh keeps an older previous one, and building that again would hold every page behind `LOCK`, so then the first open compares (`server.py:4456-4457`). A failure only says so in the load log (`server.py:4462-4463`).
+- `diff_of(prev)` keeps one result per pair of data sets: `a.cached(("diff", cache.run_of(prev)), ...)` (`server.py:3419`). Stamp = (previous key, loaded key, builtin, `a.rules_stamp()`, `SERVER_STAMP`) (`server.py:3407`); in Snowflake mode with a local cache it reads and writes `.cache/<key>.diff.pkl` (temp file then replace) and reuses it while the stamp matches (`server.py:3408-3417`).
+- The previous snapshot's findings come from `prev_findings()` (`.cache/<key>.prev.rules.pkl` with the same stamp shape), so they are not checked again (`server.py:411-418`, `access.py:7961-7962`).
+- `a.diff` is passed `key` (the previous build key), so `loaded()` restores a data set still kept built instead of building it again (`access.py:7698-7708`).
 
-## facts() (`access.py:7277-7292`)
-- `of {user: granted roles}` (PUBLIC too), `kids {role: roles it holds}`, `own {role: own_tables()}`: a user's reach is its roles' reach; no (user, object) pair is built per user (`access.py:7287-7288`).
-- `grants` keyed `(grantee, privilege, granted on, object)` -> `GRANTED_BY`; links to admin roles and hidden built-ins left out (`access.py:7285-7286`).
-- `user_roles`, `findings` (keyed num, grantee, user, detail), `status`, `sens`, `run`, `memo` (`access.py:7289-7291`).
-- `fact_level(side, roles, o)` gives (level, privileges) over the object's few holders (`access.py:7339-7348`).
+## facts() (`access.py:7711-7726`)
+- `of {user: granted roles}` (PUBLIC too), `kids {role: roles it holds}`, `own {role: own_tables()}`: a user's reach is its roles' reach; no (user, object) pair is built per user (`access.py:7721-7722`).
+- `grants` keyed `(grantee, privilege, granted on, object)` -> `GRANTED_BY`; links to admin roles and hidden built-ins left out (`access.py:7719-7720`).
+- `user_roles`, `findings` (keyed num, grantee, user, detail), `status`, `sens`, `run`, `memo` (`access.py:7723-7725`).
+- `fact_level(side, roles, o)` gives (level, privileges) over the object's few holders (`access.py:7773-7782`).
 
-## diff(prev) (`access.py:7516-7601`)
-- Old side built with `loaded(prev, key)` (`access.py:7526`); `kept` findings set first (`access.py:7527-7528`).
-- Gained / lost = `moved_blocks(now, old)` / `moved_blocks(old, now)` (`access.py:7530`): per user (objects, levels) on `LEVELS` (`access.py:2222`), shared by users with the same granted roles on both sides; only roles whose own grants or held roles differ (dirty) are compared, on the objects they differ on (`access.py:7356-7387`).
-- Findings: same (rule, grantee, user) counts as the same finding (`access.py:7531-7533`).
-- Grant events for removed and added grants and user-role links (`access.py:7534-7539`), each with the people, objects and top level of its changed pairs and an impact text (`access.py:7448-7497`, `impact_text` `access.py:7438-7445`).
-- **Names cap:** an event lists its first `EVENT_NAMES` (200) people and objects (`access.py:7508`, `7100-7101`); `capped` is true when either list was cut (`access.py:7561`); the impact text counts them all.
-- User status changes (new, gone, dormant, disabled) (`access.py:7562-7573`); new/fixed findings not tied to a grant event (`access.py:7574-7588`).
-- Sort `risk, gain, lose, user, fixed` (`access.py:7589-7590`); counts per filter `event_counts()` (`access.py:7500-7504`); severity strips (`access.py:7593`, `7147`).
-- `pairs=False` (what the server asks): `gained` / `lost` pairs are None (millions on a big change); `sens_gained` is still computed from the blocks (`access.py:7598-7600`).
+## diff(prev) (`access.py:7950-8035`)
+- Old side built with `loaded(prev, key)` (`access.py:7960`); `kept` findings set first (`access.py:7961-7962`).
+- Gained / lost = `moved_blocks(now, old)` / `moved_blocks(old, now)` (`access.py:7964`): per user (objects, levels) on `LEVELS` (`access.py:2402`), shared by users with the same granted roles on both sides; only roles whose own grants or held roles differ (dirty) are compared, on the objects they differ on (`access.py:7790-7821`).
+- Findings: same (rule, grantee, user) counts as the same finding (`access.py:7965-7967`).
+- Grant events for removed and added grants and user-role links (`access.py:7968-7973`), each with the people, objects and top level of its changed pairs and an impact text (`access.py:7882-7931`, `impact_text` `access.py:7872-7879`).
+- **Names cap:** an event lists its first `EVENT_NAMES` (200) people and objects (`access.py:7942`, `7100-7101`); `capped` is true when either list was cut (`access.py:7995`); the impact text counts them all.
+- User status changes (new, gone, dormant, disabled) (`access.py:7996-8007`); new/fixed findings not tied to a grant event (`access.py:8008-8022`).
+- Sort `risk, gain, lose, user, fixed` (`access.py:8023-8024`); counts per filter `event_counts()` (`access.py:7934-7938`); severity strips (`access.py:8027`, `7147`).
+- `pairs=False` (what the server asks): `gained` / `lost` pairs are None (millions on a big change); `sens_gained` is still computed from the blocks (`access.py:8032-8034`).
 
-## changes_page (`server.py:3290-3329`)
-- Not available on My access, inside Snowflake, or with `CACHE_HOURS=0` (`server.py:3297-3304`).
-- `subject=` keeps the events about one node; `f=` (all, gain, lose, risk, sensitive) keeps one filter (`server.py:3307`, `3189-3191`).
-- **Paging:** `window(p, "offset", n)` sends `limit=` events (`PAGE`, 0 = all) from `offset=`, with `events_total` (`server.py:3322`, `3262-3284`).
-- Each event sends its first `NAMES` (20) people, objects and subjects, plus the subject asked for (`server.py:3287`, `3193-3194`).
-- **Capped note:** with `subject=` and any capped event, the text adds "Big changes name only their first EVENT_NAMES people and objects, so some about <subject> may be missing here" (`server.py:3315-3316`).
+## changes_page (`server.py:3358-3397`)
+- Not available on My access, inside Snowflake, or with `CACHE_HOURS=0` (`server.py:3365-3372`).
+- `subject=` keeps the events about one node; `f=` (all, gain, lose, risk, sensitive) keeps one filter (`server.py:3375`, `3189-3191`).
+- **Paging:** `window(p, "offset", n)` sends `limit=` events (`PAGE`, 0 = all) from `offset=`, with `events_total` (`server.py:3390`, `3262-3284`).
+- Each event sends its first `NAMES` (20) people, objects and subjects, plus the subject asked for (`server.py:3355`, `3193-3194`).
+- **Capped note:** with `subject=` and any capped event, the text adds "Big changes name only their first EVENT_NAMES people and objects, so some about <subject> may be missing here" (`server.py:3383-3384`).
 
 ## Example (fake data, verified)
-- `fake_previous()`: a week earlier, GRP_ANALYSTS without F_ANALYST, READ role without INSERT, F_MARKETING with SALES.CORE write, F_ANALYST with an OWNER role, ANALYST_02 not dormant (`access.py:543-554`).
+- `fake_previous()`: a week earlier, GRP_ANALYSTS without F_ANALYST, READ role without INSERT, F_MARKETING with SALES.CORE write, F_ANALYST with an OWNER role, ANALYST_02 not dormant (`access.py:584-595`).
 - `diff(fake_previous())` -> counts `all 11, gain 2, lose 2, risk 6, sensitive 7`; new 9, fixed 2; runs `2026-10-26 07:00` -> `2026-11-02 07:00`; no event capped.
 - First event: `risk` - `New high finding · #7 Dormant or disabled person can read sensitive data: ANALYST_02`.
