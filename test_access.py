@@ -651,11 +651,17 @@ def test_lineage():
     old = [x for x in d["ACTIVITY"] if x["ACTION"] != "MOVE"]  # a read from before MOVE rows is read again whole
     assert a.activity_start(old, "2026-11-02") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
     cols = a.lineage("SALES.CORE.TBL_CUSTOMER")["columns"]  # column lineage: copied in, read through the view
-    assert [(r["way"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"]) for r in cols] == [
-        ("in", "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "COPY", True),
-        ("in", "PHONE", "SALES.CLEAN.TBL_ORDER", "PHONE", "COPY", True),
-        ("out", "CUSTOMER_ID", "SALES.MART.VW_CUSTOMER", None, "READ", False),
-        ("out", "EMAIL", "SALES.MART.VW_CUSTOMER", None, "READ", True)], cols
+    assert [(r["way"], r["level"], r["start"], r["at"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"])
+            for r in cols] == [  # followed to both ends: EMAIL back to the raw orders, PHONE ends at the clean ones
+        ("in", 1, "EMAIL", "SALES.CORE.TBL_CUSTOMER", "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "COPY", True),
+        ("in", 2, "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "SALES.RAW.TBL_ORDER_RAW", "EMAIL", "COPY", False),
+        ("in", 1, "PHONE", "SALES.CORE.TBL_CUSTOMER", "PHONE", "SALES.CLEAN.TBL_ORDER", "PHONE", "COPY", True),
+        ("out", 1, "CUSTOMER_ID", "SALES.CORE.TBL_CUSTOMER", "CUSTOMER_ID", "SALES.MART.VW_CUSTOMER", None, "READ", False),
+        ("out", 1, "EMAIL", "SALES.CORE.TBL_CUSTOMER", "EMAIL", "SALES.MART.VW_CUSTOMER", None, "READ", True)], cols
+    down = a.lineage("SALES.RAW.TBL_ORDER_RAW")["columns"]  # downstream to the end: raw EMAIL -> clean -> customer -> view
+    assert [(r["level"], r["start"], r["other"], r["other_column"]) for r in down if r["start"] == "EMAIL"] == [
+        (1, "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL"), (2, "EMAIL", "SALES.CORE.TBL_CUSTOMER", "EMAIL"),
+        (3, "EMAIL", "SALES.MART.VW_CUSTOMER", None)], down
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
     keep, since = a.lineage_start(old, "2026-11-02 07:00")  # out of the window dropped, its newest day read again

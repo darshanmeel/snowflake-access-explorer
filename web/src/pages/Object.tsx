@@ -235,21 +235,25 @@ function LineageTab({ ln }: { ln: Lineage }) {
 
 type ColHop = NonNullable<Lineage["columns"]>[number];
 
-/** Which column comes from which: copies (a write filled it) and reads through a view (the base columns behind it). */
+/** Which column comes from which, each chain followed to both ends: copies (a write filled it) and reads through a view. */
 function ColumnLineage({ ln }: { ln: Lineage }) {
   const c = useApp();
   if (!ln.columns) return <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>;
   if (!ln.columns.length) return null;
   const obj = (n: string, k: string | null) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}</>;
-  const here = (r: ColHop) => r.column ?? "(read through it)";
+  const start = (r: ColHop) => r.start ?? "(read through it)";
+  const here = (r: ColHop) => (r.level === 1 ? <span className="ae-mono">{r.column ?? "(read through it)"}</span> : obj(r.at, r.column));
   return (
-    <Card title="Columns" sub={`${plural(ln.columns.length, "column hop")} in the last ${ln.days} days`} sql={ln.sql}>
+    <Card title="Columns" sub={`${plural(ln.columns.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use`} sql={ln.sql}>
       <DataTable csv={`${ln.up.name.split(".").pop()}_column_lineage.csv`} rows={ln.columns} limit={25} columns={[
-        col("c", "This object's column", (r: ColHop) => (r.way === "in" ? here(r) : r.column ?? ""), { wrap: "wrap", render: (r: ColHop) =>
-          <span className="ae-mono">{r.way === "in" ? here(r) : r.column}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</span> }),
+        col("s", "Column here", start, { wrap: "nowrap", render: (r: ColHop) =>
+          <span className="ae-mono">{start(r)}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</span> }),
+        col("w", "Way", (r: ColHop) => (r.way === "in" ? "source" : "use"), { wrap: "nowrap" }),
+        col("n", "Step", (r: ColHop) => r.level, { wrap: "nowrap" }),
+        col("c", "Column", (r: ColHop) => (r.level === 1 ? r.column ?? "" : `${r.at}.${r.column ?? ""}`), { wrap: "wrap", render: here }),
         col("d", "", (r: ColHop) => (r.way === "in" ? "from" : "to"), { wrap: "nowrap" }),
         col("o", "Other object and column", (r: ColHop) => `${r.other}.${r.other_column ?? ""}`, { wrap: "wrap", render: (r: ColHop) =>
-          r.way === "out" && !r.other_column ? <>{obj(r.other, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column) }),
+          !r.other_column ? <>{obj(r.other, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column) }),
         col("h", "How", (r: ColHop) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
         col("l", "Last", (r: ColHop) => r.last, { wrap: "nowrap" })]} />
     </Card>

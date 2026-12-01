@@ -7109,19 +7109,31 @@ def sens_col(obj, col):
 
 
 def column_lineage(obj):
-    """obj's column lineage (LINEAGE rows): [dict(way (in: obj's column comes from the other, out: the other's comes
-    from obj), column (obj's; None: read through obj), other, other_column, how (COPY | READ), last, sensitive (a column on
-    either side is)], into obj first, newest first. None when the data has no column lineage."""
+    """obj's column lineage (LINEAGE rows), followed hop by hop to both ends: [dict(way (in: the column comes from the
+    other, out: the other's comes from it), level (1: obj's own hop, 2: the next one, ...), start (obj's column the
+    chain hangs off; None: read through obj), at (the object holding column), column (None: read through at), other,
+    other_column, how (COPY | READ), last, sensitive (a column on either side is))], into obj first, each chain in
+    order. None when the data has no column lineage."""
     if (source.get("data") or {}).get("LINEAGE") is None:
         return None
-    def row(x, way):
-        src, col = x["SOURCE_NAME"], x["SOURCE_COLUMN"]
-        return dict(way=way, column=x["COLUMN_NAME"] if way == "in" else col, other=src if way == "in" else x["OBJECT_NAME"],
-                    other_column=col if way == "in" else x["COLUMN_NAME"], how=x["HOW"], last=str(x["LAST_USED"] or "")[:16],
-                    sensitive=sens_col(src, col) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"]))
-    rows = sorted([row(x, "in") for x in lin_in.get(obj, [])] + [row(x, "out") for x in lin_out.get(obj, [])],
-                  key=lambda r: r["last"], reverse=True)
-    return sorted(rows, key=lambda r: r["way"])  # stable: newest first within each way
+    out, seen = [], set()
+
+    def walk(way, at, col, start, level):  # col None: every hop of at (level 1), else only the hops of that column
+        hops = lin_in.get(at, []) if way == "in" else lin_out.get(at, [])
+        for x in sorted(hops, key=lambda x: str(x["LAST_USED"] or ""), reverse=True):
+            mine, them = ((x["COLUMN_NAME"], x["SOURCE_COLUMN"]) if way == "in" else (x["SOURCE_COLUMN"], x["COLUMN_NAME"]))
+            other = x["SOURCE_NAME"] if way == "in" else x["OBJECT_NAME"]
+            if (col is not None and mine != col) or (way, at, mine, other, them) in seen:  # seen: cycles, shared hops
+                continue
+            seen.add((way, at, mine, other, them))
+            out.append(dict(way=way, level=level, start=mine if level == 1 else start, at=at, column=mine, other=other,
+                            other_column=them, how=x["HOW"], last=str(x["LAST_USED"] or "")[:16],
+                            sensitive=sens_col(x["SOURCE_NAME"], x["SOURCE_COLUMN"]) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"])))
+            if them is not None:  # a read through a view names no view column to follow
+                walk(way, other, them, mine if level == 1 else start, level + 1)
+    walk("in", obj, None, None, 1)
+    walk("out", obj, None, None, 1)
+    return out
 
 
 def access_words(kind, held):

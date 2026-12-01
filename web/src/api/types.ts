@@ -1255,10 +1255,11 @@ export interface Lineage {
   ok: boolean; reason: string | null; copies: boolean; days: number; up: LineageNode; down: LineageNode;
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   sql: string; // the worksheet SQL behind it (the card's </> mark)
-  /** Column lineage (ACCESS_HISTORY): in = this object's column comes from other.other_column; out = other's column
-   * comes from this one. how COPY: a write filled it; READ: a query read the base column through the object (column
-   * null). null: the data has no column lineage. */
-  columns: { way: "in" | "out"; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean }[] | null;
+  /** Column lineage (ACCESS_HISTORY), followed to both ends: in = at.column comes from other.other_column; out =
+   * other.other_column comes from at.column. level 1 is the object's own hop (at = the object), 2 the next, ...; start:
+   * the object's column the chain hangs off. how COPY: a write filled it; READ: a query read the column through other
+   * (other_column null). null: the data has no column lineage. */
+  columns: { way: "in" | "out"; level: number; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean }[] | null;
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 
