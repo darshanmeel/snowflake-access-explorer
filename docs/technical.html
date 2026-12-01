@@ -169,7 +169,9 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>Reads the 14 <code>TBL_ACCESS_</code> tables (<code>snapshot()</code>) or ACCOUNT_USAGE / SHOW with the user's role (<code>live()</code>).</li>
 <li>Serves one React app over HTTP (<code>server.py</code>) and as a Streamlit component (<code>st_react.py</code>).</li>
 <li>Shows table use from <code>TBL_ACCESS_ACTIVITY</code> and where each Streamlit app runs from <code>TBL_ACCESS_APP</code>.</li>
-<li>Draws an object's lineage (<code>lineage()</code>, <code>server.lineage_graph()</code>) from <code>TBL_ACCESS_DEPENDENCY</code> (defined hops) and <code>TBL_ACCESS_ACTIVITY</code> MOVE rows (copied hops), and its column lineage from <code>TBL_ACCESS_LINEAGE</code>.</li>
+<li>Draws an object's lineage (<code>lineage()</code>, <code>server.lineage_graph()</code>) from <code>TBL_ACCESS_DEPENDENCY</code> (defined hops) and <code>TBL_ACCESS_ACTIVITY</code> MOVE rows (copied hops), and its column lineage from <code>TBL_ACCESS_LINEAGE</code>; the page folds a crowded level per schema or database (<code>foldLanes</code>, <code>web/src/components/graphs.ts</code>) and lists every hop in a Table view.</li>
+<li>Gives the last use per database and schema on Used or not (<code>server.objuse_places()</code>); objects of an unused schema leave the Not used table unless <code>each=1</code>.</li>
+<li>Card tips: <code>Card help=</code> from <code>web/src/pages/help.ts</code> (<code>HELP</code>, keyed <code>&lt;page&gt;.&lt;card&gt;</code>), Shows and Use it to bullets behind an (i).</li>
 </ul></div>
 <div class="tp tp2"><h3>Doesn't</h3><ul>
 <li>Never writes to Snowflake except <code>CALL SP_ACCESS_SNAPSHOT</code>; <code>test_read_only</code> records every statement at <code>sf.rows()</code>.</li>

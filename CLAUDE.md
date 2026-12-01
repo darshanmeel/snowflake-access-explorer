@@ -101,7 +101,8 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
 - UI: a short left menu, one entry per question (`MENU` in `App.tsx`; an entry with several pages shows them as tabs on top), a page's sections as a tab bar on the page (`Tabs nav`, level 2 as chips), never stacked one under the other; long lists fold (first few, then +N more). One exception: the Activity
   section (`pages/Activity.tsx`) is one access log of stacked sections, shaped by the object's type. Small charts (bars, heat grid,
   overlap circles, grant links, crossed-out cuts) are plain SVG / CSS in `components/kit.tsx` and `visuals.tsx`, colours from
-  the `--ae-*` tokens (light and dark). Pickers search the server (`/api/list?q=&limit=`), never download every name.
+  the `--ae-*` tokens (light and dark). Pickers search the server (`/api/list?q=&limit=`), never download every name. A card's (i) tip (Shows /
+  Use it to) comes from `HELP` in `pages/help.ts`, keyed `<page>.<card>`; a new card gets one. A crowded lineage level folds per schema (`foldLanes`).
 - Short names, comments only for the non-obvious "why", no extra error handling or logging.
 
 ## Verify before saying done
