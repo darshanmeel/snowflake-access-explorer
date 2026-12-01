@@ -17,6 +17,7 @@ flowchart LR
 - Where the data comes from — README.html:133 (generated, `<!--map:overview-->` README.html:136).
 - How a snapshot is built and read — README.html:156 (generated, `<!--map:flow-->` README.html:159).
 - Finding your way — README.html:173 (SQL behind this page 196); How to read a graph — README.html:202.
+- Card tips — README.html:198-199 (an i beside a card title: Shows / Use it to, about 120 cards; `HELP` has 120 keys); Lineage (schema boxes, Open all, Table view) README.html:307; Not used with Last use per database and schema README.html:561.
 - Screens (`<h2>` lines): Home 238, A person or role 258, Who has access to an object 286 (Lineage 305), Can they? 314, Request access 342, Access graph 362, What they see 384, Compare 407, Risks & fixes 423 (The 30 rules 446, `<!--map:rules-->` 447), What if 453, Review & sign-off 473, Sensitive data 494, Sensitive data flow 514, Granted vs used 529, Object activity 549, What changed 568, User paths and Role paths 588, Big accounts 612, My access 633.
 - Get started — README.html:654: clone, venv, `pip install -r requirements-web.txt` (README.html:659); Your own account: `.env` from `.env.example` (README.html:661-662); What a run does (README.html:663); Other ways (README.html:670); Big accounts: `STATEMENT_TIMEOUT`, `WORKERS`, `ACTIVITY`, `HIERARCHY` (README.html:682).
 - Run modes and what you need — README.html:688: Which way to run it 690, Direct mode 706 (a timed-out full ACCOUNT_USAGE read gets no fallback 711), Login 716.

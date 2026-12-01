@@ -5,7 +5,7 @@
 
 ```mermaid
 sequenceDiagram
-  participant S as server.what_if<br/>server.py:3813-3826
+  participant S as server.what_if<br/>server.py:3852-3865
   participant W as access.what_if<br/>access.py:6238-6427
   participant L as lookups (build)
   S->>W: changes JSON list
@@ -23,11 +23,11 @@ sequenceDiagram
 - `revoke_priv` (role, privilege, object) (`access.py:6170-6181`).
 - `drop_role` (role): refused for PUBLIC and admin roles (`access.py:6182-6188`).
 - `empty_public`: every grant to PUBLIC (`access.py:6189-6193`).
-- Unknown op or missing grant -> `ValueError` (`access.py:6160`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:3822-3826`).
+- Unknown op or missing grant -> `ValueError` (`access.py:6160`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:3861-3865`).
 
-## Builder (web/src/pages/Whatif.tsx:47-83)
-- Another kind of change clears the pick; another role keeps the picked user, role or object. Add is off while the new role's holders load and while the pick does not hold the role; a status line then says who does not hold which role (`web/src/pages/Whatif.tsx:62-81`; test `web/src/pages/whatif.test.tsx`).
-- Result: three tiles (users losing access, objects nobody reaches, new findings), then second-level tabs Who loses / Objects / Roles / Findings / Text to apply (`part=`); Download CSV sits in the page head (`web/src/pages/Whatif.tsx:124-148`, `web/src/pages/Whatif.tsx:201-210`).
+## Builder (web/src/pages/Whatif.tsx:48-84)
+- Another kind of change clears the pick; another role keeps the picked user, role or object. Add is off while the new role's holders load and while the pick does not hold the role; a status line then says who does not hold which role (`web/src/pages/Whatif.tsx:63-82`; test `web/src/pages/whatif.test.tsx`).
+- Result: three tiles (users losing access, objects nobody reaches, new findings), then second-level tabs Who loses / Objects / Roles / Findings / Text to apply (`part=`); Download CSV sits in the page head (`web/src/pages/Whatif.tsx:125-149`, `web/src/pages/Whatif.tsx:202-211`).
 
 ## Simulation and restore
 - `without_cuts(d, cut)`: data set minus removed GRANT / USER_ROLE rows (`access.py:6200-6208`).
@@ -41,8 +41,8 @@ sequenceDiagram
 - Objects nobody reaches or without owner; roles left orphan or unreached (`access.py:6387-6390`).
 - Findings `fixed` / `new` / `changed` (`access.py:6379-6386`); summary text (`access.py:6402-6409`); CSV rows (`access.py:6410-6425`).
 - IaC + SQL text from `fix_text()` / `revoke()` (`access.py:5047-5078`); OWNERSHIP gives a transfer text, not REVOKE (`access.py:5064-5066`).
-- `gone`: `changes_of(changes, gone)` adds a change whose grant is not in the loaded data (does not reach the role, holds no such privilege, can't be dropped) to `gone` with why and leaves it out, instead of a ValueError (`access.py:6139-6197`, `access.py:6149-6153`); the server always passes it and returns `gone` (`server.py:3814-3824`), so a plan saved on other data or a revoke already done still loads.
-- `one_more` (`server.py:3871-3884`): roles the plan takes from some holders only, with how many other people still hold each (dropping the role instead would touch them), at most 3, PUBLIC and admin roles left out; `critical_stay` = Critical findings left after the plan (`server.py:3906-3908`). Test: `test_one_more` (`test_server.py:958`).
+- `gone`: `changes_of(changes, gone)` adds a change whose grant is not in the loaded data (does not reach the role, holds no such privilege, can't be dropped) to `gone` with why and leaves it out, instead of a ValueError (`access.py:6139-6197`, `access.py:6149-6153`); the server always passes it and returns `gone` (`server.py:3853-3863`), so a plan saved on other data or a revoke already done still loads.
+- `one_more` (`server.py:3910-3923`): roles the plan takes from some holders only, with how many other people still hold each (dropping the role instead would touch them), at most 3, PUBLIC and admin roles left out; `critical_stay` = Critical findings left after the plan (`server.py:3945-3947`). Test: `test_one_more` (`test_server.py:963`).
 
 ## Example (fake data, verified)
 - Input: `[{"op":"revoke_role_from_user","role":"GRP_ANALYSTS","user":"ANALYST_01"}]`

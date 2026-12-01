@@ -109,11 +109,11 @@ erDiagram
 | snapshot dict (`access.py:598-662`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
 | DuckDB `TBL_ACCESS_*` (`cache.py:278-298`) | snapshot dict of one read | same as the Snowflake table |
 | DuckDB `TBL_ACCESS_*_PREV` (`cache.py:280-282`) | DuckDB tables of the read before | same as the Snowflake table |
-| `.cache/<key>.prev.pkl` (`cache.py:90-108`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3370`) |
+| `.cache/<key>.prev.pkl` (`cache.py:90-108`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3409`) |
 | `.cache/reads/<key>/<label>-<hash>.parquet` + `parts.json` (`cache.py:321-590`) | one Snowflake read (a heavy ACCOUNT_USAGE read, a SHOW wave, a snapshot table) | the statement's rows, `__i` = statement index (left out for a one-statement part, `cache.py:498-501`); `parts.json`: file, rows, read_at, statements, colsets, errors, status; parts a whole load did not ask for are pruned (`cache.py:515-523`) |
 | `.cache/<key>.rules.pkl` (`server.py:360-379`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
 | `.cache/<key>.prev.rules.pkl` (`server.py:369-371`, read `server.py:411-418`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
-| `.cache/<key>.diff.pkl` (`server.py:3400-3419`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:4452-4463`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
+| `.cache/<key>.diff.pkl` (`server.py:3439-3458`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:4491-4502`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
 
 ## Pages
 

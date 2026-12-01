@@ -68,7 +68,7 @@ flowchart LR
 
 - Memory `cache.MEM`, 24 h (`TTL`): `cache.py:30-31,127-133`.
 - `.cache/<key>.pkl` for `CACHE_HOURS` (24, 0 = memory only), not inside Snowflake: `cache.py:29,69-75,134-141`.
-- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:90-99`; read by `cache.prev` `cache.py:102-108` for What changed `server.py:3370`.
+- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:90-99`; read by `cache.prev` `cache.py:102-108` for What changed `server.py:3409`.
 - `drop` sets the file aside as `.old.pkl` (Read again): `cache.py:190-200`.
 - Cache key: `shared_data` for the shared data on Snowflake, `my_data` for My access (one copy of each per `CACHE_DIR`), `cache.name` in fake mode: `server.py:29-30`, `server.py:302`, `cache.py:59-65`.
 - `build()` keeps `KEEP_BUILT` (3) built data sets: `access.py:2038-2039,1839-1845`.

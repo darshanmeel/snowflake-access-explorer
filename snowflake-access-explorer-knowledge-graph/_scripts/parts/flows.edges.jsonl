@@ -1,6 +1,6 @@
-{"from": "function:server.py:serve", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4549", "status": "verified"}
-{"from": "function:server.py:serve", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4549", "status": "verified"}
-{"from": "function:server.py:serve", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:4549", "status": "verified"}
+{"from": "function:server.py:serve", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4588", "status": "verified"}
+{"from": "function:server.py:serve", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4588", "status": "verified"}
+{"from": "function:server.py:serve", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:4588", "status": "verified"}
 {"from": "function:server.py:session", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:327", "status": "verified"}
 {"from": "function:server.py:session", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:327", "status": "verified"}
 {"from": "function:server.py:session", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:327", "status": "verified"}
@@ -13,22 +13,22 @@
 {"from": "function:server.py:with_query", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:95", "status": "verified"}
 {"from": "function:server.py:with_query", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:95", "status": "verified"}
 {"from": "function:server.py:with_query", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:95", "status": "verified"}
-{"from": "function:server.py:reload", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4377", "status": "verified"}
-{"from": "function:server.py:reload", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4377", "status": "verified"}
-{"from": "function:server.py:meta", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4289", "status": "verified"}
-{"from": "function:server.py:meta", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:4289", "status": "verified"}
-{"from": "function:server.py:meta", "to": "flow:startup", "type": "part_of", "evidence": "server.py:4289", "status": "verified"}
+{"from": "function:server.py:reload", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4416", "status": "verified"}
+{"from": "function:server.py:reload", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4416", "status": "verified"}
+{"from": "function:server.py:meta", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4328", "status": "verified"}
+{"from": "function:server.py:meta", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:4328", "status": "verified"}
+{"from": "function:server.py:meta", "to": "flow:startup", "type": "part_of", "evidence": "server.py:4328", "status": "verified"}
 {"from": "function:server.py:home_page", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:1916", "status": "verified"}
-{"from": "function:server.py:changes_page", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3358", "status": "verified"}
+{"from": "function:server.py:changes_page", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3397", "status": "verified"}
 {"from": "function:server.py:mine_off", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:273", "status": "verified"}
 {"from": "function:server.py:mine_off", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "server.py:273", "status": "verified"}
 {"from": "function:server.py:load_mine", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:294", "status": "verified"}
 {"from": "function:server.py:mine_entry", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:259", "status": "verified"}
-{"from": "function:server.py:allowed_hosts", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4592", "status": "verified"}
-{"from": "function:server.py:make_app", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4612", "status": "verified"}
-{"from": "function:server.py:make_app", "to": "flow:startup", "type": "part_of", "evidence": "server.py:4612", "status": "verified"}
-{"from": "function:server.py:same_site", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4628", "status": "verified"}
-{"from": "function:server.py:mine_load", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:4678", "status": "verified"}
+{"from": "function:server.py:allowed_hosts", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4631", "status": "verified"}
+{"from": "function:server.py:make_app", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4651", "status": "verified"}
+{"from": "function:server.py:make_app", "to": "flow:startup", "type": "part_of", "evidence": "server.py:4651", "status": "verified"}
+{"from": "function:server.py:same_site", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4667", "status": "verified"}
+{"from": "function:server.py:mine_load", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:4717", "status": "verified"}
 {"from": "function:cache.py:config", "to": "flow:startup", "type": "part_of", "evidence": "cache.py:43", "status": "verified"}
 {"from": "function:cache.py:config", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "cache.py:43", "status": "verified"}
 {"from": "function:cache.py:config", "to": "flow:direct_live", "type": "part_of", "evidence": "cache.py:43", "status": "verified"}
@@ -91,14 +91,14 @@
 {"from": "function:web/src/api/client.ts:get", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "web/src/api/client.ts:53", "status": "verified"}
 {"from": "function:web/src/api/client.ts:get", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "web/src/api/client.ts:53", "status": "verified"}
 {"from": "function:web/src/st/main.tsx:startApp", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "web/src/st/main.tsx:33", "status": "verified"}
-{"from": "ui_screen:WhatChanged", "to": "flow:what_changed", "type": "part_of", "evidence": "web/src/pages/Changes.tsx:34", "status": "verified"}
-{"from": "endpoint:POST /api/reload", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4666", "status": "verified"}
-{"from": "endpoint:POST /api/reload", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4666", "status": "verified"}
-{"from": "endpoint:POST /api/mine/load", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:4678", "status": "verified"}
-{"from": "endpoint:GET /api/changes", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4743", "status": "verified"}
-{"from": "endpoint:GET /api/home", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4743", "status": "verified"}
-{"from": "endpoint:GET /api/home", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4743", "status": "verified"}
-{"from": "function:server.py:serve", "to": "function:server.py:session", "type": "calls", "evidence": "server.py:4565", "status": "verified"}
+{"from": "ui_screen:WhatChanged", "to": "flow:what_changed", "type": "part_of", "evidence": "web/src/pages/Changes.tsx:35", "status": "verified"}
+{"from": "endpoint:POST /api/reload", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4705", "status": "verified"}
+{"from": "endpoint:POST /api/reload", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:4705", "status": "verified"}
+{"from": "endpoint:POST /api/mine/load", "to": "flow:my_access", "type": "part_of", "evidence": "server.py:4717", "status": "verified"}
+{"from": "endpoint:GET /api/changes", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4782", "status": "verified"}
+{"from": "endpoint:GET /api/home", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:4782", "status": "verified"}
+{"from": "endpoint:GET /api/home", "to": "flow:web_request", "type": "part_of", "evidence": "server.py:4782", "status": "verified"}
+{"from": "function:server.py:serve", "to": "function:server.py:session", "type": "calls", "evidence": "server.py:4604", "status": "verified"}
 {"from": "function:server.py:session", "to": "function:server.py:load_shared", "type": "calls", "evidence": "server.py:333", "status": "verified"}
 {"from": "function:server.py:session", "to": "function:server.py:mine_entry", "type": "calls", "evidence": "server.py:336", "status": "verified"}
 {"from": "function:server.py:session", "to": "function:access.py:build", "type": "calls", "evidence": "server.py:341", "status": "verified"}
@@ -108,15 +108,15 @@
 {"from": "function:server.py:read_shared", "to": "function:server.py:with_query", "type": "calls", "evidence": "server.py:176", "status": "verified"}
 {"from": "function:server.py:with_query", "to": "function:sf.py:rows", "type": "calls", "evidence": "server.py:119", "status": "verified"}
 {"from": "function:server.py:with_query", "to": "function:sf.py:owned", "type": "calls", "evidence": "server.py:131", "status": "verified"}
-{"from": "function:server.py:reload", "to": "function:cache.py:drop", "type": "calls", "evidence": "server.py:4389", "status": "verified"}
+{"from": "function:server.py:reload", "to": "function:cache.py:drop", "type": "calls", "evidence": "server.py:4428", "status": "verified"}
 {"from": "function:server.py:load_mine", "to": "function:server.py:mine_off", "type": "calls", "evidence": "server.py:297", "status": "verified"}
 {"from": "function:server.py:load_mine", "to": "function:access.py:mine", "type": "calls", "evidence": "server.py:309", "status": "verified"}
 {"from": "function:server.py:load_mine", "to": "function:access.py:only", "type": "calls", "evidence": "server.py:317", "status": "verified"}
 {"from": "function:server.py:load_mine", "to": "function:cache.py:get", "type": "calls", "evidence": "server.py:309", "status": "verified"}
-{"from": "function:server.py:mine_load", "to": "function:server.py:load_mine", "type": "calls", "evidence": "server.py:4682", "status": "verified"}
-{"from": "function:server.py:make_app", "to": "function:server.py:allowed_hosts", "type": "calls", "evidence": "server.py:4621", "status": "verified"}
-{"from": "function:server.py:make_app", "to": "function:server.py:same_site", "type": "contains", "evidence": "server.py:4628", "status": "verified"}
-{"from": "function:server.py:changes_page", "to": "function:cache.py:prev", "type": "calls", "evidence": "server.py:3370", "status": "verified"}
+{"from": "function:server.py:mine_load", "to": "function:server.py:load_mine", "type": "calls", "evidence": "server.py:4721", "status": "verified"}
+{"from": "function:server.py:make_app", "to": "function:server.py:allowed_hosts", "type": "calls", "evidence": "server.py:4660", "status": "verified"}
+{"from": "function:server.py:make_app", "to": "function:server.py:same_site", "type": "contains", "evidence": "server.py:4667", "status": "verified"}
+{"from": "function:server.py:changes_page", "to": "function:cache.py:prev", "type": "calls", "evidence": "server.py:3409", "status": "verified"}
 {"from": "function:access.py:diff", "to": "function:access.py:facts", "type": "calls", "evidence": "access.py:7959", "status": "verified"}
 {"from": "function:access.py:diff", "to": "function:access.py:loaded", "type": "calls", "evidence": "access.py:7961", "status": "verified"}
 {"from": "function:access.py:diff", "to": "function:access.py:grant_events", "type": "calls", "evidence": "access.py:7968", "status": "verified"}
@@ -132,11 +132,11 @@
 {"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "sql/1_setup.sql:1373", "status": "verified"}
 {"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:439", "status": "verified"}
 {"from": "file:run.py", "to": "file:server.py", "type": "triggers", "evidence": "run.py:64", "status": "verified"}
-{"from": "endpoint:POST /api/reload", "to": "function:server.py:reload", "type": "exposes", "evidence": "server.py:4672", "status": "verified"}
-{"from": "endpoint:POST /api/mine/load", "to": "function:server.py:mine_load", "type": "exposes", "evidence": "server.py:4679", "status": "verified"}
-{"from": "endpoint:GET /api/changes", "to": "function:server.py:changes_page", "type": "exposes", "evidence": "server.py:4516", "status": "verified"}
-{"from": "endpoint:GET /api/home", "to": "function:server.py:home_page", "type": "exposes", "evidence": "server.py:4513", "status": "verified"}
-{"from": "ui_screen:WhatChanged", "to": "endpoint:GET /api/changes", "type": "calls", "evidence": "web/src/pages/Changes.tsx:34", "status": "verified"}
+{"from": "endpoint:POST /api/reload", "to": "function:server.py:reload", "type": "exposes", "evidence": "server.py:4711", "status": "verified"}
+{"from": "endpoint:POST /api/mine/load", "to": "function:server.py:mine_load", "type": "exposes", "evidence": "server.py:4718", "status": "verified"}
+{"from": "endpoint:GET /api/changes", "to": "function:server.py:changes_page", "type": "exposes", "evidence": "server.py:4555", "status": "verified"}
+{"from": "endpoint:GET /api/home", "to": "function:server.py:home_page", "type": "exposes", "evidence": "server.py:4552", "status": "verified"}
+{"from": "ui_screen:WhatChanged", "to": "endpoint:GET /api/changes", "type": "calls", "evidence": "web/src/pages/Changes.tsx:35", "status": "verified"}
 {"from": "function:web/src/st/main.tsx:startApp", "to": "function:web/src/api/client.ts:get", "type": "configures", "evidence": "web/src/st/main.tsx:36", "status": "verified"}
 {"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "flow:activity_read", "type": "part_of", "evidence": "sql/1_setup.sql:1427", "status": "verified"}
 {"from": "function:sql/1_setup.sql:activity", "to": "flow:activity_read", "type": "part_of", "evidence": "sql/1_setup.sql:1228", "status": "verified"}
@@ -152,11 +152,11 @@
 {"from": "function:sf.py:connect", "to": "flow:activity_read", "type": "part_of", "evidence": "sf.py:35", "status": "verified"}
 {"from": "function:access.py:build", "to": "flow:activity_read", "type": "part_of", "evidence": "access.py:2128", "status": "verified"}
 {"from": "function:access.py:fake_activity", "to": "flow:activity_read", "type": "part_of", "evidence": "access.py:516", "status": "verified"}
-{"from": "component:web/src/pages/Activity.tsx:ActivityTab", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:64", "status": "verified"}
-{"from": "component:web/src/pages/Activity.tsx:UseLine", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:82", "status": "verified"}
+{"from": "component:web/src/pages/Activity.tsx:ActivityTab", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:65", "status": "verified"}
+{"from": "component:web/src/pages/Activity.tsx:UseLine", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:83", "status": "verified"}
 {"from": "component:web/src/components/visuals.tsx:DayStack", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/components/visuals.tsx:60-147", "status": "verified"}
-{"from": "endpoint:GET /api/activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "server.py:4517", "status": "verified"}
-{"from": "function:server.py:activity_page", "to": "flow:activity_tab", "type": "part_of", "evidence": "server.py:3169", "status": "verified"}
+{"from": "endpoint:GET /api/activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "server.py:4556", "status": "verified"}
+{"from": "function:server.py:activity_page", "to": "flow:activity_tab", "type": "part_of", "evidence": "server.py:3170", "status": "verified"}
 {"from": "function:access.py:act_state", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:6446", "status": "verified"}
 {"from": "function:access.py:activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:6460", "status": "verified"}
 {"from": "function:access.py:activity_graph", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:6916", "status": "verified"}
@@ -165,27 +165,27 @@
 {"from": "function:access.py:mark_sensitive", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:7400", "status": "verified"}
 {"from": "function:access.py:rules_activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:8525", "status": "verified"}
 {"from": "flow:activity_read", "to": "flow:activity_tab", "type": "triggers", "evidence": "access.py:6485", "status": "verified"}
-{"from": "test_case:test_server.py:test_activity", "to": "flow:activity_tab", "type": "illustrates", "evidence": "test_server.py:1329-1352", "status": "verified"}
+{"from": "test_case:test_server.py:test_activity", "to": "flow:activity_tab", "type": "illustrates", "evidence": "test_server.py:1334-1357", "status": "verified"}
 {"from": "test_case:test_sql.py:test_activity", "to": "flow:activity_read", "type": "illustrates", "evidence": "test_sql.py:353-368", "status": "verified"}
 {"from": "test_case:test_access.py:test_live", "to": "flow:activity_read", "type": "illustrates", "evidence": "test_access.py:747-777", "status": "verified"}
 {"from": "component:web/src/App.tsx:App", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/App.tsx:487", "status": "verified"}
-{"from": "component:web/src/pages/common.tsx:SqlPanel", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/common.tsx:166", "status": "verified"}
-{"from": "endpoint:GET /api/sql", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:4743", "status": "verified"}
-{"from": "function:server.py:sql_page", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:3231", "status": "verified"}
+{"from": "component:web/src/pages/common.tsx:SqlPanel", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/common.tsx:168", "status": "verified"}
+{"from": "endpoint:GET /api/sql", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:4782", "status": "verified"}
+{"from": "function:server.py:sql_page", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:3232", "status": "verified"}
 {"from": "function:access.py:page_sql", "to": "flow:show_sql", "type": "part_of", "evidence": "access.py:6784", "status": "verified"}
 {"from": "function:access.py:query_file", "to": "flow:show_sql", "type": "part_of", "evidence": "access.py:6663", "status": "verified"}
 {"from": "function:access.py:plain", "to": "flow:show_sql", "type": "part_of", "evidence": "access.py:6675", "status": "verified"}
 {"from": "function:access.py:activity_section_sql", "to": "flow:show_sql", "type": "part_of", "evidence": "access.py:6754", "status": "verified"}
-{"from": "component:web/src/pages/common.tsx:SqlBox", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/common.tsx:153", "status": "verified"}
-{"from": "function:server.py:activity_page", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:3221", "status": "verified"}
-{"from": "component:web/src/pages/Activity.tsx:Sec", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:102", "status": "verified"}
+{"from": "component:web/src/pages/common.tsx:SqlBox", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/common.tsx:155", "status": "verified"}
+{"from": "function:server.py:activity_page", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:3222", "status": "verified"}
+{"from": "component:web/src/pages/Activity.tsx:Sec", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:103", "status": "verified"}
 {"from": "task:sql/4_streamlit.sql:PUT_QUERIES", "to": "flow:show_sql", "type": "part_of", "evidence": "sql/4_streamlit.sql:49", "status": "verified"}
 {"from": "function:server.py:tracked", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:135", "status": "verified"}
 {"from": "function:access.py:progress", "to": "flow:load_progress", "type": "part_of", "evidence": "access.py:736", "status": "verified"}
 {"from": "function:access.py:say", "to": "flow:load_progress", "type": "part_of", "evidence": "access.py:758", "status": "verified"}
 {"from": "function:access.py:each", "to": "flow:load_progress", "type": "part_of", "evidence": "access.py:797", "status": "verified"}
 {"from": "function:server.py:progress", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:156", "status": "verified"}
-{"from": "endpoint:GET /api/progress", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:4674-4676", "status": "verified"}
+{"from": "endpoint:GET /api/progress", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:4713-4715", "status": "verified"}
 {"from": "function:web/src/api/client.ts:peek", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/api/client.ts:65", "status": "verified"}
 {"from": "component:web/src/components/LoadLog.tsx:LoadLog", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/components/LoadLog.tsx:7", "status": "verified"}
 {"from": "component:web/src/App.tsx:App", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/App.tsx:504", "status": "verified"}
@@ -207,31 +207,31 @@
 {"from": "function:server.py:stages", "to": "flow:two_stage_load", "type": "part_of", "evidence": "server.py:188", "status": "verified"}
 {"from": "function:server.py:built", "to": "flow:two_stage_load", "type": "part_of", "evidence": "server.py:204", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "flow:two_stage_load", "type": "part_of", "evidence": "server.py:360", "status": "verified"}
-{"from": "function:server.py:export", "to": "flow:two_stage_load", "type": "part_of", "evidence": "server.py:4795", "status": "verified"}
+{"from": "function:server.py:export", "to": "flow:two_stage_load", "type": "part_of", "evidence": "server.py:4834", "status": "verified"}
 {"from": "function:run.py:command", "to": "flow:two_stage_load", "type": "part_of", "evidence": "run.py:51-55", "status": "verified"}
-{"from": "function:server.py:reload", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4377", "status": "verified"}
-{"from": "function:server.py:refresh", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4394", "status": "verified"}
-{"from": "function:server.py:renew", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4424", "status": "verified"}
-{"from": "function:server.py:call_snapshot", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4466", "status": "verified"}
+{"from": "function:server.py:reload", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4416", "status": "verified"}
+{"from": "function:server.py:refresh", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4433", "status": "verified"}
+{"from": "function:server.py:renew", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4463", "status": "verified"}
+{"from": "function:server.py:call_snapshot", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4505", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "flow:background_refresh", "type": "part_of", "evidence": "cache.py:167", "status": "verified"}
 {"from": "component:web/src/App.tsx:App", "to": "flow:background_refresh", "type": "part_of", "evidence": "web/src/App.tsx:387", "status": "verified"}
 {"from": "function:access.py:step", "to": "flow:load_progress", "type": "part_of", "evidence": "access.py:774", "status": "verified"}
-{"from": "function:server.py:quiet_log", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:4781", "status": "verified"}
-{"from": "function:server.py:renew", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4445", "status": "verified"}
-{"from": "function:server.py:compared", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4452", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3400", "status": "verified"}
-{"from": "function:server.py:prev_findings", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3413", "status": "verified"}
+{"from": "function:server.py:quiet_log", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:4820", "status": "verified"}
+{"from": "function:server.py:renew", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4484", "status": "verified"}
+{"from": "function:server.py:compared", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4491", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3439", "status": "verified"}
+{"from": "function:server.py:prev_findings", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3452", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:371", "status": "verified"}
-{"from": "function:server.py:window", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3390", "status": "verified"}
+{"from": "function:server.py:window", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:3429", "status": "verified"}
 {"from": "function:access.py:moved_blocks", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:7964", "status": "verified"}
 {"from": "function:cache.py:store", "to": "flow:what_changed", "type": "part_of", "evidence": "cache.py:158", "status": "verified"}
-{"from": "function:server.py:compared", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4445", "status": "verified"}
-{"from": "flow:background_refresh", "to": "flow:what_changed", "type": "triggers", "evidence": "server.py:4445", "status": "verified"}
-{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4461", "status": "verified"}
-{"from": "function:server.py:renew", "to": "function:server.py:compared", "type": "calls", "evidence": "server.py:4445", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "function:access.py:diff", "type": "calls", "evidence": "server.py:3413", "status": "verified"}
+{"from": "function:server.py:compared", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:4484", "status": "verified"}
+{"from": "flow:background_refresh", "to": "flow:what_changed", "type": "triggers", "evidence": "server.py:4484", "status": "verified"}
+{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4500", "status": "verified"}
+{"from": "function:server.py:renew", "to": "function:server.py:compared", "type": "calls", "evidence": "server.py:4484", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "function:access.py:diff", "type": "calls", "evidence": "server.py:3452", "status": "verified"}
 {"from": "function:server.py:paged", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:1468", "status": "verified"}
-{"from": "function:server.py:window", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3476", "status": "verified"}
+{"from": "function:server.py:window", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3515", "status": "verified"}
 {"from": "function:server.py:privs_rows", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:1449", "status": "verified"}
 {"from": "function:server.py:privs_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:1478", "status": "verified"}
 {"from": "function:server.py:held_tab_rows", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:2174", "status": "verified"}
@@ -239,28 +239,28 @@
 {"from": "function:server.py:grantee_tab_rows", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:2379", "status": "verified"}
 {"from": "function:server.py:grantees_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:2422", "status": "verified"}
 {"from": "function:server.py:access_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:1702", "status": "verified"}
-{"from": "function:server.py:rules_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3719", "status": "verified"}
-{"from": "function:server.py:finding_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3782", "status": "verified"}
-{"from": "function:server.py:review_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:4017", "status": "verified"}
-{"from": "function:server.py:sensitive_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3542", "status": "verified"}
-{"from": "function:server.py:changes_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3390", "status": "verified"}
-{"from": "function:server.py:serve_csv", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:4582", "status": "verified"}
+{"from": "function:server.py:rules_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3758", "status": "verified"}
+{"from": "function:server.py:finding_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3821", "status": "verified"}
+{"from": "function:server.py:review_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:4056", "status": "verified"}
+{"from": "function:server.py:sensitive_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3581", "status": "verified"}
+{"from": "function:server.py:changes_page", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:3429", "status": "verified"}
+{"from": "function:server.py:serve_csv", "to": "flow:paged_tables", "type": "part_of", "evidence": "server.py:4621", "status": "verified"}
 {"from": "component:web/src/components/DataTable.tsx:DataTable", "to": "flow:paged_tables", "type": "part_of", "evidence": "web/src/components/DataTable.tsx:64", "status": "verified"}
 {"from": "component:web/src/components/DataTable.tsx:Pager", "to": "flow:paged_tables", "type": "part_of", "evidence": "web/src/components/DataTable.tsx:137", "status": "verified"}
 {"from": "component:web/src/pages/paged.tsx:PagedTable", "to": "flow:paged_tables", "type": "part_of", "evidence": "web/src/pages/paged.tsx:10", "status": "verified"}
 {"from": "function:server.py:build_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:896", "status": "verified"}
 {"from": "function:server.py:fold_lanes", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:899", "status": "verified"}
-{"from": "function:server.py:graph_page", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:4244", "status": "verified"}
+{"from": "function:server.py:graph_page", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:4283", "status": "verified"}
 {"from": "function:server.py:gsrc", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:1353", "status": "verified"}
 {"from": "function:server.py:user_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:1350", "status": "verified"}
 {"from": "function:server.py:role_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:2123", "status": "verified"}
 {"from": "function:server.py:object_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:2367", "status": "verified"}
 {"from": "function:server.py:tab_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:1155", "status": "verified"}
-{"from": "function:server.py:map_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:3058", "status": "verified"}
-{"from": "function:server.py:map_page", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:3107", "status": "verified"}
+{"from": "function:server.py:map_graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:3059", "status": "verified"}
+{"from": "function:server.py:map_page", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "server.py:3108", "status": "verified"}
 {"from": "component:web/src/components/Graph.tsx:Graph", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/components/Graph.tsx:147", "status": "verified"}
 {"from": "function:web/src/components/graphs.ts:foldRoles", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/components/graphs.ts:155", "status": "verified"}
-{"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/pages/Map.tsx:27", "status": "verified"}
+{"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/pages/Map.tsx:28", "status": "verified"}
 {"from": "flow:lazy_graph_box", "to": "business_rule:graph_rollup", "type": "implements", "evidence": "server.py:898-899", "status": "verified"}
 {"from": "function:access.py:database_list", "to": "flow:read_levels", "type": "part_of", "evidence": "access.py:1230-1250", "status": "verified"}
 {"from": "function:access.py:schema_list", "to": "flow:read_levels", "type": "part_of", "evidence": "access.py:1313-1345", "status": "verified"}
@@ -287,35 +287,35 @@
 {"from": "test_case:test_access.py:test_type_spelling", "to": "flow:object_inventory", "type": "illustrates", "evidence": "test_access.py:847", "status": "verified"}
 {"from": "flow:object_inventory", "to": "flow:direct_live", "type": "part_of", "evidence": "access.py:1792-1813", "status": "verified"}
 {"from": "flow:object_inventory", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "sql/1_setup.sql:1416-1417", "status": "verified"}
-{"from": "endpoint:GET /api/objuse", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:4745", "status": "verified"}
-{"from": "function:server.py:objuse_page", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3323-3338", "status": "verified"}
-{"from": "function:server.py:objuse_rows", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3280-3312", "status": "verified"}
+{"from": "endpoint:GET /api/objuse", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:4784", "status": "verified"}
+{"from": "function:server.py:objuse_page", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3361-3377", "status": "verified"}
+{"from": "function:server.py:objuse_rows", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3281-3317", "status": "verified"}
 {"from": "function:access.py:object_activity", "to": "flow:object_activity", "type": "part_of", "evidence": "access.py:7552-7662", "status": "verified"}
 {"from": "function:server.py:home_cards", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:2017-2022", "status": "verified"}
-{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "flow:object_activity", "type": "part_of", "evidence": "web/src/pages/ObjectUse.tsx:16", "status": "verified"}
-{"from": "function:server.py:objuse_page", "to": "function:server.py:objuse_rows", "type": "calls", "evidence": "server.py:3329", "status": "verified"}
-{"from": "function:server.py:objuse_rows", "to": "function:access.py:object_activity", "type": "calls", "evidence": "server.py:3288", "status": "verified"}
-{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "endpoint:GET /api/objuse", "type": "calls", "evidence": "web/src/pages/ObjectUse.tsx:16", "status": "verified"}
+{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "flow:object_activity", "type": "part_of", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
+{"from": "function:server.py:objuse_page", "to": "function:server.py:objuse_rows", "type": "calls", "evidence": "server.py:3367", "status": "verified"}
+{"from": "function:server.py:objuse_rows", "to": "function:access.py:object_activity", "type": "calls", "evidence": "server.py:3289", "status": "verified"}
+{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "endpoint:GET /api/objuse", "type": "calls", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
 {"from": "test_case:test_access.py:test_object_activity", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_access.py:2455", "status": "verified"}
-{"from": "test_case:test_server.py:test_objuse", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_server.py:1371", "status": "verified"}
-{"from": "endpoint:GET /api/check", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:4745", "status": "verified"}
-{"from": "function:server.py:check_page", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2748-2774", "status": "verified"}
-{"from": "function:server.py:inside_page", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2944-2955", "status": "verified"}
+{"from": "test_case:test_server.py:test_objuse", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_server.py:1376", "status": "verified"}
+{"from": "endpoint:GET /api/check", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:4784", "status": "verified"}
+{"from": "function:server.py:check_page", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2749-2775", "status": "verified"}
+{"from": "function:server.py:inside_page", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2945-2956", "status": "verified"}
 {"from": "function:access.py:inside_access", "to": "flow:can_they", "type": "part_of", "evidence": "access.py:5397-5424", "status": "verified"}
 {"from": "function:access.py:narrowest", "to": "flow:can_they", "type": "part_of", "evidence": "access.py:5649-5663", "status": "verified"}
-{"from": "function:access.py:nearest", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2898-2900", "status": "verified"}
-{"from": "function:access.py:usage_gaps", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2919", "status": "verified"}
-{"from": "function:access.py:containers", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2921", "status": "verified"}
-{"from": "function:server.py:subject_risks", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2938", "status": "verified"}
-{"from": "function:server.py:object_risks", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2938", "status": "verified"}
-{"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:15-38", "status": "verified"}
-{"from": "function:server.py:check_object", "to": "function:server.py:inside_page", "type": "calls", "evidence": "server.py:2922", "status": "verified"}
-{"from": "function:server.py:inside_page", "to": "function:access.py:inside_access", "type": "calls", "evidence": "server.py:2948", "status": "verified"}
-{"from": "function:server.py:check_object", "to": "function:access.py:narrowest", "type": "calls", "evidence": "server.py:2901", "status": "verified"}
-{"from": "test_case:test_server.py:test_check_inside", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:345", "status": "verified"}
-{"from": "test_case:test_server.py:test_check_narrow", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:308", "status": "verified"}
+{"from": "function:access.py:nearest", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2899-2901", "status": "verified"}
+{"from": "function:access.py:usage_gaps", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2920", "status": "verified"}
+{"from": "function:access.py:containers", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2922", "status": "verified"}
+{"from": "function:server.py:subject_risks", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2939", "status": "verified"}
+{"from": "function:server.py:object_risks", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2939", "status": "verified"}
+{"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:16-39", "status": "verified"}
+{"from": "function:server.py:check_object", "to": "function:server.py:inside_page", "type": "calls", "evidence": "server.py:2923", "status": "verified"}
+{"from": "function:server.py:inside_page", "to": "function:access.py:inside_access", "type": "calls", "evidence": "server.py:2949", "status": "verified"}
+{"from": "function:server.py:check_object", "to": "function:access.py:narrowest", "type": "calls", "evidence": "server.py:2902", "status": "verified"}
+{"from": "test_case:test_server.py:test_check_inside", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:350", "status": "verified"}
+{"from": "test_case:test_server.py:test_check_narrow", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:313", "status": "verified"}
 {"from": "test_case:test_access.py:test_blocked", "to": "flow:can_they", "type": "illustrates", "evidence": "test_access.py:2151", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:2031", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:2042", "status": "verified"}
 {"from": "function:server.py:build_graph", "to": "flow:graph_focus", "type": "part_of", "evidence": "server.py:887-896", "status": "verified"}
 {"from": "function:server.py:narrow", "to": "flow:graph_focus", "type": "part_of", "evidence": "server.py:817-874", "status": "verified"}
 {"from": "function:server.py:through", "to": "flow:graph_focus", "type": "part_of", "evidence": "server.py:787-802", "status": "verified"}
@@ -327,26 +327,26 @@
 {"from": "function:server.py:narrow", "to": "function:server.py:through", "type": "calls", "evidence": "server.py:846-847", "status": "verified"}
 {"from": "function:server.py:narrow", "to": "function:server.py:cut", "type": "calls", "evidence": "server.py:866", "status": "verified"}
 {"from": "function:server.py:build_graph", "to": "function:server.py:focus_access", "type": "calls", "evidence": "server.py:999", "status": "verified"}
-{"from": "test_case:test_server.py:test_graph_focus", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:1064", "status": "verified"}
-{"from": "test_case:test_server.py:test_focus_keeps_way_in", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:282", "status": "verified"}
-{"from": "test_case:test_server.py:test_crowded_lane", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:292", "status": "verified"}
+{"from": "test_case:test_server.py:test_graph_focus", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:1069", "status": "verified"}
+{"from": "test_case:test_server.py:test_focus_keeps_way_in", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:287", "status": "verified"}
+{"from": "test_case:test_server.py:test_crowded_lane", "to": "flow:graph_focus", "type": "illustrates", "evidence": "test_server.py:297", "status": "verified"}
 {"from": "flow:graph_focus", "to": "flow:lazy_graph_box", "type": "depends_on", "evidence": "server.py:887-899", "status": "verified"}
-{"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "flow:access_page", "type": "part_of", "evidence": "web/src/pages/Access.tsx:28-51", "status": "verified"}
-{"from": "endpoint:GET /api/access", "to": "flow:access_page", "type": "part_of", "evidence": "server.py:4745", "status": "verified"}
+{"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "flow:access_page", "type": "part_of", "evidence": "web/src/pages/Access.tsx:29-52", "status": "verified"}
+{"from": "endpoint:GET /api/access", "to": "flow:access_page", "type": "part_of", "evidence": "server.py:4784", "status": "verified"}
 {"from": "function:server.py:access_page", "to": "flow:access_page", "type": "part_of", "evidence": "server.py:1694-1745", "status": "verified"}
 {"from": "function:server.py:access_list", "to": "flow:access_page", "type": "part_of", "evidence": "server.py:1654-1681", "status": "verified"}
-{"from": "component:web/src/pages/common.tsx:ScopePick", "to": "flow:access_page", "type": "part_of", "evidence": "web/src/pages/common.tsx:243-250", "status": "verified"}
+{"from": "component:web/src/pages/common.tsx:ScopePick", "to": "flow:access_page", "type": "part_of", "evidence": "web/src/pages/common.tsx:245-252", "status": "verified"}
 {"from": "function:server.py:subject_risks", "to": "flow:access_page", "type": "part_of", "evidence": "server.py:1744", "status": "verified"}
 {"from": "function:server.py:access_page", "to": "function:server.py:access_list", "type": "calls", "evidence": "server.py:1701", "status": "verified"}
-{"from": "test_case:test_server.py:test_access_type", "to": "flow:access_page", "type": "illustrates", "evidence": "test_server.py:300", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "flow:access_page", "type": "illustrates", "evidence": "test_server.py:2068", "status": "verified"}
-{"from": "flow:access_page", "to": "flow:activity_tab", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:176", "status": "verified"}
-{"from": "flow:access_page", "to": "flow:what_changed", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:177", "status": "verified"}
-{"from": "endpoint:GET /api/home", "to": "flow:home", "type": "part_of", "evidence": "server.py:4745", "status": "verified"}
+{"from": "test_case:test_server.py:test_access_type", "to": "flow:access_page", "type": "illustrates", "evidence": "test_server.py:305", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "flow:access_page", "type": "illustrates", "evidence": "test_server.py:2079", "status": "verified"}
+{"from": "flow:access_page", "to": "flow:activity_tab", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:177", "status": "verified"}
+{"from": "flow:access_page", "to": "flow:what_changed", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:178", "status": "verified"}
+{"from": "endpoint:GET /api/home", "to": "flow:home", "type": "part_of", "evidence": "server.py:4784", "status": "verified"}
 {"from": "function:server.py:home_page", "to": "flow:home", "type": "part_of", "evidence": "server.py:1916-1929", "status": "verified"}
 {"from": "function:server.py:home_summary", "to": "flow:home", "type": "part_of", "evidence": "server.py:1932-1970", "status": "verified"}
 {"from": "function:server.py:home_cards", "to": "flow:home", "type": "part_of", "evidence": "server.py:1979-2022", "status": "verified"}
-{"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "flow:home", "type": "part_of", "evidence": "web/src/pages/Home.tsx:74-100", "status": "verified"}
+{"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "flow:home", "type": "part_of", "evidence": "web/src/pages/Home.tsx:75-101", "status": "verified"}
 {"from": "function:web/src/pages/homedata.ts:attention", "to": "flow:home", "type": "part_of", "evidence": "web/src/pages/homedata.ts:115-131", "status": "verified"}
 {"from": "function:server.py:subject_risks", "to": "flow:home", "type": "part_of", "evidence": "server.py:1815-1819", "status": "verified"}
 {"from": "function:server.py:risks_of", "to": "flow:home", "type": "part_of", "evidence": "server.py:1822-1870", "status": "verified"}
@@ -355,20 +355,20 @@
 {"from": "function:server.py:home_page", "to": "function:server.py:home_summary", "type": "calls", "evidence": "server.py:1925", "status": "verified"}
 {"from": "function:server.py:home_page", "to": "function:server.py:home_cards", "type": "calls", "evidence": "server.py:1929", "status": "verified"}
 {"from": "function:server.py:subject_risks", "to": "function:server.py:risks_of", "type": "calls", "evidence": "server.py:1819", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "flow:home", "type": "illustrates", "evidence": "test_server.py:2068", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "flow:home", "type": "illustrates", "evidence": "test_server.py:2079", "status": "verified"}
 {"from": "flow:home", "to": "flow:object_activity", "type": "depends_on", "evidence": "server.py:2017-2022", "status": "verified"}
-{"from": "function:server.py:check_object", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2814-2938", "status": "verified"}
-{"from": "function:server.py:container_usage", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2789-2811", "status": "verified"}
-{"from": "function:access.py:ask_privs", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2823", "status": "verified"}
-{"from": "component:web/src/pages/Check.tsx:Blocked", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:423-441", "status": "verified"}
-{"from": "test_case:test_server.py:test_check", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:358", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:61-106", "status": "verified"}
-{"from": "endpoint:GET /api/who", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:4513", "status": "verified"}
-{"from": "function:server.py:who_page", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2658-2664", "status": "verified"}
+{"from": "function:server.py:check_object", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2815-2939", "status": "verified"}
+{"from": "function:server.py:container_usage", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2790-2812", "status": "verified"}
+{"from": "function:access.py:ask_privs", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:2824", "status": "verified"}
+{"from": "component:web/src/pages/Check.tsx:Blocked", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:424-442", "status": "verified"}
+{"from": "test_case:test_server.py:test_check", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:363", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:63-109", "status": "verified"}
+{"from": "endpoint:GET /api/who", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:4552", "status": "verified"}
+{"from": "function:server.py:who_page", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2659-2665", "status": "verified"}
 {"from": "function:server.py:who_all", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2539-2548", "status": "verified"}
 {"from": "function:server.py:who_data", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2594", "status": "verified"}
 {"from": "function:server.py:lineage_of", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2603-2606", "status": "verified"}
-{"from": "function:server.py:lineage_graph", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2609-2655", "status": "verified"}
+{"from": "function:server.py:lineage_graph", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2609-2656", "status": "verified"}
 {"from": "function:access.py:lineage", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:7106-7125", "status": "verified"}
 {"from": "function:access.py:dep_state", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:6981-6988", "status": "verified"}
 {"from": "function:access.py:lineage_tree", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:6991-7013", "status": "verified"}
@@ -378,4 +378,9 @@
 {"from": "function:access.py:maybe_sens", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:7128-7149", "status": "verified"}
 {"from": "function:access.py:lineage_sql", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:7040-7084", "status": "verified"}
 {"from": "component:web/src/components/Graph.tsx:Graph", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/components/Graph.tsx:282", "status": "verified"}
-{"from": "component:web/src/components/Legend.tsx:LineageLegend", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/components/Legend.tsx:54-70", "status": "verified"}
+{"from": "component:web/src/components/Legend.tsx:LineageLegend", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/components/Legend.tsx:54-72", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:foldLanes", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/components/graphs.ts:205", "status": "verified"}
+{"from": "file:web/src/components/lineagefold.test.ts", "to": "flow:object_lineage", "type": "illustrates", "evidence": "web/src/components/lineagefold.test.ts:19", "status": "verified"}
+{"from": "test_case:test_server.py:test_paged", "to": "flow:object_lineage", "type": "illustrates", "evidence": "test_server.py:178", "status": "verified"}
+{"from": "function:server.py:objuse_places", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3326-3350", "status": "verified"}
+{"from": "function:server.py:schema_of", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3320-3323", "status": "verified"}

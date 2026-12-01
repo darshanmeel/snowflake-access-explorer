@@ -18,6 +18,7 @@ flowchart LR
 - DuckDB: the SQL copy `.cache/access.duckdb` is always on (`DUCKDB=1` also copies fake data), duckdb is in both requirements files — CLAUDE.md:11-13; allowed packages include duckdb — CLAUDE.md:77; the rule checks over every user and role use the counted walk in an in-memory DuckDB (`a.duck()`, `lose_all`, `read_shares`), equal to the Python walk (`test_duck_reach`), Python without duckdb or with a role loop — CLAUDE.md:85.
 - Verify before saying done — CLAUDE.md:107-123, incl. `python access_queries/test_queries.py` green — CLAUDE.md:121 (see processes/test.md).
 - Streamlit app grants: also from `SHOW GRANTS ON STREAMLIT` per app (`app_grants`, same text in access.py and the procedure, also in My access; a grant to a user only counted in the note) — CLAUDE.md:24-26. `SNOWFLAKE_LEARNING_*` is no built-in: it counts in walks, only its PUBLIC > `SNOWFLAKE_LEARNING_ROLE` link is no rule 9 finding — CLAUDE.md:66. UI: a short left menu, one entry per question (`MENU` in `App.tsx`), a page's sections as a tab bar on the page — CLAUDE.md:101.
+- UI: a card's (i) tip (Shows / Use it to) comes from `HELP` in `pages/help.ts`, keyed `<page>.<card>`, and a new card gets one; a crowded lineage level folds per schema (`foldLanes`) — CLAUDE.md:104-105. Code agrees: web/src/pages/help.ts, web/src/components/parts.tsx:31-60, web/src/components/graphs.ts:203-227.
 
 ## Relates to
 - Every process page; code files access.py, server.py, app.py, cache.py, sf.py, ui.py, st_react.py, web/src, sql/, access_queries/ (modules/access-queries.md).

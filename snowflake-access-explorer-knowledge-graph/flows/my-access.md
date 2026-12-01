@@ -31,7 +31,7 @@ sequenceDiagram
 ## Steps
 
 1. UI: "My access" button shown unless `meta.mine_available === false`; click -> `post("mine/load")` (Reload: `?fresh=1`) then switch view; switching to My access from `review`, `flow`, `changes` (SHARED_ONLY, same set as `server.SHARED_ONLY`, server.py:47) lands on `access`; `home` stays home (`viewPage`) — web/src/App.tsx:478-480, web/src/App.tsx:383, web/src/App.tsx:371, web/src/App.tsx:32-35.
-2. Endpoint: new random sid, `load_mine(sid, fresh)`, drop old sid, set cookie `ae_sid` (`max_age=TTL`, httponly, samesite strict, path `/api`) — server.py:4678-4686. Streamlit bridge does the same without cookie — st_react.py:38-42.
+2. Endpoint: new random sid, `load_mine(sid, fresh)`, drop old sid, set cookie `ae_sid` (`max_age=TTL`, httponly, samesite strict, path `/api`) — server.py:4717-4725. Streamlit bridge does the same without cookie — st_react.py:38-42.
 3. `mine_off()` order: inside Snowflake -> off (owner's rights); `MY_ACCESS=1|0` decides; `HOST` not loopback, or `ALLOWED_HOSTS` naming any host besides loopback (a proxy or tunnel) -> off (shared server) — server.py:285-286; Snowflake mode with `SNOWFLAKE_PRIVATE_KEY_FILE` -> off (service user); else on — server.py:273-291.
 4. `load_mine`: refused -> 409 `mine_unavailable`; expired entries dropped; Snowflake: cache key `my_data`, `fresh` drops it, reads `a.mine(q, WHERE db or None)`; errors -> 503 `mine_unreadable`; fake: `a.only(load_shared(), DEMO_USER)` — server.py:294-317.
 5. Build under a random key so sessions never share lookups; store `MINE[sid]` with data, key, user, time, cache key — server.py:318-323.
@@ -43,16 +43,16 @@ sequenceDiagram
 10a. Profile: ACCOUNT_USAGE `USERS` row, else `DESC USER` (last login unknown, `LOGIN_UNKNOWN=True`); usage from ACCOUNT_USAGE 30 days, else `INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER` over 7 windows (`week()`, 167 h); tags / policies `UNAVAILABLE` — access.py:1006-1036, access.py:848-854.
 10b. Streamlit apps: `app_grants` over the apps SHOW lists (owned or not) and those the grants name; grants kept for the user's roles and PUBLIC; a refused app is a note `app_grants` — access.py:968-980.
 11. Fake demo: `a.only(d, user)` = one user's slice of the fake data, `RUN_ID="live"` — access.py:2004-2013; `DEMO_USER` default `ENGINEER_01` — server.py:34.
-12. Pages with `view=mine`: `session()` takes `MINE[sid]`, else 409 `mine_not_loaded` — server.py:335-339; `mine_entry` expires after `TTL` — server.py:259-260; `meta` drops `SHARED_ONLY` pages — server.py:4293-4294.
-13. Home in mine view: no `risks`, `per_rule`, `protection` (early return in `home_page`) — server.py:1923-1924. What changed refuses — server.py:3365-3366.
-14. Tests: `test_mine` — test_server.py:526; `test_mine_shared_server` — test_server.py:846.
+12. Pages with `view=mine`: `session()` takes `MINE[sid]`, else 409 `mine_not_loaded` — server.py:335-339; `mine_entry` expires after `TTL` — server.py:259-260; `meta` drops `SHARED_ONLY` pages — server.py:4332-4333.
+13. Home in mine view: no `risks`, `per_rule`, `protection` (early return in `home_page`) — server.py:1923-1924. What changed refuses — server.py:3404-3405.
+14. Tests: `test_mine` — test_server.py:531; `test_mine_shared_server` — test_server.py:851.
 
 ## Example (FAKE=1)
 
 - `server.mine_off()` -> `None` (local, loopback, fake).
 - With `HOST=0.0.0.0`: `"My access is off on a shared server: it would read with the server's login, not yours. ..."`; with `MY_ACCESS=0`: `"My access is turned off here (MY_ACCESS=0)."`.
 - `load_mine("sid1")` -> `loaded=True, user="ENGINEER_01"`; `GET /api/home?view=mine` -> `me.counts = {read:6, change:5, own:2, admin:0, usage:8, runnable:4, account:3}`, `risks = None`.
-- `POST /api/mine/load` -> 200, `Set-Cookie: ae_sid=<32 hex>; HttpOnly; Max-Age=86400; Path=/api; SameSite=strict` (attributes from server.py:4685).
+- `POST /api/mine/load` -> 200, `Set-Cookie: ae_sid=<32 hex>; HttpOnly; Max-Age=86400; Path=/api; SameSite=strict` (attributes from server.py:4724).
 - Statements `a.mine(q, "DB1")` sends with a mock that refuses every ACCOUNT_USAGE view (roles `F_ENGINEER`, `PUBLIC`; values are mock data):
   `USE SECONDARY ROLES ALL`, `SELECT CURRENT_USER() AS U, CURRENT_DATABASE() AS D, CURRENT_AVAILABLE_ROLES() AS R`, then `ACCOUNT_USAGE.GRANTS_TO_ROLES`, `GRANTS_TO_USERS`, `USERS` (refused), `SHOW GRANTS TO ROLE "F_ENGINEER"`, `SHOW GRANTS TO ROLE "PUBLIC"`, `SHOW GRANTS TO USER "ENGINEER_01"`, `DESC USER "ENGINEER_01"`, `WITH Q AS (... ACCOUNT_USAGE.QUERY_HISTORY ...)` (refused), `SELECT GRANTEE, ROLE_NAME FROM "DB1".INFORMATION_SCHEMA.APPLICABLE_ROLES`, `WITH Q AS (... TABLE("DB1".INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER(...)) UNION ALL ...)`.
   Result `run.SOURCES = {grants: "SHOW GRANTS TO ROLE", user_roles: "SHOW GRANTS TO USER", users: "DESC USER", usage: "INFORMATION_SCHEMA", tags: "UNAVAILABLE", policies: "UNAVAILABLE"}`.

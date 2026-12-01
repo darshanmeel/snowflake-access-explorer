@@ -29,5 +29,5 @@ flowchart LR
 - PrivateLink: `account=` stays the plain `SNOWFLAKE_ACCOUNT` (`<org>-<account>`, sf.py:28) and `host=` is `SNOWFLAKE_HOST` (`<org>-<account>.privatelink` + Snowflake domain, sf.py:29), plus private DNS for that host and the OCSP host; without `SNOWFLAKE_HOST` the connector uses the public host; key pair works as is, browser SSO needs the SAML integration on the PrivateLink URLs (`SAML2_SNOWFLAKE_ACS_URL`, `SAML2_SNOWFLAKE_ISSUER_URL`); inside Snowflake the app session needs none of it — README.md:192-207, README.md:225, README.html:720, processes/privatelink-login.md.
 - SSO uses the token cache (`client_store_temporary_credential`) (sf.py:41-42).
 - The limit is a statement parameter, not `ALTER SESSION`, so it is the same on a local login and on the app's session inside Snowflake (sf.py:52-54; "to verify" there). Test: `test_timeout` (test_access.py:592-628).
-- `test_read_only` records statements at this layer (test_server.py:692-735).
+- `test_read_only` records statements at this layer (test_server.py:697-740).
 - Used by: server.with_query (server.py:95-132), run_sql.py (run_sql.py:14).

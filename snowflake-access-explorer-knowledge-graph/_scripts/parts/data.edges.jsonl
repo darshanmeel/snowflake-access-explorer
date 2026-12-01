@@ -252,7 +252,7 @@
 {"from": "function:server.py:read_shared", "to": "function:access.py:fake", "type": "calls", "evidence": "server.py:168", "status": "verified"}
 {"from": "function:server.py:read_shared", "to": "function:access.py:live", "type": "calls", "evidence": "server.py:176", "status": "verified"}
 {"from": "function:server.py:read_shared", "to": "function:access.py:snapshot", "type": "calls", "evidence": "server.py:178", "status": "verified"}
-{"from": "function:server.py:reload", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "triggers", "evidence": "server.py:4431", "status": "inferred"}
+{"from": "function:server.py:reload", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "triggers", "evidence": "server.py:4470", "status": "inferred"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:COPIES", "type": "contains", "evidence": "cache.py:272", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:COPIES", "type": "writes", "evidence": "cache.py:300-302", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_RUN", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
@@ -380,11 +380,11 @@
 {"from": "function:cache.py:old", "to": "file:.cache/reads/<key>/", "type": "writes", "evidence": "cache.py:359-365", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "writes", "evidence": "server.py:368-372", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "reads", "evidence": "server.py:374", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "writes", "evidence": "server.py:3414-3417", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "reads", "evidence": "server.py:3409-3411", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "writes", "evidence": "server.py:3453-3456", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "reads", "evidence": "server.py:3448-3450", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.prev.rules.pkl", "type": "writes", "evidence": "server.py:370-371", "status": "verified"}
 {"from": "function:server.py:prev_findings", "to": "file:.cache/<key>.prev.rules.pkl", "type": "reads", "evidence": "server.py:416-418", "status": "verified"}
-{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4461", "status": "verified"}
+{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4500", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "file:.cache/reads/<key>/", "type": "writes", "evidence": "cache.py:171-177", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "file:.cache/<key>.pkl", "type": "writes", "evidence": "cache.py:178", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_APP", "type": "contains", "evidence": "sql/1_setup.sql:135", "status": "verified"}

@@ -24,8 +24,8 @@ sequenceDiagram
 ## Steps
 
 1. A click on a box whose id the server knows (drawn nodes, combined boxes and their members) calls `onPick` and `onOnly(id)` at once; other boxes only open — web/src/components/Graph.tsx:124-136.
-2. Pages keep the focus in the URL: Map `focus` (with `sel`), the User and Role tabs `tfocus`; a new scope or filter clears it (`UNFOCUS`) — web/src/pages/Map.tsx:84, web/src/pages/Map.tsx:121, web/src/pages/User.tsx:40, web/src/pages/Role.tsx:144, web/src/pages/common.tsx:238.
-3. Every graph endpoint passes `focus=p.get("focus")` to `build_graph` / `tab_graph` — server.py:1345, server.py:1350, server.py:2123, server.py:2937, server.py:3059, server.py:4263, server.py:4269.
+2. Pages keep the focus in the URL: Map `focus` (with `sel`), the User and Role tabs `tfocus`; a new scope or filter clears it (`UNFOCUS`) — web/src/pages/Map.tsx:70, web/src/pages/Map.tsx:122, web/src/pages/Map.tsx:187, web/src/pages/User.tsx:41, web/src/pages/Role.tsx:145, web/src/pages/common.tsx:240.
+3. Every graph endpoint passes `focus=p.get("focus")` to `build_graph` / `tab_graph` — server.py:1345, server.py:1350, server.py:2123, server.py:2938, server.py:3060, server.py:4302, server.py:4308.
 4. `build_graph(focus=)` narrows first, so a big account sends only those lines; a folded lane of the big graph (`lane:<i>`) is computed once per graph (`later`) — server.py:877-896.
 5. `narrow()`: a combined box opens into its members; a member picked inside an opened box opens it with only that member; a summary fold whose own lines do not reach its members stays one box; a box not drawn gives the whole graph and a note — server.py:817-874.
 6. `through()` keeps the focus and everything upstream and downstream of it; `cut()` drops other nodes, edges and empty lanes — server.py:787-808.
@@ -34,12 +34,12 @@ sequenceDiagram
 9. After narrowing, any lane over `MAX_LANE` (24) roles or people folds into one box, in any graph, not only big ones — server.py:64, server.py:898-899, server.py:753-784.
 10. `focus_access(o)`: for a database, schema or object, people per level and roles on the way (`a.who_has`); None for a role or a box — server.py:742-750; sent as `focus=dict(id, label, access)` — server.py:999.
 11. Bar above the graph: "Only the lines through X", who has access with a link to the object page, Show all (Escape) — web/src/components/Graph.tsx:196-207.
-12. Lean graphs: a person's or role's graph and the access graph from a role or person are asked with `lean=1` (`lean(c)`: unless `every=1` or `builtin=1` is in the URL), so PUBLIC, databases, schemas and future grants are left out; the card says what was left out and offers to draw them (`every=1`) — web/src/pages/common.tsx:195-206, web/src/pages/User.tsx:14, web/src/pages/Role.tsx:96, web/src/pages/Map.tsx:84, web/src/pages/Map.tsx:93.
+12. Lean graphs: a person's or role's graph and the access graph from a role or person are asked with `lean=1` (`lean(c)`: unless `every=1` or `builtin=1` is in the URL), so PUBLIC, databases, schemas and future grants are left out; the card says what was left out and offers to draw them (`every=1`) — web/src/pages/common.tsx:197-208, web/src/pages/User.tsx:15, web/src/pages/Role.tsx:97, web/src/pages/Map.tsx:85, web/src/pages/Map.tsx:94.
 
 ## Tests
-- `test_graph_focus`: only the lines through the box on every graph; the access graph's filters — test_server.py:1064.
-- `test_focus_keeps_way_in`: a holder fed only through a summary fold keeps its way in — test_server.py:282.
-- `test_crowded_lane`: a lane over `MAX_LANE` people folds even in a small graph — test_server.py:292.
+- `test_graph_focus`: only the lines through the box on every graph; the access graph's filters — test_server.py:1069.
+- `test_focus_keeps_way_in`: a holder fed only through a summary fold keeps its way in — test_server.py:287.
+- `test_crowded_lane`: a lane over `MAX_LANE` people folds even in a small graph — test_server.py:297.
 - `web/src/components/graphfocus.test.tsx`: the click, Show only this, Show all in the component.
 
 Related: [lazy-graph-box.md](lazy-graph-box.md).

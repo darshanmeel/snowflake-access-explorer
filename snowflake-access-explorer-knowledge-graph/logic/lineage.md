@@ -58,5 +58,10 @@ flowchart LR
 - `fake_deps()` views on views on tables, a stream, a dropped view; `fake_lineage()` raw orders -> clean orders -> customers, read through VW_CUSTOMER — access.py:461-483.
 - `test_lineage`: trees both ways, the copy chain to the stage, column chains, maybe-sensitive both ways, GET_LINEAGE text, incremental read, rule 30 and its "not read" state — test_access.py:631-707. `test_dependencies` / `test_column_lineage`: the procedure's SELECTs equal access.py's — test_sql.py:589-631.
 
+## Drawing a crowded level
+- `lineage_graph()` sends every object of every level (no cap per lane; `test_paged` sends 300 views and gets 301 nodes) — server.py:2609-2656, test_server.py:175-179.
+- The page folds: `foldLanes()` turns a lane with more than `MAX_BOXES` objects (the selected object never counts) into one box per schema holding two or more of its objects, or one per database when the schemas alone still leave more than `MAX_BOXES` boxes; a box is marked sensitive when any member is; a click opens it (`expand`), "Open all" draws the unfolded graph — web/src/components/graphs.ts:203-227, web/src/pages/Object.tsx:205, web/src/pages/Object.tsx:236.
+- The Table view lists the same hops without folding: way (upstream / downstream), level from 1, linked to — web/src/pages/Object.tsx:213-221.
+
 ## Not verified
-- `lineage_graph()` sets a lane by the farthest level per object with the sign of the side last walked; an object reached both before and after this object (a cycle through it) may land on one side only — server.py:2619.
+- `lineage_graph()` sets a lane by the farthest level per object with the sign of the side last walked; an object reached both before and after this object (a cycle through it) may land on one side only — server.py:2620.

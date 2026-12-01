@@ -90,7 +90,7 @@ flowchart TD
 ## sql/2_snapshot.sql
 
 - `SNAPSHOT`: `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')` (sql/2_snapshot.sql:11-12). P_SOURCE AUTO / ACCOUNT_USAGE / SHOW (sql/2_snapshot.sql:2-3).
-- The app's "rebuild" sends the same CALL (server.py:4431).
+- The app's "rebuild" sends the same CALL (server.py:4470).
 
 ## sql/3_cleanup.sql
 

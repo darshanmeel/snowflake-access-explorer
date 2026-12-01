@@ -45,8 +45,8 @@ sequenceDiagram
 
 1. Direct is the default when neither `SOURCE` nor `ACCESS_SNAPSHOT` is set — cache.py:43-56; `DIRECT = SOURCE == "direct"` — server.py:28.
 2. A page request never starts the slow read: `load_shared(ask=True)` raises `409 shared_not_loaded` unless `cache.ready(KEY)` or parts are kept (`cache.parts_read_at`), and `409 shared_loading` while a load runs — server.py:222-243, cache.py:181-187.
-3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4289-4321.
-4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:4377-4386, server.py:135-155 ([load-progress.md](load-progress.md)).
+3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4328-4360.
+4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:4416-4425, server.py:135-155 ([load-progress.md](load-progress.md)).
 5. `read_shared()` -> `with_query(a.live(q, old, old_use), KEY)` with the ACTIVITY and OBJECT_USE rows of the read before, so a resumed load asks for the same days and every read part is reused — server.py:166-180 ([two-stage-load.md](two-stage-load.md)).
 6. Setup: `USE SECONDARY ROLES ALL` (refused inside SiS, ignored), `CURRENT_TIMESTAMP`, `CURRENT_DATABASE` — access.py:1368-1376.
 7. Wave 1: every `SELECT 1 FROM ACCOUNT_USAGE.<view> LIMIT 1` probe at once through `each()`, `DATABASES` included; a lost session or no warehouse (`lost()`: error 606, an ended session) stops the load; a probe that timed out (`slow()`) counts as readable; why a fallback runs goes to the load log; `ACTIVITY=0` probes neither ACCESS_HISTORY nor SESSIONS — access.py:1398-1413, access.py:679-689.
@@ -64,7 +64,7 @@ sequenceDiagram
 18a. Streamlit apps: `SHOW GRANTS ON STREAMLIT` per app adds the grants the grant read lacks (`app_grants`, note `app_grants`), then `DESCRIBE STREAMLIT` per app fills `APP` (`app_info`, note `apps`) — access.py:1801-1811, access.py:1165-1217.
 19. Returns `run = dict(RUN_ID="direct", FINISHED_AT=now, SOURCES, NOTES)`; says `done in N s` — access.py:1814-1815.
 20. Kept with `cache.get` -> `store()` (memory + file) under the key's own lock; SQL copy in a thread — cache.py:125-144.
-21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1348-1351; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:710, test_access.py:809, test_access.py:545, test_access.py:2752, test_access.py:862; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:805-823.
+21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1348-1351; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:710, test_access.py:809, test_access.py:545, test_access.py:2752, test_access.py:862; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:810-828.
 
 ## Example (mock query that answers everything empty; no Snowflake)
 

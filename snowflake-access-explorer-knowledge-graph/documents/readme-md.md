@@ -34,6 +34,7 @@ flowchart TD
 - Read order per source: ACCOUNT_USAGE, then INFORMATION_SCHEMA (query history in 7 one-day windows over 167 h; tags and policies per object), then `SHOW`; a full ACCOUNT_USAGE read that times out gets no fallback (Direct mode marks it unread, a snapshot run fails); no warehouse (000606) stops the load with a hint — README.md:140-141, README.md:402.
 - Big-account answer sizes after paging and lazy boxes (object page 7.2 MB -> 0.38 MB, role PUBLIC 7.9 -> 0.42 MB, access graph 52 -> 0.29 MB, What changed after a refresh 65 MB / 23 s -> 0.06 MB / 0.1 s, person page with 40 roles 7-10 s first open) — README.md:235-239.
 - Readable graphs: crowded people and role lanes fold into one box that opens on click — README.md:21.
+- Card tips: an (i) beside a card title opens what the card shows and what to use it for — README.md:56. Object page Lineage folds crowded levels into schema boxes with a Table view, and Object activity lists the last use per database and schema above Not used — README.md:34, README.md:46. Code agrees (modules/web.md > Card tips, flows/object-lineage.md, flows/object-activity.md).
 
 ## Login (`.env`, step 3)
 - `SNOWFLAKE_ACCOUNT` / `USER` / `ROLE` / `WAREHOUSE`; `<org>-<account>` is the start of the Snowflake URL — README.md:181-186.

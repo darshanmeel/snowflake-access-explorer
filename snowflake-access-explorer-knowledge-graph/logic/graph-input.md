@@ -42,11 +42,11 @@ flowchart TD
 - Big graph: `fold_lanes()` folds every lane with more than `MAX_LANE` (24) roles into one box `lane:<i>`, and more than 24 people into `lane:<i>:people` (a box of stacked people counts its people); the start and the selected box are never folded; lines to members point at the box with a member count (`server.py:64`, `server.py:753-784`, `server.py:898-899`).
 - Any graph, big or not, folds a lane over `MAX_LANE` the same way (a crowded lane of 276 people), and the focus never folds (`server.py:898-899`). Focusing one box and keeping only its lines: [graph-focus.md](graph-focus.md).
 - Lazy: every combined box goes out without members or lines (`lazy=True`, a folded lane keeps its role names in `ids`), and the graph carries `src` (`server.py:978-991`, `server.py:1001`).
-- `graph?of=<page>&group=<box>` (`only=`) answers that one box with its members (up to `MAX_MEMBERS` 1000, the rest through its drill action) (`server.py:58`, `server.py:974-975`, `server.py:992-994`, `graph_page` `server.py:4244-4255`).
+- `graph?of=<page>&group=<box>` (`only=`) answers that one box with its members (up to `MAX_MEMBERS` 1000, the rest through its drill action) (`server.py:58`, `server.py:974-975`, `server.py:992-994`, `graph_page` `server.py:4283-4294`).
 - Example: a big user's graph was 27k member nodes (19 MB) before (`server.py:61-62`).
 
-## Map: objects per database (`server.py:1088-1136`, `server.py:3024-3123`)
-- `map_graph()` rolls the objects lane of `a.access_graph` up with `combine_tab(at=last lane)`: over `MAX_BOX` (= `MAX_OBJECTS`, 12) objects, one box per database (`DB · N objects`, drill into the database); account-level objects and a database with one object stay single (`server.py:60`, `server.py:1089-1109`, `server.py:3044-3046`), once per data set (`map_combined`).
-- Its params carry `of="map"`, so a lazy box opens through `graph?of=map&group=` (`server.py:3047`, `server.py:4254-4255`); people stacks count as people when lanes fold (`sizes`, `server.py:3058-3059`).
-- `map?node=<id>` answers the detail (people, leads, level, risk) of one box opened later; the first answer has details only for drawn boxes (`server.py:3107-3109`, `server.py:3117-3123`).
+## Map: objects per database (`server.py:1088-1136`, `server.py:3025-3124`)
+- `map_graph()` rolls the objects lane of `a.access_graph` up with `combine_tab(at=last lane)`: over `MAX_BOX` (= `MAX_OBJECTS`, 12) objects, one box per database (`DB · N objects`, drill into the database); account-level objects and a database with one object stay single (`server.py:60`, `server.py:1089-1109`, `server.py:3045-3047`), once per data set (`map_combined`).
+- Its params carry `of="map"`, so a lazy box opens through `graph?of=map&group=` (`server.py:3048`, `server.py:4293-4294`); people stacks count as people when lanes fold (`sizes`, `server.py:3059-3060`).
+- `map?node=<id>` answers the detail (people, leads, level, risk) of one box opened later; the first answer has details only for drawn boxes (`server.py:3108-3110`, `server.py:3118-3124`).
 

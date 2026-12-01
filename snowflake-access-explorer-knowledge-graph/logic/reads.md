@@ -58,18 +58,18 @@ flowchart LR
 - `slow(e)` = `TimeoutError` or `timed_out(e)` (error 000630, "reached its statement or warehouse timeout") (`access.py:687-695`).
 - A probe that timed out counts as readable: the full read is tried, not the fallback (`access.py:1407-1409`; procedure `sql/1_setup.sql:405-406`).
 - A full ACCOUNT_USAGE read that timed out: Direct mode notes the source UNAVAILABLE, since SHOW would be slower still (`access.py:1519-1520`, `1473-1474`); the procedure fails the run (`sql/1_setup.sql:452-454`, `514-515`).
-- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:492`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:4439-4442`).
+- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:492`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:4478-4481`).
 - Message: `timeout_hint()` says how long it ran and whether the app's `STATEMENT_TIMEOUT` or a warehouse / account limit stopped it (`access.py:698-708`; [business_rule:statement_timeout](rules.md)).
 
 ## Lost session or no warehouse
 - `lost(e)`: connection errors, `OperationalError` / `InterfaceError`, errno 606 (no warehouse: every SELECT fails, SHOW still works) or 390111 / 390112 / 390114 (marked "to verify" in the code) (`access.py:679-684`).
 - `live()` and `mine()` raise it after the probe wave instead of minutes of SHOW fallbacks (`access.py:1404-1406`, `856-858`); a part is never kept for it (`cache.py:482-483`).
-- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:241`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:805-823`).
+- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:241`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:810-828`).
 
 ## Paging (server)
-- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:3476-3482`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2473`, `3348-3348`, `3192`).
+- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:3515-3521`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2473`, `3348-3348`, `3192`).
 - `paged(p, rows)`: `offset=` / `limit=` (`PAGE`, at most 1000) for Privileges (`privs`), Access, Held by and Grantees (`server.py:1468-1472`, used at `1288`, `1453`, `1669`, `1897-1900`).
 - `PAGE = 50` (`server.py:79`): the default page size of both `paged()` and `window()`.
-- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:3589`, `3506`, `3544`).
-- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:3930`, `3770`).
-- Tests: `test_paged` (`test_server.py:103-181`), `test_rules_paged` (`test_server.py:1160-1189`), `test_big_lanes` (`test_server.py:237-279`).
+- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:3628`, `3506`, `3544`).
+- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:3969`, `3770`).
+- Tests: `test_paged` (`test_server.py:103-186`), `test_rules_paged` (`test_server.py:1165-1194`), `test_big_lanes` (`test_server.py:242-284`).

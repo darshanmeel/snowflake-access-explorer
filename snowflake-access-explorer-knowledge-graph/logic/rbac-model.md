@@ -58,4 +58,4 @@ flowchart LR
 - Default PUBLIC account privileges `DEFAULT_PUBLIC` are not rule 9 (`access.py:62-64`, `7370`).
 - `builtin=1` shows them: `session(view, sid, builtin)` -> `a.build(d, key, builtin)` (`server.py:327-353`, `server.py:341`).
 - Test: `test_builtin` (`test_access.py:1587`).
-- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2277-2283`, `server.py:2691`, `server.py:2936`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2532-2536`). Tests: `test_builtin_on` (`test_access.py:1651`), `test_builtin_hidden` (`test_server.py:2117`).
+- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2277-2283`, `server.py:2692`, `server.py:2937`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2532-2536`). Tests: `test_builtin_on` (`test_access.py:1651`), `test_builtin_hidden` (`test_server.py:2128`).

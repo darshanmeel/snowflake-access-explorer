@@ -43,8 +43,8 @@ sequenceDiagram
 
 1. Settings resolve once at import: `MODE, SOURCE, WHERE = cache.config()` — server.py:27; objects chosen when `SOURCE=objects` or only `ACCESS_SNAPSHOT` is set; location = `ACCESS_SNAPSHOT` or `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, else ValueError — cache.py:43-56.
 2. Cache key: `KEY` = `shared_data` on Snowflake (one copy per `CACHE_DIR`), `cache.name(SOURCE, where=WHERE)` in fake mode — server.py:29-30, cache.py:59-65.
-3. React fetches the page JSON with `get()` (memoised per URL) — web/src/api/client.ts:53-62; Home: `useApi("home", {view})` — web/src/pages/Home.tsx:76.
-4. `serve(name, params, sid)` opens `session(view, ...)`, calls `ROUTES[name]`, adds `refs` for pages in `WITH_REFS` — server.py:4549-4570, server.py:4513-4519.
+3. React fetches the page JSON with `get()` (memoised per URL) — web/src/api/client.ts:53-62; Home: `useApi("home", {view})` — web/src/pages/Home.tsx:77.
+4. `serve(name, params, sid)` opens `session(view, ...)`, calls `ROUTES[name]`, adds `refs` for pages in `WITH_REFS` — server.py:4588-4609, server.py:4552-4558.
 5. `session("shared")` calls `load_shared(ask=True)` and builds the lookups under `LOCK` with the run as key — server.py:327-353.
 6. `load_shared` answers from memory / `.pkl` at once; else takes `LOAD` without waiting when a page asks (busy -> 409 `shared_loading`) and runs `tracked(KEY, "shared", stages)`: stage 1 `cache.get(KEY, read_shared, disk=MODE=="snowflake")`, stage 2 `built()` (build + rule checks, or the kept rule results); errors become `503 shared_unreadable` — server.py:188-243 ([flows/two-stage-load.md](two-stage-load.md)).
 7. `cache.get`: memory if younger than `TTL` (24 h), else the `.cache/<key>.pkl` file if younger than `CACHE_HOURS`, else `fn()` — cache.py:125-144. Memory TTL — cache.py:30; `CACHE_HOURS` — cache.py:29.
@@ -80,12 +80,12 @@ sequenceDiagram
 ```
 
 14. Buttons: "Rebuild snapshot" (not in fake mode) — web/src/App.tsx:481 -> `refresh("rebuild")` posts `reload {what:"rebuild"}` — web/src/App.tsx:393-397; side "Read Snowflake again" -> `refresh("page")` — web/src/App.tsx:326, web/src/App.tsx:398. After any action `clearCache()` — web/src/App.tsx:381.
-15. `reload("rebuild")`: fake -> "Demo: the CALL runs only on Snowflake"; Snowflake mode -> `refresh("rebuild")`: in a thread `renew()` CALLs `{WHERE}.SP_ACCESS_SNAPSHOT('AUTO')` through `with_query` (objects mode); a non-OK status ends the job with `ok=False` and keeps the copy; OK -> every part read again under `KEY.new`, built, swapped in, compared — server.py:4377-4391, server.py:4394-4449 ([background-refresh.md](background-refresh.md)).
-16. `reload("page")`: fake mode -> `cache.drop(KEY)` ("Reloaded."); Snowflake mode -> `refresh("page")`, the same read again without the CALL — server.py:4386-4391.
+15. `reload("rebuild")`: fake -> "Demo: the CALL runs only on Snowflake"; Snowflake mode -> `refresh("rebuild")`: in a thread `renew()` CALLs `{WHERE}.SP_ACCESS_SNAPSHOT('AUTO')` through `with_query` (objects mode); a non-OK status ends the job with `ok=False` and keeps the copy; OK -> every part read again under `KEY.new`, built, swapped in, compared — server.py:4416-4430, server.py:4433-4488 ([background-refresh.md](background-refresh.md)).
+16. `reload("page")`: fake mode -> `cache.drop(KEY)` ("Reloaded."); Snowflake mode -> `refresh("page")`, the same read again without the CALL — server.py:4425-4430.
 17. `cache.drop`: out of memory, local file set aside as `.old.pkl` so it becomes `.prev.pkl` on the next read — cache.py:190-200, cache.py:90-99.
 18. Procedure (owner's rights): inserts its RUNNING row, then steps back (deletes its row, `SKIPPED`) unless it is the earliest RUNNING run of the last hour (sql/1_setup.sql:1371-1379); fills each table, FAILED deletes this run's rows, OK deletes older runs' rows except those of a run RUNNING for under a day (sql/1_setup.sql:1453-1458) — sql/1_setup.sql:219-225, sql/1_setup.sql:1366-1459.
 18a. Procedure steps in order: history (object use + activity, started first as async jobs), grants, future grants (schema list), users, usage (async), tags, policies, streams, objects (the inventory's OWNERSHIP rows), then it waits for usage, object use and activity — sql/1_setup.sql:1394-1429. Every data set is read at the highest level that answers, ACCOUNT_USAGE, then INFORMATION_SCHEMA, then SHOW (`P_SOURCE = SHOW`: no ACCOUNT_USAGE); the database list is read once per run (`DBS`) — sql/1_setup.sql:420-427 ([read-levels.md](read-levels.md), [object-inventory.md](object-inventory.md)).
-19. Read-only guard: `test_read_only` records every statement and allows only reads plus the `SP_ACCESS_SNAPSHOT` CALL — test_server.py:692.
+19. Read-only guard: `test_read_only` records every statement and allows only reads plus the `SP_ACCESS_SNAPSHOT` CALL — test_server.py:697.
 
 ## Example (FAKE=1, mock query; no Snowflake)
 
@@ -94,7 +94,7 @@ sequenceDiagram
 - `a.snapshot(q, "DB1.SNAP")` with a recording mock serving `a.fake()` sends, in order:
   - `SELECT RUN_ID, FINISHED_AT, SOURCES, NOTES FROM DB1.SNAP.TBL_ACCESS_RUN WHERE STATUS = 'OK' ORDER BY FINISHED_AT DESC LIMIT 1`
   - `SELECT * EXCLUDE (RUN_ID) FROM DB1.SNAP.TBL_ACCESS_GRANT WHERE RUN_ID = 'fake'` … then USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY (`WORKERS` at a time, so the order between them may vary).
-  - A second read with `old=` the first result and the same run: only the `TBL_ACCESS_RUN` query (test_server.test_same_run, test_server.py:738-760).
+  - A second read with `old=` the first result and the same run: only the `TBL_ACCESS_RUN` query (test_server.test_same_run, test_server.py:743-765).
   - Rows: GRANT 809, USER_ROLE 30, USER 27, USAGE 9, TAG 12, POLICY 6, STREAM 1, OBJECT_USE 341, ACTIVITY 581.
 - `GET /api/home?view=shared` (fake): `counts={users:27, roles:85, objects:76, sensitive:5}`, `risks={Critical:0, High:23, Medium:33, Low:12}`, `me.user=ENGINEER_01`.
 - `reload({"what":"rebuild"})` (fake): `{ok: False, message: "Demo: the CALL runs only on Snowflake (not FAKE=1)."}`.
