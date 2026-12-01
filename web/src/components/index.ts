@@ -2,7 +2,7 @@
 import "./styles.css";
 
 export { Graph, type GraphProps } from "./Graph";
-export { Legend } from "./Legend";
+export { Legend, LineageLegend } from "./Legend";
 export { LoadLog } from "./LoadLog";
 export { Combo, type ComboProps } from "./Combo";
 export { DataTable, Pager, type Column, type DataTableProps, type ServerTable } from "./DataTable";

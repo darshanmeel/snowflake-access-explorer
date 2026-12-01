@@ -6947,6 +6947,48 @@ def bare_cols(obj):
     return left or None
 
 
+def lineage_sql(obj):
+    """Worksheet SQL behind An object > Lineage for obj: what it is built from (every level) and what is built on it
+    (OBJECT_DEPENDENCIES), and the copies into or out of it (ACCESS_HISTORY writes, ACTIVITY_DAYS). Read-only; the
+    app shows it and never runs it."""
+    o = obj.replace("'", "''")
+    name = lambda p: f"{p}_DATABASE || '.' || {p}_SCHEMA || '.' || {p}_OBJECT_NAME"
+    return f"""-- Lineage of one object. Read-only; needs SNOWFLAKE.ACCOUNT_USAGE (copies: Enterprise edition).
+SET OBJ = '{o}';
+SET DAYS = {ACTIVITY_DAYS};
+
+-- 1. Built from, every level: a view on a view on a table (OBJECT_DEPENDENCIES, up to 3 hours behind)
+WITH RECURSIVE D AS (
+    SELECT DISTINCT {name("REFERENCING")} AS OBJECT_NAME, {name("REFERENCED")} AS BUILT_FROM,
+           REFERENCED_OBJECT_DOMAIN AS BUILT_FROM_TYPE
+    FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES),
+UP (LVL, OBJECT_NAME, BUILT_FROM, BUILT_FROM_TYPE) AS (
+    SELECT 1, OBJECT_NAME, BUILT_FROM, BUILT_FROM_TYPE FROM D WHERE OBJECT_NAME = $OBJ
+    UNION ALL
+    SELECT UP.LVL + 1, D.OBJECT_NAME, D.BUILT_FROM, D.BUILT_FROM_TYPE FROM D JOIN UP ON D.OBJECT_NAME = UP.BUILT_FROM
+    WHERE UP.LVL < 20)
+SELECT DISTINCT LVL, OBJECT_NAME, BUILT_FROM, BUILT_FROM_TYPE FROM UP ORDER BY LVL, OBJECT_NAME;
+
+-- 2. Built on it, one level (swap the names in 1 for every level)
+SELECT DISTINCT {name("REFERENCING")} AS OBJECT_NAME, REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE
+FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES WHERE {name("REFERENCED")} = $OBJ;
+
+-- 3. Copies into or out of it: writes (COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE) that read one object and wrote another
+WITH M AS (
+    SELECT H.QUERY_ID, H.QUERY_START_TIME, S.VALUE:"objectName"::STRING AS COPIED_FROM, T.VALUE:"objectName"::STRING AS COPIED_TO
+    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) T,
+         LATERAL FLATTEN(H.DIRECT_OBJECTS_ACCESSED) S
+    WHERE H.QUERY_START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
+      AND S.VALUE:"objectName"::STRING <> T.VALUE:"objectName"::STRING)
+SELECT M.COPIED_FROM, M.COPIED_TO, Q.QUERY_TYPE, Q.ROLE_NAME, COUNT(DISTINCT M.QUERY_ID) AS QUERIES,
+       MAX(M.QUERY_START_TIME) AS LAST_RUN
+FROM M JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY Q ON Q.QUERY_ID = M.QUERY_ID
+     AND Q.START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
+WHERE $OBJ IN (M.COPIED_FROM, M.COPIED_TO)
+GROUP BY 1, 2, 3, 4 ORDER BY LAST_RUN DESC;
+"""
+
+
 def lineage(obj):
     """An object's lineage: dict(ok, reason (dep_state: defined hops), copies (act_state: copied hops read), days,
     up (lineage_tree), down, exposed [dict(object (sensitive,

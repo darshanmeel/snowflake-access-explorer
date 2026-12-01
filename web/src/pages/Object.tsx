@@ -2,8 +2,9 @@
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
+import { download as saveText, toCsv } from "../components/table";
 import type { Lineage, LineageNode, ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, Graph, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
 import { ActivityTab, UseLine } from "./Activity";
@@ -114,7 +115,7 @@ function Who({ d }: { d: WhoPage }) {
             {tags.length > 3 ? <>{all ? tags : tags.slice(0, 3)}<button type="button" className="ae-otag" onClick={() => setAll(!all)}>{all ? "show less" : `+${tags.length - 3} more`}</button></> : tags}
           </div>
         </div>
-        {csvOn && <button type="button" className="ae-btn" onClick={save}>Export CSV</button>}
+        {csvOn && show !== "lineage" && <button type="button" className="ae-btn" onClick={save}>Export CSV</button>}
       </div>
     </>
   );
@@ -193,30 +194,40 @@ function ExposedNote({ ln }: { ln: Lineage }) {
 /** What the object is built from, down to the base tables, and what is built on it (OBJECT_DEPENDENCIES). */
 function LineageTab({ ln }: { ln: Lineage }) {
   const c = useApp();
+  const csvOn = useCsv();
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
   if (!ln.ok && !up && !down) return <EmptyState title="No lineage in this data">{ln.reason}</EmptyState>;
+  const g = ln.graph;
+  const hops: string[][] = [];
+  const walk = (p: LineageNode, back: boolean) => p.children.forEach((x) => {
+    const [f, t] = back ? [x, p] : [p, x];
+    hops.push([f.name, f.type ?? "", t.name, t.type ?? "", [...(x.defined ? ["defined"] : []), ...(x.copy?.types ?? [])].join(" + "),
+      x.copy ? String(x.copy.queries) : "", x.copy?.last ?? "", x.copy?.roles.join(", ") ?? ""]);
+    if (!x.cycle && !x.seen) walk(x, back);
+  });
+  walk(ln.up, true);
+  walk(ln.down, false);
+  const csv = () => saveText(`${ln.up.name.split(".").pop()}_lineage.csv`,
+    toCsv(["From", "From type", "To", "To type", "How", "Queries", "Last run", "Roles"], hops));
   return (
     <>
-      {!ln.ok && <Banner tone="warn" title="Only copied hops: view and table definitions were not read">{ln.reason}</Banner>}
-      {ln.exposed.map((x) => (
-        <Banner key={x.object} tone={x.users || x.roles.length ? "bad" : "info"} title={x.users
-          ? `${x.users === 1 ? "1 reader" : `${x.users} readers`} see sensitive ${x.object} only through this object`
-          : x.roles.length ? `${plural(x.roles.length, "role")} can read sensitive ${x.object} only through this object (no person holds ${x.roles.length === 1 ? "it" : "them"} yet)`
-          : `Built on sensitive ${x.object}; every reader can read it directly too`}>
-          <p>{x.columns.length ? `In clear: ${x.columns.join(", ")}. ` : "The whole object is tagged sensitive. "}
-            {x.chain.length > 2 && `Through ${x.chain.slice(1, -1).join(" → ")}. `}
-            A view runs with its owner's rights: its readers need no grant on the objects below it.</p>
+      {!ln.ok && <Banner tone="warn" title="Copies only: view definitions not read">{ln.reason}</Banner>}
+      {ln.exposed.filter((x) => x.users || x.roles.length).map((x) => (
+        <Banner key={x.object} tone="bad" title={`${x.users ? plural(x.users, "reader") : plural(x.roles.length, "role")} see sensitive ${x.object} only through this object`}>
+          <p>{x.columns.length ? `In clear: ${x.columns.join(", ")}.` : "Whole object tagged sensitive."} A view runs with its owner's rights.</p>
           {x.users > 0 && <NameList items={x.names} max={5} onOpen={(u) => c.nav("access", { user: u })} />}
-          {x.users > x.names.length && <p className="ae-muted">and {x.users - x.names.length} more</p>}
-          {x.roles.length > 0 && <>Roles (rule 30):<NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} /></>}
+          {x.roles.length > 0 && <NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} />}
         </Banner>
       ))}
-      {ln.graph && <Card title="Lineage" sub={`${plural(up, "object")} before it, ${plural(down, "object")} built on it, every level from the stages on the left`}>
-        <p className="ae-graph-hintbar">Dashed grey line: defined (a view, dynamic table or stream reads it). Thick blue line: copied by a write. Hover a line for the statement, click a box to open it.</p>
-        <Graph graph={ln.graph} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+      {g && <Card title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it`} sql={ln.sql}
+        right={csvOn ? <button type="button" className="ae-btn" onClick={csv}>Export CSV</button> : undefined}>
+        <Graph graph={g} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <LineageLegend graph={g} theme={c.theme} />
+        <details className="ae-muted"><summary>Where this comes from</summary>
+          <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days{ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
+        </details>
       </Card>}
-      <p className="ae-muted">Defined: a view, dynamic table or stream reads it (OBJECT_DEPENDENCIES, up to 3 hours behind). Copied: a COPY INTO, CREATE TABLE AS, INSERT, MERGE or UPDATE wrote it from the other object in the last {ln.days} days (ACCESS_HISTORY){ln.copies ? "" : ", not read in this data"}. Objects reached only through a function or a procedure's separate queries are not linked.</p>
     </>
   );
 }

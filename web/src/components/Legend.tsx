@@ -1,6 +1,6 @@
 // Legend for a lane graph: box kinds, line styles, marks. Always drawn next to a graph.
 import type { Graph } from "../api/types";
-import { EDGE, KIND_LABEL, PCLASS, TOKENS, edgeColor, kindStyle, type ThemeName } from "./theme";
+import { EDGE, KIND_LABEL, OTYPE, PCLASS, TOKENS, edgeColor, kindStyle, type ThemeName } from "./theme";
 import { GROUP_KINDS } from "./graphs";
 
 const MARK_LABEL: Record<string, string> = { sensitive: "Sensitive", disabled: "Disabled user", bad: "Admin / finding", stack: "Stacked: same path" };
@@ -46,6 +46,25 @@ export function Legend({ legend, theme = "light", severities }: { legend: Graph[
         </span>
       ))}
       {sevs.length > 0 && <span className="ae-legend-item">{sevs.map((v) => <span key={v} className={`ae-sevpill ae-sev-${v}`}>{v}</span>)} rules broken (click opens them)</span>}
+    </div>
+  );
+}
+
+/** The lineage graph's legend: a box per object type drawn, the two kinds of hop, the sensitive mark. */
+export function LineageLegend({ graph, theme = "light" }: { graph: Graph; theme?: ThemeName }) {
+  const t = TOKENS[theme];
+  const types = [...new Set(graph.nodes.map((n) => n.type ?? "OBJECT"))].sort();
+  const has = (c: string) => graph.edges.some((e) => e.cls === c);
+  return (
+    <div className="ae-legend" style={{ color: t.muted }}>
+      {types.map((ty) => {
+        const [bg, border] = OTYPE[theme][ty] ?? [kindStyle(t, "object").bg, kindStyle(t, "object").border];
+        return <span key={ty} className="ae-legend-item"><span className="ae-swatch" style={{ background: bg, borderColor: border, borderStyle: "solid", borderWidth: 1.5, borderRadius: "6px / 5px" }} />{ty.toLowerCase()}</span>;
+      })}
+      {has("use") && <EdgeSample cls="use" label="defined: a view, dynamic table or stream reads it" theme={theme} />}
+      {has("write") && <EdgeSample cls="write" label="copied by a write (hover for the statement)" theme={theme} />}
+      {graph.nodes.some((n) => n.marks.includes("sensitive")) && <span className="ae-legend-item">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={t.bad_ink} strokeWidth="2.4" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>{MARK_LABEL.sensitive ?? "sensitive"}</span>}
     </div>
   );
 }

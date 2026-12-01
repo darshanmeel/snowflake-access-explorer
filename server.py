@@ -2603,7 +2603,7 @@ def who_data(o, view):
 def lineage_of(o):
     """a.lineage(o) plus graph: its trees drawn like the role graphs (lineage_graph)."""
     ln = a.lineage(o)
-    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]))
+    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]), sql=a.lineage_sql(o))
 
 
 def lineage_graph(o, up, down):
@@ -2649,7 +2649,7 @@ def lineage_graph(o, up, down):
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
     nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
     return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
-                f"what is built on it on the right", level="object", note=None, full=True, selected=o,
+                f"what is built on it on the right", level="lineage", note=None, full=True, selected=o,
                 lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)], nodes=nodes,
                 edges=[edge(s_, d_, x) for (s_, d_), x in hops.items()], groups={}, src=None, focus=None,
                 legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))

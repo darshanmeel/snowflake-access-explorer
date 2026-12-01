@@ -19,6 +19,13 @@ TOKENS = {
     "dark": {"bg": "#06151F", "side": "#0A2E45", "panel": "#0C2130", "sunk": "#122B3C", "line": "#21425A", "line_strong": "#335A75", "ink": "#E6F1F7", "ink2": "#C5D8E3", "muted": "#9DB6C5", "accent": "#29B5E8", "accent_ink": "#A6E2F7", "accent_soft": "#114059", "edge": "#56748A", "warn_bg": "#2A2015", "warn_ink": "#F7B267", "warn_bd": "#5A3D1C", "bad_bg": "#3A1A18", "bad_ink": "#FF9B8F", "bad_bd": "#6A2A24", "ok_bg": "#16301E", "ok_ink": "#8FD3A1", "ok_bd": "#2D5235", "low_bg": "#18303F", "low_ink": "#9DB6C5", "low_bd": "#335A75", "e_read": "#4FB3DA", "e_write": "#29B5E8", "e_own": "#A6E2F7", "e_use": "#7B93A3", "e_manage": "#D5F1FB", "lvl_names_bg": "#18303F", "lvl_names_ink": "#9DB6C5", "lvl_read_bg": "#114059", "lvl_read_ink": "#A6E2F7", "lvl_change_bg": "#1B6F98", "lvl_change_ink": "#EAF8FE", "lvl_own_bg": "#29B5E8", "lvl_own_ink": "#04202F", "lvl_admin_bg": "#A6E2F7", "lvl_admin_ink": "#06263A", "sens_bg": "#3A2612", "sens_ink": "#F7B267",
         "kind": _kinds([("#0C2130", "#C5D8E3", "#E6F1F7"), ("#0F3A54", "#29B5E8", "#D5F1FB"), ("#35271A", "#C5926A", "#F1DCC5"), ("#352913", "#D7A443", "#F3DDAE"), ("#1D232C", "#93A6C0", "#DCE4EE"), ("#3A1B18", "#E27A6B", "#F6C3BA"), ("#18303F", "#7B93A3", "#E6F1F7")])},
 }
+# object boxes coloured by type in the lineage graph: (background, border, text); the same in web/src/components/theme.ts
+OTYPE = {"light": {"TABLE": ("#EDF3F7", "#4C6473", "#0B1F2C"), "VIEW": ("#E7F4EA", "#2F7D46", "#123B20"), "MATERIALIZED VIEW": ("#E7F4EA", "#2F7D46", "#123B20"),
+             "DYNAMIC TABLE": ("#FBF6DC", "#8F7A12", "#3F3606"), "EXTERNAL TABLE": ("#FBEAF1", "#A3416B", "#4A1730"),
+             "STAGE": ("#F1ECFA", "#6B4FA3", "#2A1D45"), "STREAM": ("#E3F6F4", "#1F7A70", "#0D3A35")},
+         "dark": {"TABLE": ("#18303F", "#7B93A3", "#E6F1F7"), "VIEW": ("#16301E", "#5FB079", "#DDF2E3"), "MATERIALIZED VIEW": ("#16301E", "#5FB079", "#DDF2E3"),
+             "DYNAMIC TABLE": ("#2B2A14", "#C9B54A", "#F3EBC2"), "EXTERNAL TABLE": ("#3A1B2A", "#D7779F", "#F6D0E0"),
+             "STAGE": ("#261D3A", "#9F85D6", "#E7DEF7"), "STREAM": ("#11302D", "#4FB8AC", "#D6F2EE")}}
 PCLASS = {"read": "Read", "write": "Write", "own": "Own", "use": "Use", "manage": "Manage", "admin": "Account",
           "inherit": "Inherits", "also": "Also deeper"}
 # object type -> (glyph, label) shown next to object names (text glyphs, no emoji)

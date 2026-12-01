@@ -168,6 +168,8 @@ def test_paged():
     assert hop[("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER")]["privs"] == ["MERGE"] and "MERGE copied" in hop[
         ("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER")]["tip"]
     assert hop[("SALES.CORE.TBL_CUSTOMER", "SALES.MART.VW_CUSTOMER")]["cls"] == "use"
+    assert g["level"] == "lineage" and "SET OBJ = 'SALES.CORE.TBL_CUSTOMER';" in w["lineage"]["sql"]  # its own SQL, not the access queries
+    assert "OBJECT_DEPENDENCIES" in w["lineage"]["sql"] and "ACCESS_HISTORY" in w["lineage"]["sql"]
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
     ck = js("/api/check?name=SVC_DEPLOY&obj=SALES.CORE.TBL_CUSTOMER")

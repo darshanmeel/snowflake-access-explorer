@@ -140,7 +140,7 @@ export interface FocusAccess { type: string; people: number; roles: number; leve
 export interface Graph {
   title: string;
   header: string;
-  level: "object" | "schema" | "database" | "type" | "summary";
+  level: "object" | "schema" | "database" | "type" | "summary" | "lineage"; // lineage: object boxes coloured by type
   note: string | null;
   full: boolean;
   selected: string | null;
@@ -1254,6 +1254,7 @@ export interface LineageNode {
 export interface Lineage {
   ok: boolean; reason: string | null; copies: boolean; days: number; up: LineageNode; down: LineageNode;
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
+  sql: string; // the worksheet SQL behind it (the card's </> mark)
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 
