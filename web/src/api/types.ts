@@ -1229,12 +1229,24 @@ export interface WhoPage {
     runs: { warehouse: string | null; pool: string | null; runtime: string | null; source: string | null; main_file: string | null; missing: string[] } | null;
   } | null;
   used: { days: number; total: number; users: number; rows: UsedRow[] } | null; // used it, no grant reaches them; never in people or counts; null: not read
+  lineage: Lineage | null; // null for the admin preset
   roles: WhoRole[];
   groups: { level: ObjLevel; privileges: string[]; route: string[]; blocked?: string | null; names: string[]; off: number; queries: number }[];
   counts: { levels: Record<ObjLevel, number>; blocked: number; people: number; admin_only: number; roles: number; disabled: number; dormant: number; states: Partial<Record<WhoState, number>> };
   columns: WhoColumn[];
   default_user: string | null;
   refs: Refs;
+}
+
+/** One object in a lineage tree (OBJECT_DEPENDENCIES): known = in this data; cycle = back to an object on its own
+ * chain; seen = drawn above already, so no children again; more = children past the cap. */
+export interface LineageNode { name: string; type: string | null; known: boolean; sensitive: boolean; cycle: boolean; seen: boolean; children: LineageNode[]; more: number }
+
+/** What an object is built from (up) and what is built on it (down); exposed: sensitive objects below it with data in
+ * clear, and how many of its readers can't read them (rule 30). ok false: not read, reason says why. */
+export interface Lineage {
+  ok: boolean; reason: string | null; up: LineageNode; down: LineageNode;
+  exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
 }
 
 // ---------- screen 4: access graph (GET /api/map?table=|role=|user=&same=1&admin=1) ----------

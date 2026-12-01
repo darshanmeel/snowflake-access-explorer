@@ -13,7 +13,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   data; skipped with a note without duckdb, which is in both requirements files); in memory until read again. Inside Snowflake (SiS) memory only, no disk. Data needs no real time: the UI shows
   "Data from <time>" and a refresh (Read Snowflake again) that reads again.
 - The app reads only the `TBL_ACCESS_` snapshot tables in the shared view. `SP_ACCESS_SNAPSHOT` (sql/1_setup.sql) fills them from
-  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY` are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
+  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, and OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
 - `SOURCE=direct|objects` (default direct; `objects` if only `ACCESS_SNAPSHOT` is set; objects location = `ACCESS_SNAPSHOT` or
   `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, else an error; `cache.config()`). Fake data only with `FAKE=1` (`run.py --fake`);
   tests set it themselves.
@@ -105,7 +105,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
 - Short names, comments only for the non-obvious "why", no extra error handling or logging.
 
 ## Verify before saying done
-- `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` lists all 29 rules (each has a finding on the fake data):
+- `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` lists all 30 rules (each has a finding on the fake data):
   1 technical role on user/group · 2 direct privilege on functional · 3 READ direct + inherited · 4 OWNER on consumer ·
   5 admin role on person · 6 sensitive column unmasked · 7 dormant/disabled reads sensitive · 8 disabled holds roles ·
   9 PUBLIC grant · 10 person writes sensitive · 11 sensitive via group role · 12 admin default role · 13 orphan role ·
@@ -113,7 +113,8 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   18 unusual privilege set · 19 EXECUTE TASK on person/consumer · 20 task OPERATE outside owner/build ·
   21 warehouse MODIFY/OPERATE outside owner/build · 22 stream on sensitive table without table read ·
   23 schema CREATE on read-only role · 24 person changed a table · 25 service user from an interactive client ·
-  26 admin role used on data · 27 first access in 7 days · 28 unusual daily volume (24-28 from `TBL_ACCESS_ACTIVITY`) · 29 Streamlit app shows its owner's sensitive data.
+  26 admin role used on data · 27 first access in 7 days · 28 unusual daily volume (24-28 from `TBL_ACCESS_ACTIVITY`) · 29 Streamlit app shows its owner's sensitive data ·
+  30 view on sensitive data readable without the data (`TBL_ACCESS_DEPENDENCY`).
 - `python test_access.py` and `python test_sql.py` green (test_access runs every `test_` function, reports all failures,
   reruns itself with `ROLE_PREFIXES=ZF_,ZT_`; `PERF_SCALE` / `PERF=0` for test_perf). Test packages: `requirements-dev.txt`.
 - Spot-check paths: a user via a group role, a role reached through 2 paths, an admin holder.

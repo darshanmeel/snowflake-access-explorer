@@ -2,7 +2,7 @@
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
-import type { ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
+import type { Lineage, LineageNode, ListItem, MatrixRow, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
 import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
@@ -57,9 +57,11 @@ function Who({ d }: { d: WhoPage }) {
   const [all, setAll] = useState(false);
   const sh = c.params.show, pp = c.params.part;
   const cols = !admin && (d.columns.length > 0 || o.sensitive);
+  const ln = d.lineage, built = /VIEW|STREAM|DYNAMIC/.test(o.type); // a view's tab says why when the data has no lineage
+  const lin = !!ln && (ln.up.children.length > 0 || ln.down.children.length > 0 || (!ln.ok && built));
   // old links: show=who is People by level; part=users|who (People) and sens|sees (Columns) without a show
   const show = sh === "who" || sh === "people" ? "people" : sh === "columns" && cols ? "columns"
-    : (sh === "history" || sh === "activity") && !admin ? sh
+    : (sh === "history" || sh === "activity") && !admin ? sh : sh === "lineage" && lin ? sh
     : !sh && cols && (pp === "sens" || pp === "sees") ? "columns" : !sh && !admin && (pp === "who" || pp === "users") ? "people" : "detail"; // the graph first
   const part = show === "people" ? (!admin && (pp === "who" || pp === "users") ? pp : "level") : show === "columns" ? (pp === "sees" ? "sees" : "sens") : "summary";
   const save = () => saveCsv("who.csv", { view: c.view, builtin: c.params.builtin, ...(admin ? { preset: "admin" } : { name: o.id }) }, `${o.id ?? "admin_roles"}_who.csv`);
@@ -84,6 +86,7 @@ function Who({ d }: { d: WhoPage }) {
         { key: "detail", label: admin ? "Admin holders table" : "Graph & trace" },
         { key: "people", label: "Who", count: d.counts.people },
         ...(cols ? [{ key: "columns", label: "Columns" }] : []),
+        ...(lin ? [{ key: "lineage", label: "Lineage" }] : []),
         ...(admin ? [] : [{ key: "activity", label: "Activity" }, { key: "history", label: "History" }]),
       ]} />
       {show === "detail" && (admin ? <AdminDetail /> : <><Detail id={o.id ?? ""} part="summary" /><List d={d} only="trace" /><Answer d={d} /></>)}
@@ -98,6 +101,8 @@ function Who({ d }: { d: WhoPage }) {
         {part === "sens" && d.columns.length > 0 && <Fold label="How many see each column"><ColumnsCard d={d} /></Fold>}
         {d.by_role && lvl2([{ key: "sens", label: "Per column" }, { key: "sees", label: "By role" }], "sens")}
       </>}
+      {show === "detail" && ln && <ExposedNote ln={ln} />}
+      {show === "lineage" && ln && <LineageTab ln={ln} />}
       {show === "activity" && <ActivityTab what="object" name={o.id ?? ""} user={c.params.as} />}
       {show === "history" && <ChangeFeed subject={o.id ?? ""} />}
       {(show === "people" || show === "detail") && <Risks list={d.risks} />}
@@ -168,6 +173,74 @@ function AppNote({ app }: { app: NonNullable<WhoPage["app"]> }) {
       ...(run?.source || run?.main_file ? [`Source: ${[run.source, run.main_file].filter(Boolean).join(" · ")}${run.runtime ? ` (${run.runtime})` : ""}.`] : []),
       ].map((l, i) => <li key={i}>{l}</li>)}</ul></details>
     </Banner>
+  );
+}
+
+/** Sensitive data below this object that some of its readers can't read themselves (rule 30), on the first tab. */
+function ExposedNote({ ln }: { ln: Lineage }) {
+  const c = useApp();
+  const hit = ln.exposed.filter((x) => x.users > 0 || x.roles.length > 0);
+  if (!hit.length) return null;
+  const n = Math.max(...hit.map((x) => x.users)), r = Math.max(...hit.map((x) => x.roles.length));
+  return (
+    <Banner tone="bad" title={`Built on sensitive data ${n ? (n === 1 ? "1 of its readers" : `${n} of its readers`) : (r === 1 ? "1 role that reads it" : `${r} roles that read it`)} can't read directly`}>
+      <p>A view runs with its owner's rights, so they see what it selects from {hit.length === 1 ? hit[0].object : `${hit.length} sensitive objects`}.{" "}
+        <button type="button" className="ae-link" onClick={() => c.set({ show: "lineage", part: null })}>Lineage →</button></p>
+    </Banner>
+  );
+}
+
+/** What the object is built from, down to the base tables, and what is built on it (OBJECT_DEPENDENCIES). */
+function LineageTab({ ln }: { ln: Lineage }) {
+  const c = useApp();
+  if (!ln.ok) return <EmptyState title="No lineage in this data">{ln.reason}</EmptyState>;
+  const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
+  const up = count(ln.up), down = count(ln.down);
+  return (
+    <>
+      {ln.exposed.map((x) => (
+        <Banner key={x.object} tone={x.users || x.roles.length ? "bad" : "info"} title={x.users
+          ? `${x.users === 1 ? "1 reader" : `${x.users} readers`} see sensitive ${x.object} only through this object`
+          : x.roles.length ? `${plural(x.roles.length, "role")} can read sensitive ${x.object} only through this object (no person holds ${x.roles.length === 1 ? "it" : "them"} yet)`
+          : `Built on sensitive ${x.object}; every reader can read it directly too`}>
+          <p>{x.columns.length ? `In clear: ${x.columns.join(", ")}. ` : "The whole object is tagged sensitive. "}
+            {x.chain.length > 2 && `Through ${x.chain.slice(1, -1).join(" → ")}. `}
+            A view runs with its owner's rights: its readers need no grant on the objects below it.</p>
+          {x.users > 0 && <NameList items={x.names} max={5} onOpen={(u) => c.nav("access", { user: u })} />}
+          {x.users > x.names.length && <p className="ae-muted">and {x.users - x.names.length} more</p>}
+          {x.roles.length > 0 && <>Roles (rule 30):<NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} /></>}
+        </Banner>
+      ))}
+      <Card title="Built from" sub={up ? `${plural(up, "object")} below it, down to the base tables` : "Nothing: it reads no other object"}>
+        {up > 0 && <Tree n={ln.up} />}
+      </Card>
+      <Card title="Used by" sub={down ? `${plural(down, "object")} built on it` : "Nothing is built on it"}>
+        {down > 0 && <Tree n={ln.down} />}
+      </Card>
+      <p className="ae-muted">From SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES, up to 3 hours behind. Objects reached through a function, or copied with CREATE TABLE AS or INSERT, are not listed.</p>
+    </>
+  );
+}
+
+function Tree({ n }: { n: LineageNode }) {
+  return <ul className="ae-tree">{n.children.map((x, i) => <TreeRow key={`${x.name}-${i}`} x={x} />)}{n.more > 0 && <li className="ae-muted">+{n.more} more</li>}</ul>;
+}
+
+function TreeRow({ x }: { x: LineageNode }) {
+  const c = useApp();
+  return (
+    <li>
+      <span className="ae-tree-row">
+        {x.known ? <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: x.name })}>{x.name}</button>
+          : <span className="ae-mono ae-muted ae-wrap" title="Not in this data: dropped, in a share, or not visible to the snapshot's role">{x.name}</span>}
+        {x.type && <span className="ae-otag">{x.type.toLowerCase()}</span>}
+        {x.sensitive && <span className="ae-otag ae-sens-tag">Sensitive</span>}
+        {!x.known && <span className="ae-muted">not in this data</span>}
+        {x.cycle && <span className="ae-muted">↺ back to an object above</span>}
+        {x.seen && <span className="ae-muted">shown above</span>}
+      </span>
+      {x.children.length > 0 || x.more > 0 ? <Tree n={x} /> : null}
+    </li>
   );
 }
 

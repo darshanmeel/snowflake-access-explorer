@@ -275,8 +275,8 @@ def test_rules():
     # old 9 findings for rules 1-5, + F_MARKETING READ inside WRITE (3) and OPS_01 holding SYSADMIN (5)
     assert n == {"1": 2, "2": 2, "3": 3, "4": 1, "5": 3, "6": 3, "7": 4, "8": 1, "9": 1, "10": 17, "11": 2, "12": 1,
                  "13": 1, "14": 1, "15": 1, "16": 3, "17": 4, "18": 3, "19": 2, "20": 1, "21": 1, "22": 1, "23": 4,
-                 "24": 1, "25": 1, "26": 1, "27": 1, "28": 1, "29": 1}
-    assert set(a.SEVERITY) == set(a.RULES) == {str(i) for i in range(1, 30)}
+                 "24": 1, "25": 1, "26": 1, "27": 1, "28": 1, "29": 1, "30": 1}
+    assert set(a.SEVERITY) == set(a.RULES) == {str(i) for i in range(1, 31)}
     assert all(x["severity"] == a.SEVERITY[x["num"]] for x in rows)  # no rule 5 / 9 finding is Critical in the fake data
     assert {x["num"] for x in rows if x["severity"] == "Critical"} == {"7", "26"}
     assert a.BUILD == [F + "DEPLOY"] or "BUILD_ROLES" in os.environ
@@ -468,7 +468,7 @@ def fake_snowflake(d, au, info=False):
                 return [{k: v for k, v in x.items() if k != "USER_NAME"} for x in d["USER"] if x["USER_NAME"] == me[1]]
             for view, rows in (("GRANTS_TO_USERS", d["USER_ROLE"]), ("USERS", d["USER"]),
                                ("QUERY_HISTORY", d["USAGE"]), ("TAG_REFERENCES", d["TAG"]), ("POLICY_REFERENCES", d["POLICY"]),
-                               ("ACCESS_HISTORY", d["OBJECT_USE"])):
+                               ("ACCESS_HISTORY", d["OBJECT_USE"]), ("OBJECT_DEPENDENCIES", d["DEPENDENCY"])):
                 if f"ACCOUNT_USAGE.{view} " in s + " ":
                     return [dict(x) for x in rows]
             raise AssertionError(s)
@@ -626,6 +626,40 @@ def test_timeout():
         a.STATEMENT_TIMEOUT = old
 
 
+def test_lineage():
+    """OBJECT_DEPENDENCIES: a view on a view on a table as a tree both ways, a dropped view left out, a table this data
+    lacks kept and marked, a cycle cut; rule 30 flags a reader of a view on sensitive data who can't read the table,
+    not one whose sensitive columns are all masked; an older setup without the table says so."""
+    d = a.fake()
+    a.build(d)
+    up = a.lineage("HR.PAYROLL.VW_PAY_YEAR")["up"]
+    assert [x["name"] for x in up["children"]] == ["HR.PAYROLL.VW_PAY_MONTH"]
+    assert [x["name"] for x in up["children"][0]["children"]] == ["HR.PAYROLL.TBL_PAY_00"]
+    down = a.lineage("SALES.CORE.TBL_CUSTOMER")["down"]
+    assert [x["name"] for x in down["children"]] == ["SALES.MART.VW_CUSTOMER", "SALES.PIPELINE.STR_CUSTOMER"]  # VW_GONE: dropped
+    fx = next(x for x in a.lineage("FINANCE.REPORT.VW_REVENUE_MONTHLY")["up"]["children"] if x["name"] == "FINANCE.REF.TBL_FX_RATE")
+    assert not fx["known"] and fx["type"] == "TABLE"
+    x = a.lineage("SALES.MART.VW_CUSTOMER")["exposed"]
+    assert [(e["object"], e["columns"]) for e in x] == [("SALES.CORE.TBL_CUSTOMER", ["BIRTH_DATE", "PHONE"])], x
+    f = [c for c in a.checks() if c[0] == "30"]
+    assert f == [("30", a.RULES["30"][0], F + "LEGACY_REPORTING", "reads SALES.MART.VW_CUSTOMER, built on sensitive "
+                  "SALES.CORE.TBL_CUSTOMER, but cannot read SALES.CORE.TBL_CUSTOMER (in clear: BIRTH_DATE, PHONE)",
+                  [F + "LEGACY_REPORTING", T + "SALES_MART_READ", "SALES.MART.VW_CUSTOMER"])], f
+    loop = dict(d, DEPENDENCY=d["DEPENDENCY"] + [dict(OBJECT_NAME="HR.PAYROLL.VW_PAY_MONTH", OBJECT_TYPE="VIEW",
+                REFERENCED_NAME="HR.PAYROLL.VW_PAY_YEAR", REFERENCED_TYPE="VIEW", DEPENDENCY_TYPE="BY_NAME")])
+    a.build(loop)
+    m = a.lineage("HR.PAYROLL.VW_PAY_YEAR")["up"]["children"][0]
+    assert [(x["name"], x["cycle"]) for x in m["children"]] == [("HR.PAYROLL.TBL_PAY_00", False), ("HR.PAYROLL.VW_PAY_YEAR", True)]
+    masked = dict(d, POLICY=d["POLICY"] + [dict(POLICY_NAME="P.M", POLICY_KIND="MASKING_POLICY", OBJECT_NAME="SALES.CORE.TBL_CUSTOMER",
+                  COLUMN_NAME=c, ARG_COLUMNS=None, TAG_NAME=None, POLICY_BODY="'***'") for c in ("BIRTH_DATE", "PHONE")])
+    a.build(masked)
+    assert not [c for c in a.checks() if c[0] == "30"] and not a.lineage("SALES.MART.VW_CUSTOMER")["exposed"]
+    a.build(dict(d, DEPENDENCY=None))
+    ok, why = a.dep_state()
+    assert not ok and "TBL_ACCESS_DEPENDENCY" in why and not a.lineage("SALES.MART.VW_CUSTOMER")["up"]["children"]
+    a.build(d)
+
+
 def test_live():
     """live() without ACCOUNT_USAGE (SHOW fallback) and with it gives the same lookups as the data it read; writes nothing."""
     d = a.fake()
@@ -657,8 +691,10 @@ def test_live():
         if not au:  # tags and policies: per-object INFORMATION_SCHEMA, every object skipped here, the run still loads
             assert src["tags"] == src["policies"] == "INFORMATION_SCHEMA" and "skipped" in s["run"]["NOTES"]["tags"]
             assert src["usage"] == "UNAVAILABLE" and s["STREAM"] == d["STREAM"]
+            assert src["dependencies"] == "UNAVAILABLE" and s["DEPENDENCY"] == []
         else:
             assert s["TAG"] == d["TAG"] and s["POLICY"] == d["POLICY"] and s["USAGE"] == d["USAGE"]
+            assert s["DEPENDENCY"] == d["DEPENDENCY"] and src["dependencies"] == "ACCOUNT_USAGE"
             assert s["OBJECT_USE"] == d["OBJECT_USE"] and src["object_use"] == "ACCOUNT_USAGE"
             assert s["ACTIVITY"] == d["ACTIVITY"] and src["activity"] == "ACCOUNT_USAGE"
             sql = next(c for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)
@@ -1100,7 +1136,7 @@ def test_none_fuzz():
     a.build(d)
     assert a.run["SOURCES"]["streams"] == "UNAVAILABLE" and not a.streams
     a.build(a.fake())
-    assert len({c[0] for c in a.checks()}) == 29  # good data: every rule as before
+    assert len({c[0] for c in a.checks()}) == 30  # good data: every rule as before
 
 
 def test_pages():
@@ -2706,7 +2742,7 @@ def test_twin():
     assert twin.twin(s) == twin.twin(s)
     a.build(twin.twin(s))
     got = {c[0] for c in a.checks()}
-    assert got == {str(i) for i in range(1, 30)}, sorted(set(map(str, range(1, 30))) - got, key=int)
+    assert got == {str(i) for i in range(1, 31)}, sorted(set(map(str, range(1, 31))) - got, key=int)
     for n, want in ((len(a.users), twin.USERS), (len(a.roles), 4237), (len(a.objects), twin.OBJECTS)):
         assert abs(n - want * s) <= 0.3 * want * s, (n, want * s)
 

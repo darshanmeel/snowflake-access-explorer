@@ -27,6 +27,7 @@ COLS = {
     "OBJECT_USE": "USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED",
     "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP",
     "APP": "APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE",
+    "DEPENDENCY": "OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE, DEPENDENCY_TYPE",
 }
 
 
@@ -582,6 +583,27 @@ def test_apps():
     assert sorted(sent) == ['DESCRIBE STREAMLIT "D"."S"."APP"', 'DESCRIBE STREAMLIT "D"."S"."BAD"'], sent
     got = con.execute("SELECT * FROM TBL_ACCESS_APP WHERE RUN_ID = 'run-9'").fetchall()
     assert got == [("run-9", "D.S.APP", "WH", "POOL", "RT", None, "a.py")], got
+
+
+def test_dependencies():
+    """SP_ACCESS_SNAPSHOT's dependencies step: the same OBJECT_DEPENDENCIES SELECT as access.DEPS_SQL, run here against
+    a DuckDB copy of the view -> TBL_ACCESS_DEPENDENCY; P_SOURCE=SHOW or not readable -> UNAVAILABLE, no rows."""
+    ns = snapshot_proc()
+    assert ns["DEPS_SQL"] == a.DEPS_SQL and ns["DEPENDENCY"] in ns["DATA"]
+    con = load(a.fake(), build=False)
+    session = fake_session(con)
+    assert ns["dependencies"](session, "run-9", "AUTO")[0] == "UNAVAILABLE"  # no ACCOUNT_USAGE here yet
+    assert ns["dependencies"](session, "run-9", "SHOW") == ("UNAVAILABLE", "ACCOUNT_USAGE not read; OBJECT_DEPENDENCIES has no SHOW")
+    con.execute("ATTACH ':memory:' AS SNOWFLAKE")
+    con.execute("CREATE SCHEMA SNOWFLAKE.ACCOUNT_USAGE")
+    con.execute("CREATE TABLE SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES AS SELECT * FROM (VALUES "
+                "('D', 'S', 'T', 1, 'TABLE', 'D', 'S', 'V', 2, 'VIEW', 'BY_NAME'), "
+                "('D', 'S', 'T', 1, 'TABLE', 'D', 'S', 'V', 2, 'VIEW', 'BY_NAME')) X(REFERENCED_DATABASE, REFERENCED_SCHEMA, "
+                "REFERENCED_OBJECT_NAME, REFERENCED_OBJECT_ID, REFERENCED_OBJECT_DOMAIN, REFERENCING_DATABASE, "
+                "REFERENCING_SCHEMA, REFERENCING_OBJECT_NAME, REFERENCING_OBJECT_ID, REFERENCING_OBJECT_DOMAIN, DEPENDENCY_TYPE)")
+    assert ns["dependencies"](session, "run-9", "AUTO") == ("ACCOUNT_USAGE", None)
+    got = con.execute("SELECT * FROM TBL_ACCESS_DEPENDENCY WHERE RUN_ID = 'run-9'").fetchall()
+    assert got == [("run-9", "D.S.V", "VIEW", "D.S.T", "TABLE", "BY_NAME")], got
 
 
 def snapshot_proc():

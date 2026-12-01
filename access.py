@@ -81,7 +81,7 @@ FUNC, TECH = os.environ.get("ROLE_PREFIXES", "F_,T_").split(",")
 BUILD = os.environ.get("BUILD_ROLES", FUNC + "DEPLOY").split(",")
 TABLES = ["GRANT", "USER_ROLE", "USER", "USAGE", "TAG", "POLICY", "STREAM"]
 HISTORY = ["OBJECT_USE", "ACTIVITY"]  # from ACCESS_HISTORY: not read with ACTIVITY=0
-OPTIONAL = HISTORY + ["APP"]  # snapshot tables an older setup may lack: read when there, else empty
+OPTIONAL = HISTORY + ["APP", "DEPENDENCY"]  # snapshot tables an older setup may lack: read when there, else empty
 # the TBL_ACCESS_ tables of sql/1_setup.sql, same names and columns (test_duckdb checks them against that file)
 COLUMNS = {
     "RUN": "RUN_ID VARCHAR, STARTED_AT TIMESTAMPTZ, FINISHED_AT TIMESTAMPTZ, STATUS VARCHAR, SOURCES JSON, "
@@ -105,6 +105,8 @@ COLUMNS = {
                 "APP VARCHAR",
     "APP": "RUN_ID VARCHAR, APP_NAME VARCHAR, QUERY_WAREHOUSE VARCHAR, COMPUTE_POOL VARCHAR, RUNTIME_NAME VARCHAR, "
            "SOURCE_LOCATION VARCHAR, MAIN_FILE VARCHAR",
+    "DEPENDENCY": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, OBJECT_TYPE VARCHAR, REFERENCED_NAME VARCHAR, "
+                  "REFERENCED_TYPE VARCHAR, DEPENDENCY_TYPE VARCHAR",
 }
 USE_DAYS = int(os.environ.get("USE_DAYS", "180"))  # object usage read from ACCESS_HISTORY (Granted vs used)
 ACTIVITY_DAYS = int(os.environ.get("ACTIVITY_DAYS", "60"))  # Activity tabs and rules 24-28: days of ACCESS_HISTORY
@@ -180,11 +182,14 @@ RULES = {  # number -> (title, why); severity in SEVERITY
     "28": ("Unusual volume on a table", "A day far above the usual can be an export, a runaway job or misuse."),
     "29": ("Streamlit app shows its owner's sensitive data to people who cannot read it", "The app runs with its "
            "owner's rights, so everyone who can open it sees what the owner role reads, not what their own roles read."),
+    "30": ("View on sensitive data readable without the data", "A view runs with its owner's rights, so its readers "
+           "see what it selects from the tables below it, even with no grant on them."),
 }
 SEVERITY = {"1": "Medium", "2": "Medium", "3": "Low", "4": "High", "5": "High", "6": "Medium", "7": "Critical", "8": "Low",
             "9": "High", "10": "Medium", "11": "Low", "12": "High", "13": "Low", "14": "Low", "15": "Medium",
             "16": "Medium", "17": "High", "18": "Low", "19": "Medium", "20": "High", "21": "Medium", "22": "High",
-            "23": "High", "24": "Medium", "25": "High", "26": "Critical", "27": "Low", "28": "Medium", "29": "High"}  # rule number ->
+            "23": "High", "24": "Medium", "25": "High", "26": "Critical", "27": "Low", "28": "Medium", "29": "High",
+            "30": "Medium"}  # rule number ->
 # severity, edit freely; Critical = act now. Rules 5 and 9 raise some findings to Critical (CRITICAL_WHEN)
 SEV_ORDER = ("Critical", "High", "Medium", "Low")
 CRITICAL_WHEN = {"5": "the holder is disabled, dormant or never logged in",
@@ -448,7 +453,19 @@ def fake():
                  RUNTIME_NAME=None, MAIN_FILE="app.py", SOURCE_LOCATION="@SALES.PIPELINE.STG_APPS/order_board")]
     return dict(run=run, GRANT=grants, USER_ROLE=[dict(USER_NAME=u, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN") for r, u in ur],
                 USER=users, USAGE=usage, TAG=tags, POLICY=policies, STREAM=streams, OBJECT_USE=fake_use(run["FINISHED_AT"]),
-                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps)
+                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps())
+
+
+def fake_deps():
+    """OBJECT_DEPENDENCIES of the fake account: views on views on tables, a stream, one table this data lacks."""
+    return [dict(OBJECT_NAME=o, OBJECT_TYPE=ot, REFERENCED_NAME=r, REFERENCED_TYPE=rt, DEPENDENCY_TYPE=dt) for o, ot, r, rt, dt in [
+        ("SALES.MART.VW_CUSTOMER", "VIEW", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_NAME"),
+        ("FINANCE.REPORT.VW_REVENUE_MONTHLY", "VIEW", "FINANCE.REPORT.TBL_REVENUE", "TABLE", "BY_NAME"),
+        ("FINANCE.REPORT.VW_REVENUE_MONTHLY", "VIEW", "FINANCE.REF.TBL_FX_RATE", "TABLE", "BY_NAME"),
+        ("HR.PAYROLL.VW_PAY_YEAR", "VIEW", "HR.PAYROLL.VW_PAY_MONTH", "VIEW", "BY_NAME"),
+        ("HR.PAYROLL.VW_PAY_MONTH", "VIEW", "HR.PAYROLL.TBL_PAY_00", "TABLE", "BY_NAME"),
+        ("SALES.PIPELINE.STR_CUSTOMER", "STREAM", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_ID"),
+        ("SALES.MART.VW_GONE", "VIEW", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_NAME")]]  # dropped: not in the grants
 
 
 def fake_use(end):
@@ -1008,6 +1025,13 @@ TAG_FALLBACK_MAX = 300  # tables/views read per object (SHOW_THREADS at a time) 
 
 STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM_NAME AS STREAM, TABLE_NAME, SOURCE_TYPE
     FROM {AU}.STREAMS WHERE DELETED IS NULL"""
+# what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
+# SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
+DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
+    REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
+    REFERENCED_DATABASE || '.' || REFERENCED_SCHEMA || '.' || REFERENCED_OBJECT_NAME AS REFERENCED_NAME,
+    REFERENCED_OBJECT_DOMAIN AS REFERENCED_TYPE, DEPENDENCY_TYPE
+    FROM {AU}.OBJECT_DEPENDENCIES"""
 
 
 def inventory_sql():
@@ -1717,6 +1741,13 @@ def live(query, old=None, old_use=None):
         note("streams", how, why)
     except Exception as e:
         note("streams", "UNAVAILABLE", line(e))
+    try:  # what each object is built from: ACCOUNT_USAGE.OBJECT_DEPENDENCIES only, no SHOW gives it
+        if not streams_au:
+            raise RuntimeError("ACCOUNT_USAGE not read; OBJECT_DEPENDENCIES has no SHOW")
+        d["DEPENDENCY"] = [{k.upper(): v for k, v in x.items()} for x in say("ACCOUNT_USAGE.OBJECT_DEPENDENCIES…") or rows(DEPS_SQL)]
+        note("dependencies", "ACCOUNT_USAGE", None)
+    except Exception as e:
+        note("dependencies", "UNAVAILABLE", line(e))
 
     # every object the account lists, an OWNERSHIP row for each the grants lack (as SP_ACCESS_SNAPSHOT's objects())
     seen, added = inventory_seen((g.get("OBJECT_NAME"), g.get("GRANTED_ON"), g.get("PRIVILEGE"))
@@ -1891,6 +1922,7 @@ roles, users, objects, kinds, run = [], [], [], {}, {}
 tags, policies, sens = [], [], {}  # TAG rows, POLICY rows, sensitive(): object -> [(column, tag, value, origin)]
 streams = {}  # stream -> source table (STREAM rows)
 app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool, source)
+deps, dep_of = {}, {}  # object -> {object it is built from: type}, object -> {object built on it: type} (DEPENDENCY rows)
 obj_use = {}  # user -> OBJECT_USE rows (ACCESS_HISTORY per object, week and READ / WRITE)
 acts = []  # ACTIVITY rows (activity_sql: per day, user, role, client, object, action, statement)
 capped = set()  # start of every walk cut at MAX_HOPS; the UI clears it before a page and warns when it is not empty
@@ -1936,7 +1968,7 @@ def build(d, key=None, builtin=False):
     tidy(d)
     source.update(data=d, builtin=builtin)
     for x in (role_grants, user_grants, privs, holds, held_by, users_of, roles_of, profile, used, kinds, granted, on,
-              capped, tags, policies, sens, streams, app_runs, db_roles, hidden, obj_use, acts, admin_links):
+              capped, tags, policies, sens, streams, app_runs, deps, dep_of, db_roles, hidden, obj_use, acts, admin_links):
         x.clear()
     for g in d["GRANT"]:
         if not builtin and builtin_grant(g):
@@ -1982,6 +2014,11 @@ def build(d, key=None, builtin=False):
     policies.extend(d["POLICY"])
     streams.update({x["STREAM_NAME"]: x["SOURCE_NAME"] for x in d["STREAM"]})
     app_runs.update({x["APP_NAME"]: x for x in d["APP"] or []})
+    for x in d["DEPENDENCY"] or []:  # OBJECT_DEPENDENCIES keeps rows of dropped objects: one not in the grants is left out
+        o, r = x["OBJECT_NAME"], x["REFERENCED_NAME"]
+        if o in kinds and o != r:
+            deps.setdefault(o, {})[r] = spell(x["REFERENCED_TYPE"]) or "OBJECT"
+            dep_of.setdefault(r, {})[o] = kinds[o]
     for x in d["OBJECT_USE"] or []:
         if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
@@ -1999,12 +2036,13 @@ QUIET = {"GRANT_OPTION", "GRANTED_BY"}  # columns some reads never give (fake da
 NEED = dict(GRANT=("GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME"), USER_ROLE=("USER_NAME", "ROLE_NAME"),
             USER=("USER_NAME",), USAGE=("USER_NAME", "KIND", "NAME"), TAG=("OBJECT_NAME", "TAG_NAME"),
             POLICY=("POLICY_NAME",), STREAM=("STREAM_NAME",), OBJECT_USE=("USER_NAME", "OBJECT_NAME", "WEEK"),
-            ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",))  # a row without one of them is left out
+            ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",),
+            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"))  # a row without one of them is left out
 SRC = dict(GRANT="grants", USER_ROLE="user_roles", USER="users", USAGE="usage", TAG="tags", POLICY="policies",
-           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps")  # each table's SOURCES / NOTES key
+           STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps", DEPENDENCY="dependencies")  # each table's SOURCES / NOTES key
 LONG = {"POLICY_BODY", "HOURS"}  # left out of the missing_names examples: a note stays short
 ROW = dict(GRANT="grant", USER_ROLE="grant", USER="user", USAGE="usage", TAG="tag", POLICY="policy", STREAM="stream",
-           OBJECT_USE="object use", ACTIVITY="activity", APP="app")  # each table's rows in the missing_names note
+           OBJECT_USE="object use", ACTIVITY="activity", APP="app", DEPENDENCY="dependency")  # each table's rows in the missing_names note
 
 
 def hours(v):
@@ -5971,7 +6009,7 @@ def search(q, names):
 WHAT_IF_OPS = ("revoke_role_from_user", "revoke_role_from_role", "revoke_priv", "drop_role", "empty_public")
 REBOUND = ("roles", "users", "objects", "run")  # build() binds these anew; it refills the other lookups in place
 STATE = REBOUND + ("role_grants", "user_grants", "privs", "holds", "held_by", "users_of", "roles_of", "profile", "used",
-                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "capped", "db_roles", "memo",
+                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "capped", "db_roles", "memo",
                    "hidden", "source", "obj_use", "acts", "admin_links")
 
 
@@ -6814,6 +6852,83 @@ def app_run(app, owner):
                 missing=[x for x in (r["QUERY_WAREHOUSE"], r["COMPUTE_POOL"]) if x and x not in usable and not is_builtin(x)])
 
 
+LINEAGE_MAX = 300  # objects drawn in one lineage tree; the rest are counted
+
+
+def dep_state():
+    """(ok, reason): whether the loaded data has OBJECT_DEPENDENCIES (lineage, rule 30)."""
+    if deps or (run.get("SOURCES") or {}).get("dependencies") == "ACCOUNT_USAGE":
+        return True, None
+    if (source.get("data") or {}).get("DEPENDENCY") is None:
+        return False, ("This data has no object dependencies: it was read before the app read them, or the snapshot "
+                       "tables predate TBL_ACCESS_DEPENDENCY (run sql/1_setup.sql again, then rebuild the snapshot).")
+    return False, (run.get("NOTES") or {}).get("dependencies") or "OBJECT_DEPENDENCIES lists nothing for these objects."
+
+
+def lineage_tree(obj, up=True):
+    """obj and what it is built from (up) or what is built on it, as a tree from OBJECT_DEPENDENCIES. Node: dict(name,
+    type, known (in this data), sensitive, cycle (back to an object on its own chain), seen (drawn above already:
+    no children again), children, more (children past LINEAGE_MAX))."""
+    links, done, left = deps if up else dep_of, set(), [LINEAGE_MAX]
+
+    def node(x, t, chain):
+        n = dict(name=x, type=kinds.get(x) or t, known=x in kinds, sensitive=x in sens, cycle=x in chain,
+                 seen=x in done and x not in chain, children=[], more=0)
+        if n["cycle"] or n["seen"]:
+            return n
+        done.add(x)
+        for y, ty in sorted(links.get(x, {}).items()):
+            if left[0] <= 0:
+                n["more"] += 1
+                continue
+            left[0] -= 1
+            n["children"].append(node(y, ty, chain | {x}))
+        return n
+    return node(obj, kinds.get(obj), frozenset())
+
+
+def bases(obj):
+    """Every object obj is built from, at any depth: {object: the shortest chain obj->...->object}."""
+    def make():
+        out, todo = {}, [[obj]]
+        while todo:
+            p = todo.pop(0)
+            for y in sorted(deps.get(p[-1], {})):
+                if y != obj and y not in out:
+                    out[y] = p + [y]
+                    todo.append(p + [y])
+        return out
+    return cached(("bases", obj), make)
+
+
+def bare_cols(obj):
+    """The sensitive data of obj a masking policy leaves in clear: its unmasked sensitive columns, [] for an object
+    tagged as a whole; None when every sensitive column is masked (masks apply through a view too)."""
+    cols = sensitive_cols(obj)
+    if not cols:
+        return []
+    left = [c for c in cols if c not in policies_of(obj)["columns"]]
+    return left or None
+
+
+def lineage(obj):
+    """An object's lineage: dict(ok, reason (dep_state), up (lineage_tree), down, exposed [dict(object (sensitive,
+    at any depth below obj), columns (bare_cols), chain, users (count reading obj, not the object), names (the first 5),
+    roles (consumer roles reading obj, not the object: rule 30's grantees))])."""
+    ok, why = dep_state()
+    exposed = []
+    if ok and HIERARCHY_ON:
+        mine = None
+        for b, chain in bases(obj).items():
+            if b not in sens or (cols := bare_cols(b)) is None:
+                continue
+            mine = (readers(obj), read_roles(obj)) if mine is None else mine
+            gap, theirs = sorted(mine[0] - readers(b)), read_roles(b)
+            rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
+            exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
+    return dict(ok=ok, reason=why, up=lineage_tree(obj), down=lineage_tree(obj, False), exposed=exposed)
+
+
 def access_words(kind, held):
     """What the privileges held on an object of this type allow, in plain words ("" when none is held)."""
     by = {}
@@ -7563,7 +7678,7 @@ def event_counts(events):
                 sensitive=sum(e["sensitive"] for e in events))
 
 
-SENS_RULES = {"6", "7", "10", "11", "15", "22"}  # rules about sensitive data
+SENS_RULES = {"6", "7", "10", "11", "15", "22", "30"}  # rules about sensitive data
 EVENT_NAMES = 200  # people and objects a What changed event lists: one grant on a big account reaches every user
 
 
@@ -8093,6 +8208,31 @@ def rule22():
     return out
 
 
+def rule30():
+    """Rule 30: a consumer role (functional or group, not BUILD) reads a view (any object built on others) whose chain
+    reaches a sensitive object with data in clear (bare_cols) that the role cannot read itself."""
+    out, s = [], sensitive()
+    for v in sorted(o for o in deps if is_data(kinds.get(o, "")) and kinds[o] != "STREAM"):  # streams: rule 22
+        hit = {b: c for b, c in bases(v).items() if b in s and bare_cols(b) is not None}
+        if not hit:
+            continue
+        best = {}
+        for r, pv, k in on.get(v, []):  # the shortest path per role, as rule 22
+            for (x, u), (_, q) in up_rows(r).items() if pv in READ_PRIVS else ():
+                p = q[::-1]
+                if (not u and role_kind(x) in ("functional", "group") and not is_build(x)
+                        and (x not in best or len(p) < len(best[x][1]))):
+                    best[x] = (pv, p)
+        for x, (pv, p) in sorted(best.items()):
+            for b, chain in sorted(hit.items()):
+                if b not in reads([x]):
+                    cols = bare_cols(b)
+                    via = f" through {', '.join(chain[1:-1])}" if len(chain) > 2 else ""
+                    out.append(find("30", x, f"reads {v}, built on sensitive {b}{via}, but cannot read {b}"
+                                    + (f" (in clear: {', '.join(cols)})" if cols else ""), p + [v], [holder_edge(p[-1], pv, v)]))
+    return out
+
+
 def rule23(only=None):
     """Rule 23: CREATE ... on a schema reached by a read-only role (rule 17's name or behaviour heuristic; behaviour
     here: share of data objects it only reads >= READ_SHARE over >= READ_MIN_OBJECTS objects)."""
@@ -8183,7 +8323,7 @@ def findings(only=None):
     (SCOPED), the other rules check everything (what_if: only what a change can touch)."""
     groups = [lambda: rules_model(only), lambda: rules_admin(only), lambda: rules_sensitive(only), rules_users]
     if HIERARCHY_ON:
-        groups += [lambda: rule17(only), rule18, rule19, rules_operate, rule22, lambda: rule23(only), rule29]
+        groups += [lambda: rule17(only), rule18, rule19, rules_operate, rule22, lambda: rule23(only), rule29, rule30]
     out, slow = [], []
     for g in groups + [lambda: cached("activity", rules_activity)]:
         t0 = time.monotonic()
@@ -8198,13 +8338,13 @@ def findings(only=None):
 
 # rules whose check walks role paths (bfs, ups, up_walk, data_use, reads): HIERARCHY=0 skips them; rule 6 then runs
 # without its reader count
-WALKS = {"3", "5", "7", "10", "11", "14", "17", "18", "19", "20", "21", "22", "23", "24", "29"}
+WALKS = {"3", "5", "7", "10", "11", "14", "17", "18", "19", "20", "21", "22", "23", "24", "29", "30"}
 ACTIVITY_RULES = {"24", "25", "26", "27", "28"}
 
 
 # the rules a source feeds: when it is UNAVAILABLE they find nothing (or only guesses), so they are not read, not passing
 RULE_SOURCES = {"activity": ACTIVITY_RULES, "streams": {"22"}, "future_grants": {"15"}, "users": {"7", "8", "12", "16"},
-                "tags": {"6", "7", "10", "11", "15", "22", "29"}, "policies": {"6"}}
+                "tags": {"6", "7", "10", "11", "15", "22", "29", "30"}, "policies": {"6", "30"}, "dependencies": {"30"}}
 
 
 def skipped_rules():

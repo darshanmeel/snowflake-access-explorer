@@ -1,5 +1,5 @@
 """Synthetic twin of a big account: twin(scale, seed) returns the dict access.fake() returns, shaped like one real
-account's profile (counts, histograms and ratios only, below; every name is made up), with findings for all 29 rules.
+account's profile (counts, histograms and ratios only, below; every name is made up), with findings for all 30 rules.
 
 FAKE=twin loads it instead of access.fake() (FAKE_SCALE, default 1; python run.py --fake twin --scale 0.1), with
 ROLE_PREFIXES=R_F_,R_T_ unless set. scale < 1 shrinks every count; the same scale and seed give the same data.
@@ -335,13 +335,14 @@ def twin(scale=1.0, seed=7):
         r = f"{rng.choice(dbs)}.DBR_{WORDS[i % len(WORDS)]}_{i:03}"
         dbr.append((r, "SYSADMIN" if i % 4 or not db_roles else rng.choice(db_roles)))
         db_roles.append(r)
-    # rules 20, 22, 29: a pipeline schema with a task, a stream on a sensitive table and a Streamlit app
+    # rules 20, 22, 29, 30: a pipeline schema with a task, a stream and a view on a sensitive table, and a Streamlit app
     pipe = next((x for x in managed if "EXECUTE" in caps[(x[0], x[1])] and (x[0], x[1]) not in sset), managed[0])
     pc, pname = caps[(pipe[0], pipe[1])], f"{pipe[0]}.{pipe[1]}"
     src = next((o for o in sens if not o.startswith(pname + ".")), sens[0])
-    task, stream = f"{pname}.TSK_9001", f"{pname}.STR_9001"
+    task, stream, view = f"{pname}.TSK_9001", f"{pname}.STR_9001", f"{pname}.VW_9001"
     pv += [(pc["OWNER"], "OWNERSHIP", "TASK", task, False), (pc.get("EXECUTE", pc["READ"]), "OPERATE", "TASK", task, False),
-           (pc["OWNER"], "OWNERSHIP", "STREAM", stream, False), (pc["READ"], "SELECT", "STREAM", stream, False)]
+           (pc["OWNER"], "OWNERSHIP", "STREAM", stream, False), (pc["READ"], "SELECT", "STREAM", stream, False),
+           (pc["OWNER"], "OWNERSHIP", "VIEW", view, False), (pc["READ"], "SELECT", "VIEW", view, False)]
     appsch = next((x for x in sens_schemas if caps[(x[0], x[1])]["READ"] not in
                    {c for c, p in links if p == base}), sens_schemas[-1])
     ac = caps[(appsch[0], appsch[1])]
@@ -507,7 +508,9 @@ def twin(scale=1.0, seed=7):
                     GRANTED_BY="SECURITYADMIN") for r, p, k, o, fu in dict.fromkeys(pv)]
     run = dict(RUN_ID="twin", FINISHED_AT=stamp(END), SOURCES={}, NOTES={})
     return dict(run=run, GRANT=grants, USER_ROLE=user_role, USER=user_rows, USAGE=usage, TAG=tags, POLICY=policies,
-                STREAM=[dict(STREAM_NAME=stream, SOURCE_NAME=src, SOURCE_TYPE="Table")], OBJECT_USE=use, ACTIVITY=act)
+                STREAM=[dict(STREAM_NAME=stream, SOURCE_NAME=src, SOURCE_TYPE="Table")], OBJECT_USE=use, ACTIVITY=act,
+                DEPENDENCY=[dict(OBJECT_NAME=view, OBJECT_TYPE="VIEW", REFERENCED_NAME=src, REFERENCED_TYPE="TABLE",
+                                 DEPENDENCY_TYPE="BY_NAME")])
 
 
 def fill(rows, total):

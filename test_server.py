@@ -157,6 +157,9 @@ def test_paged():
     assert all(o["category"] in ("data", "runnable") and kinds([o], {"execute"}) for o in ex["objects"])
     w, wd = js("/api/who?name=SALES.CORE.TBL_CUSTOMER"), js("/api/who?name=SALES.CORE.TBL_CUSTOMER&kinds=ddl")
     assert wd["kinds"] == ["ddl"] and wd["shown"]["people"] < w["shown"]["people"]
+    vw = js("/api/who?name=SALES.MART.VW_CUSTOMER")["lineage"]  # the Lineage tab: built from, used by, rule 30's gap
+    assert [x["name"] for x in vw["up"]["children"]] == ["SALES.CORE.TBL_CUSTOMER"] and vw["exposed"][0]["object"] == "SALES.CORE.TBL_CUSTOMER"
+    assert [x["name"] for x in w["lineage"]["down"]["children"]] == ["SALES.MART.VW_CUSTOMER", "SALES.PIPELINE.STR_CUSTOMER"]
     ar, aw = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=read"), js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")
     assert {r["action"] for r in ar["rows"]} <= {"READ"} and {r["action"] for r in aw["rows"]} <= {"WRITE"}
     ck = js("/api/check?name=SVC_DEPLOY&obj=SALES.CORE.TBL_CUSTOMER")
@@ -1208,7 +1211,7 @@ def test_risks_plan():  # screens 5, 10, 11: findings carry their fix as What if
     w = js("/api/whatif?changes=" + quote(json.dumps([ch for f in fx[:3] for ch in f["changes"]])))
     assert w["counts"]["fixed"] >= 1 and w["sql"] and "REVOKE" in w["sql"]
     m = js("/api/meta")
-    assert len(m["rules"]) == 29 and all(x["meaning"] and x["fix"] and x["area"] for x in m["rules"])
+    assert len(m["rules"]) == 30 and all(x["meaning"] and x["fix"] and x["area"] for x in m["rules"])
     assert {p["key"]: p["group"] for p in m["pages"]}["whatif"] == "ask"
 
 
@@ -2088,7 +2091,7 @@ def test_risks():  # the risk strip at the top of Access Overview, Role paths, W
     assert t[:3] == ["2 sensitive columns without masking (BIRTH_DATE, PHONE): in clear for the 6 users who can read it (admin roles aside)",
                      "1 person can change this sensitive object", "1 disabled or dormant user can still read it"], t
     f = js("/api/who?name=SALES.CORE.TBL_CUSTOMER")["risks"][-1]
-    assert f["text"].startswith("8 rule findings (1 Critical, 1 High") and f["link"]["params"] == {"q": "SALES.CORE.TBL_CUSTOMER", "sev": "all"}
+    assert f["text"].startswith("9 rule findings (1 Critical, 1 High") and f["link"]["params"] == {"q": "SALES.CORE.TBL_CUSTOMER", "sev": "all"}
     assert js(f"/api/rules?q=SALES.CORE.TBL_CUSTOMER&sev=all")["total"] == f["n"]  # the link lists those findings
     assert ok(js("/api/who?name=WH_SALES_XS")["risks"])[1] == "Granted to PUBLIC (every user): USAGE"
     assert ok(js("/api/who?name=DW.CORE.TBL_CORE_01")["risks"]) == ["Not used in 90 days, yet 3 users can read it"]

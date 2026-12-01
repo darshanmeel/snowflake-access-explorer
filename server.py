@@ -581,6 +581,9 @@ RULE_INFO = {
     "29": ("object", "Sensitive data", "People can open a Streamlit app whose owner role reads sensitive data they can't "
            "read themselves; the app runs with its owner's rights.", "Remove the app's USAGE from that role, or run the "
            "app with a caller's rights connection, or give it an owner role without the sensitive data."),
+    "30": ("object", "Sensitive data", "A consumer role reads a view (or another object built on others) whose chain "
+           "reaches a sensitive table with data in clear that the role cannot read itself.", "Mask the sensitive columns, "
+           "leave them out of the view, or remove the view grant from that role."),
     "28": ("object", "Activity", f"One day had over {a.SPIKE[0]} times the user's usual queries on a table (and at "
            f"least {a.SPIKE[1]}).", "Check what ran that day: an export, a broken job or misuse."),
 }
@@ -1505,7 +1508,8 @@ SHORT = {"1": "technical role held directly", "2": "privilege on a functional ro
          "17": "read role can write", "18": "unusual privilege set", "19": "EXECUTE TASK on a person",
          "20": "task OPERATE outside owner", "21": "warehouse MODIFY / OPERATE", "22": "stream without table read",
          "23": "CREATE on a read-only role", "24": "person changed a table", "25": "service user in Snowsight",
-         "26": "admin role on data", "27": "first-time access", "28": "unusual volume", "29": "app opens owner's data"}
+         "26": "admin role on data", "27": "first-time access", "28": "unusual volume", "29": "app opens owner's data",
+         "30": "view without table read"}
 SEV_RANK = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
 
 
@@ -2587,6 +2591,7 @@ def who_data(o, view):
     return dict(o=o, head=head, people=w["people"], roles=w["roles"], groups=a.same_paths(w["people"]),
                 used=a.used_by(o, {x["name"] for x in w["people"]}) if o and view == "shared" and a.act_state()[0] else None,
                 app=a.app_exposure(o) if o and a.kinds.get(o) == "STREAMLIT" else None, columns=cols,
+                lineage=a.lineage(o) if o else None,
                 counts=dict(levels=levels, blocked=sum(bool(x["blocked"]) for x in w["people"]),
                             people=len(w["people"]), roles=len(w["roles"]), admin_only=only,
                             states=dict(Counter(x["state"] for x in w["people"])),
@@ -2627,7 +2632,7 @@ def who_page(p, view):
                 shown=dict(people=len(people), roles=len(roles), groups=len(every)), st=st, kinds=sorted(ks, key=a.KINDS.index),
                 used=None if x["used"] is None else dict(days=a.ACTIVITY_DAYS, total=len(x["used"]), rows=x["used"][:MAX_WHO],
                                                          users=len({r["user"] for r in x["used"]})),
-                app=x["app"], counts=x["counts"], columns=x["columns"], default_user=du,
+                app=x["app"], lineage=x["lineage"], counts=x["counts"], columns=x["columns"], default_user=du,
                 builtin=a.builtin_on(x["o"]) if x["o"] else None)
 
 

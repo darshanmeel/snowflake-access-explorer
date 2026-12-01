@@ -138,6 +138,16 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamli
     MAIN_FILE VARCHAR(500)
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
+-- name: TABLE_DEPENDENCY
+CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY (   -- what each view, dynamic table, stream, ... is built
+    RUN_ID VARCHAR(36),              -- from, from ACCOUNT_USAGE.OBJECT_DEPENDENCIES (empty when not readable)
+    OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT: the referencing object
+    OBJECT_TYPE VARCHAR(100),        -- its domain: VIEW, MATERIALIZED VIEW, TABLE (a dynamic table), STREAM, ...
+    REFERENCED_NAME VARCHAR(2000),   -- DB.SCHEMA.OBJECT it reads
+    REFERENCED_TYPE VARCHAR(100),
+    DEPENDENCY_TYPE VARCHAR(20)      -- BY_NAME, BY_ID or BY_NAME_AND_ID
+) DATA_RETENTION_TIME_IN_DAYS = 0;
+
 -- every run writes the snapshot tables anew and deletes the run before it, and they can be rebuilt from ACCOUNT_USAGE
 -- with a CALL: no Time Travel on them (Fail-safe stays, permanent tables). The run log keeps the default.
 -- Tables made before this setting get it here.
@@ -170,6 +180,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_APP (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_APP SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: RETENTION_DEPENDENCY (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_FINDING
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_FINDING (   -- rule findings of the last run, filled by SP_ACCESS_FINDINGS
@@ -214,7 +227,8 @@ STREAM = "&DB.&SCHEMA.TBL_ACCESS_STREAM"
 OBJECT_USE = "&DB.&SCHEMA.TBL_ACCESS_OBJECT_USE"
 ACTIVITY = "&DB.&SCHEMA.TBL_ACCESS_ACTIVITY"
 APP = "&DB.&SCHEMA.TBL_ACCESS_APP"
-DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, OBJECT_USE, ACTIVITY]
+DEPENDENCY = "&DB.&SCHEMA.TBL_ACCESS_DEPENDENCY"
+DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, OBJECT_USE, ACTIVITY]
 GRANT_COLS = ["RUN_ID", "GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME", "IS_FUTURE", "GRANT_OPTION", "GRANTED_BY"]
 TAG_COLS = ["RUN_ID", "OBJECT_NAME", "DOMAIN", "COLUMN_NAME", "TAG_NAME", "TAG_VALUE", "APPLY_METHOD"]
 APP_COLS = ["RUN_ID", "APP_NAME", "QUERY_WAREHOUSE", "COMPUTE_POOL", "RUNTIME_NAME", "SOURCE_LOCATION", "MAIN_FILE"]
@@ -729,6 +743,27 @@ def streams(session, run_id, mode):
 
 STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM_NAME AS STREAM, TABLE_NAME, SOURCE_TYPE
     FROM {AU}.STREAMS WHERE DELETED IS NULL"""
+# what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
+# access.py
+DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
+    REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
+    REFERENCED_DATABASE || '.' || REFERENCED_SCHEMA || '.' || REFERENCED_OBJECT_NAME AS REFERENCED_NAME,
+    REFERENCED_OBJECT_DOMAIN AS REFERENCED_TYPE, DEPENDENCY_TYPE
+    FROM {AU}.OBJECT_DEPENDENCIES"""
+
+
+def dependencies(session, run_id, mode):
+    """What each object is built from, ACCOUNT_USAGE.OBJECT_DEPENDENCIES (as access.live) in one INSERT ... SELECT;
+    P_SOURCE=SHOW or an error: UNAVAILABLE, the run stays OK (lineage and rule 30 then say so)."""
+    try:
+        if mode == "SHOW":
+            raise LookupError("ACCOUNT_USAGE not read; OBJECT_DEPENDENCIES has no SHOW")
+        session.sql(f"""INSERT INTO {DEPENDENCY} (RUN_ID, OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE,
+                        DEPENDENCY_TYPE) SELECT '{run_id}', D.* FROM ({DEPS_SQL}) D""").collect(**TIMED)
+        return "ACCOUNT_USAGE", None
+    except Exception as e:
+        session.sql(f"DELETE FROM {DEPENDENCY} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
+        return "UNAVAILABLE", first_line(e)
 
 
 def inventory_sql():
@@ -1302,6 +1337,8 @@ def run(session, p_source):
         keep("app_grants", *app_grants_step(session, run_id))
         step = "apps"
         keep("apps", *apps(session, run_id))
+        step = "dependencies"
+        keep("dependencies", *dependencies(session, run_id, mode))
         step = "usage"
         keep("usage", *waits[2]())
         step = "object_use"
@@ -1319,7 +1356,7 @@ def run(session, p_source):
                 pass
     for name, t in [("grants", GRANT), ("user_roles", USER_ROLE), ("users", USER), ("usage", USAGE), ("tags", TAG),
                     ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY),
-                    ("apps", APP)]:
+                    ("apps", APP), ("dependencies", DEPENDENCY)]:
         result["row_counts"][name] = count(session, t, run_id)
     if result["status"] == "FAILED":  # drop this run's partial rows
         for t in DATA:
@@ -1659,6 +1696,9 @@ GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_APP_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_APP TO ROLE &APP_ROLE;
+
+-- name: GRANT_TABLE_DEPENDENCY_APP (may fail)
+GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_FINDING_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_FINDING TO ROLE &APP_ROLE;
