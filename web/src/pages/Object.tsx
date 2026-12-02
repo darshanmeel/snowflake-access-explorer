@@ -296,6 +296,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         <details className="ae-muted"><summary>Where this comes from</summary>
           <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days (statement type and roles for the last {ln.act_days}){ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
         </details>
+        <UsedOnly days={ln.days} />
       </Card>}
       {view === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
         <DataTable csv={`${name}_lineage.csv`} rows={rows} limit={50} columns={[
@@ -312,6 +313,18 @@ function LineageTab({ ln }: { ln: Lineage }) {
       </Card>}
       <ColumnLineage ln={ln} />
     </>
+  );
+}
+
+/** Lineage from ACCESS_HISTORY shows only what queries did in the window: missing is not proof of no dependency. */
+function UsedOnly({ days, columns = false }: { days: number; columns?: boolean }) {
+  return (
+    <p className="ae-note ae-small">
+      {columns ? "Column lineage comes" : "Copies come"} from ACCESS_HISTORY: only what queries did in the last {days} days.
+      {" "}Missing here does not mean nothing depends on it: check with Snowflake's GET_LINEAGE ({"</>"} section 5).
+      {" "}If nothing used it in a year, it may not be worth keeping.
+      {columns && " A view queried on its own shows the base columns read, with the last time; which view column each becomes is not recorded."}
+    </p>
   );
 }
 
@@ -340,6 +353,7 @@ function ColumnLineage({ ln }: { ln: Lineage }) {
   const name = ln.up.name;
   return (
     <Card help={HELP["obj.columns"]} title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
+      <UsedOnly days={ln.days} columns />
       {ln.col_reason && <p className="ae-warn-word">Column lineage not read: {ln.col_reason}{!ln.columns
         && " Fix: Direct mode: Read Snowflake again (↻ at the bottom left). Snapshot tables: run sql/1_setup.sql, CALL SP_ACCESS_SNAPSHOT(), then Read Snowflake again."}</p>}
       {ln.columns && !ln.col_reason && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
