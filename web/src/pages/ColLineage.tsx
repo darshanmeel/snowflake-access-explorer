@@ -73,11 +73,14 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const [pat, setPat] = useState("");
   const [patMode, setPatMode] = useState<NameMode>("contains");
   const [hide, setHide] = useState(false);
+  const [common, setCommon] = useState(false);
+  const [onlyCols, setOnlyCols] = useState(false); // columns ticked: only the tables they flow through, else the whole lineage // only what 2 or more picked tables share, and the lines joining it to them
   const setCols = (xs: string[]) => { setOnly(null); c.set({ cols: xs.length ? xs.join(",") : null }); };
   const drop = (o: string) => c.set({ names: d.names.filter((x) => x !== o).join(",") || null, cols: ticked.filter((x) => !x.startsWith(o + ".")).join(",") || null });
   const ty = (n: { type: string | null }) => (n.type ?? "unknown").toLowerCase();
   const scopeOf = (id: string) => id.split(".").slice(0, 2).join(".");
-  const objs = useMemo(() => (d.graph?.nodes ?? []).filter((n) => n.kind === "object" && !n.pick), [d.graph]);
+  const base = d.picks.length && !onlyCols && d.whole ? d.whole : d.graph;
+  const objs = useMemo(() => (base?.nodes ?? []).filter((n) => n.kind === "object" && !n.pick), [base]);
   const typeN = useMemo(() => {
     const m = new Map<string, number>();
     for (const n of objs) m.set(ty(n), (m.get(ty(n)) ?? 0) + 1);
@@ -87,19 +90,21 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const scs = [...new Set(objs.filter((n) => !db || n.id.split(".")[0] === db).map((n) => scopeOf(n.id)))].sort();
   const filtered = !!(types.length || pat.trim() || db || sc);
   const [shown, path] = useMemo<[G | null, Set<string> | undefined]>(() => {
-    let g = d.graph;
+    let g = base;
     if (!g) return [g, undefined];
     if (only != null) {
       const nodes = g.nodes.filter((n) => n.dots?.includes(only));
       const ids = new Set(nodes.map((n) => n.id));
       g = { ...g, nodes, edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target) && e.ks?.includes(only)) };
     }
+    if (common) g = sharedOnly(g);
     if (!filtered) return [g, undefined];
     const { keep, path: p } = keepPath(g, new Set(g.nodes.filter((n) => n.pick).map((n) => n.id)), (n) => (!types.length || types.includes(ty(n)))
       && nameMatch(n.id, pat, patMode) && (!db || n.id.split(".")[0] === db) && (!sc || scopeOf(n.id) === sc));
     if (hide) return [bridge(g, new Set([...keep].filter((x) => !p.has(x)))), undefined];
     return [{ ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) }, p];
-  }, [d.graph, only, types, pat, patMode, hide, db, sc, filtered]);
+  }, [d.graph, only, types, pat, patMode, hide, db, sc, filtered, common, base]);
+  const anyShared = [d.graph, ...d.graphs.map((x) => x.graph)].some((x) => x?.nodes.some((n) => n.shared));
   const folded = useMemo(() => (shown ? foldLanes(shown) : null), [shown]);
   if (d.reason && !d.tables.length) return <EmptyState title="No lineage">{d.reason}</EmptyState>;
   const g = all ? shown : folded;
@@ -130,7 +135,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
       </Fold>}
       {d.graphs.length > 1 && <Card title={`Shared by the picked tables: ${d.common.length}`}
         sub="They are not on each other's chain, so each can have its own graph; these objects are in both lineages, at a level from each."
-        right={<button type="button" className="ae-btn" aria-pressed={!apart} onClick={() => setMode(!apart)}>{apart ? "Show as one graph" : "A graph each"}</button>}>
+        right={<span className="ae-inline">{apart && anyShared && <ShowPick common={common} setCommon={setCommon} />}<button type="button" className="ae-btn" aria-pressed={!apart} onClick={() => setMode(!apart)}>{apart ? "Show as one graph" : "A graph each"}</button></span>}>
         {d.common.length ? <DataTable csv="shared_lineage.csv" rows={d.common} limit={15} columns={[
           col("o", "Object", (x: ColLineagePage["common"][number]) => x.object, { wrap: "wrap", render: (x: ColLineagePage["common"][number]) => obj(x.object) }),
           col("t", "Type", (x: ColLineagePage["common"][number]) => (x.type ?? "").toLowerCase(), { wrap: "nowrap" }),
@@ -141,7 +146,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           }, { wrap: "nowrap" }))]} /> : <p className="ae-muted">Nothing in common: their lineages do not meet.</p>}
       </Card>}
       {apart && d.graphs.map((p) => <Card key={p.name} title={`Lineage of ${p.name}`} sub={`${p.graph.nodes.length} objects`}>
-        <Graph graph={foldLanes(p.graph)} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && open(n.action.params as Record<string, string>)} />
+        <Graph graph={foldLanes(common ? sharedOnly(p.graph) : p.graph)} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && open(n.action.params as Record<string, string>)} />
         <LineageLegend graph={p.graph} theme={c.theme} />
       </Card>)}
       {!apart && (g ? <Card help={HELP["collineage.graph"]} title={d.picks.length ? (only != null ? `Column ${only}: where it comes from and where it goes` : "Where the ticked columns come from and go") : tables ? "Lineage of the picked tables" : "Table lineage of the picked tables"}
@@ -157,6 +162,9 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
         </div>}
         {noSrc.size > 0 && <p className="ae-muted ae-small">"No source seen": no write filled the column from another one in the last {d.days} days. Usually it is computed in the load (a generated key, a constant, a CASE), or it is a view's column, whose base column ACCESS_HISTORY does not record; a view's base tables are drawn at table level, without numbers.</p>}
         <div className="ae-colfind">
+          {d.picks.length > 0 && d.whole && <label className="ae-field"><span>Tables</span><select className="ae-input" value={onlyCols ? "cols" : ""} onChange={(e) => setOnlyCols(e.target.value === "cols")}>
+            <option value="">every table in their lineage</option><option value="cols">only where the ticked columns go</option></select></label>}
+          {anyShared && <ShowPick common={common} setCommon={setCommon} />}
           <LineModePick value={lines} onPick={setLines} />
           <label className="ae-field"><span>Database</span><select className="ae-input" value={db} onChange={(e) => { setDb(e.target.value); setSc(""); }}>
             <option value="">Any database</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
@@ -248,4 +256,15 @@ function Columns({ t, ticked, max, setCols }: { t: ColLineagePage["tables"][numb
       </div>
     </section>
   );
+}
+
+/** Only the boxes 2 or more picked tables share, the picked ones, and what lies on the lines joining them. */
+function sharedOnly(g: G): G {
+  const { keep } = keepPath(g, new Set(g.nodes.filter((n) => n.pick).map((n) => n.id)), (n) => (n.shared ?? 0) >= 2);
+  return { ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
+}
+
+function ShowPick({ common, setCommon }: { common: boolean; setCommon: (v: boolean) => void }) {
+  return <label className="ae-field"><span>Show</span><select className="ae-input" value={common ? "shared" : ""} onChange={(e) => setCommon(e.target.value === "shared")}>
+    <option value="">everything</option><option value="shared">only what they share</option></select></label>;
 }

@@ -454,3 +454,4 @@ button.ae-pchip:hover { border-color: var(--ae-accent); }
 .ae-dotcount { margin-left: 4px; padding: 0 5px; border-radius: 6px; background: var(--ae-panel); border: 1px solid var(--ae-line); font: 600 10px/14px var(--ae-sans, sans-serif); color: var(--ae-ink2); white-space: nowrap; }
 .ae-pickchip { display: inline-flex; gap: 4px; align-items: center; padding: 1px 8px; border: 1px solid var(--ae-line); border-radius: 999px; background: var(--ae-sunk); }
 .ae-way-up { color: var(--ae-warn_ink); white-space: nowrap; } .ae-way-down { color: var(--ae-accent); white-space: nowrap; }
+.ae-node-shared { position: absolute; top: -9px; right: 8px; padding: 0 6px; border-radius: 999px; background: var(--ae-accent); color: var(--ae-panel); font: 700 10px/14px var(--ae-sans, sans-serif); white-space: nowrap; }

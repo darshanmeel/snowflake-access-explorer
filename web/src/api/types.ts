@@ -106,6 +106,7 @@ export interface GraphNode {
   dots?: number[]; // column lineage: the ticked columns (1, 2, ...) that flow through it
   dots_total?: number; // column lineage: how many columns are ticked in all
   pick?: boolean; // column lineage page: one of the picked tables (drawn as the main one)
+  shared?: number; // column lineage page: how many picked tables have it in their lineage (2 or more)
 }
 
 /** access.freshness: how long ago an object was last loaded (none: no load seen in the lineage window). */
@@ -1670,5 +1671,6 @@ export interface ColLineagePage {
   apart: boolean; // a graph each by default: shared objects sit FOLD_AT levels apart or more from the picked tables
   relations: { src: string; dst: string; steps: number }[]; // dst is downstream of src, steps apart
   between: { n: number; shown: boolean } | null; // the objects between the picked tables: shown or folded into one box
+  whole?: Graph | null; // columns ticked: the tables' whole lineage, with the ticked columns' dots and lines on it
   common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
 }

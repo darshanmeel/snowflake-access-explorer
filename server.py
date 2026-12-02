@@ -2649,7 +2649,7 @@ def collineage_page(p, view):
     between = {"1": True, "0": False}.get(p.get("between"))  # None: fold when FOLD_AT steps or more
     out |= dict(relations=rel)
     if not picks:
-        return out | between_of(tables_graph(names, between)) | split([(o, tables_graph([o])) for o in names])
+        return shared(names, out | between_of(tables_graph(names, between)) | split([(o, tables_graph([o])) for o in names]))
     rows = []
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))
@@ -2662,9 +2662,50 @@ def collineage_page(p, view):
                           path=[b, x], k=k, pick=x) for b in sorted(a.deps.get(o, {}))]
         rows += mine
     owners = list(dict.fromkeys(next(o for o in names if x.startswith(o + ".")) for x in picks))
-    return out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
-                      rows=rows) | between_of(columns_graph(owners, rows, between)) | split(
-        [(o, columns_graph([o], [r for r in rows if r["pick"].startswith(o + ".")])) for o in owners])
+    cg = columns_graph(owners, rows, between)
+    out["whole"] = with_columns(tables_graph(names, between), cg)
+    return shared(names, out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
+                      rows=rows) | between_of(cg) | split(
+        [(o, columns_graph([o], [r for r in rows if r["pick"].startswith(o + ".")])) for o in owners]))
+
+
+def with_columns(g, cg):
+    """The tables' whole lineage g with the ticked columns of cg on it: each box's numbered dots, each line's columns;
+    boxes and lines the columns only reach through cg (a view's base) are added."""
+    if not g or not cg:
+        return g or cg
+    nodes, edges = {n["id"]: n for n in cg["nodes"]}, {e["id"]: e for e in cg["edges"]}
+    for n in g["nodes"]:
+        if n["id"] in nodes:
+            n["dots"], n["dots_total"] = nodes[n["id"]].get("dots", []), nodes[n["id"]].get("dots_total")
+    for e in g["edges"]:
+        if e["id"] in edges and edges[e["id"]].get("ks"):
+            e["ks"] = edges[e["id"]]["ks"]
+    return g
+
+
+def shared(names, out):
+    """out with each box's shared: how many of the picked tables have it in their lineage, up or down at any level
+    (2 or more picks; 0 otherwise), so the page can mark and keep only what they share."""
+    def reach(o):
+        seen = set()
+        def walk(n):
+            for x in n["children"]:
+                seen.add(x["name"])
+                if not (x["cycle"] or x["seen"]):
+                    walk(x)
+        walk(a.lineage_tree(o))
+        walk(a.lineage_tree(o, False))
+        return seen - {o}
+    if len(names) < 2:
+        return out
+    seen = [reach(o) for o in names]
+    for g in [out["graph"], out.get("whole")] + [x["graph"] for x in out["graphs"]]:
+        for n in (g or {}).get("nodes", []):
+            k = sum(n["id"] in s for s in seen)
+            if k >= 2 and not n.get("pick"):
+                n["shared"] = k
+    return out
 
 
 def relations(names):

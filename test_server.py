@@ -186,6 +186,12 @@ def test_paged():
     far = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER&between=1")["graph"]  # 4 apart
     lab = [x["label"] for x in far["lanes"]]
     assert lab[0] == lab[-1] == "Picked" and lab[1:-1] == [f"Between +{i}" for i in (1, 2, 3)]
+    pair = js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER")  # what both lineages hold: marked
+    assert {n["id"]: n.get("shared") for n in pair["graph"]["nodes"]}["SALES.PIPELINE.STG_LANDING"] == 2
+    assert not any(n.get("shared") for n in pair["graph"]["nodes"] if n.get("pick"))
+    one = js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER&cols=SALES.CORE.TBL_CUSTOMER.EMAIL")  # the whole lineage, columns on it
+    dots = {n["id"]: n.get("dots") for n in one["whole"]["nodes"]}
+    assert len(dots) > len(one["graph"]["nodes"]) and dots["SALES.CLEAN.TBL_ORDER"] == [1] and not dots["SALES.PIPELINE.STG_LANDING"]
     found = js("/api/list?what=columns&q=email&limit=10")["items"]  # the column search, every table
     assert "SALES.CORE.TBL_CUSTOMER.EMAIL" in [i["id"] for i in found] and all("email" in i["id"].lower() for i in found)
     assert "ACCESS_HISTORY" in two["log_sql"] and "('SALES.CORE.TBL_CUSTOMER')" in two["log_sql"]  # the query log text
