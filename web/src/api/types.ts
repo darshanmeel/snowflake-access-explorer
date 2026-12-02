@@ -1245,7 +1245,7 @@ export interface WhoPage {
  * back to an object on its own chain; seen = drawn above already, so no children again; more = children past the cap. */
 export interface LineageNode {
   name: string; type: string | null; known: boolean; sensitive: boolean; defined: boolean;
-  copy: { queries: number; last: string; types: string[]; roles: string[] } | null;
+  copy: { queries: number; last: string; types: string[]; roles: string[]; older?: boolean } | null; // older: before the activity window, no type or role
   cycle: boolean; seen: boolean; children: LineageNode[]; more: number;
 }
 
@@ -1253,7 +1253,7 @@ export interface LineageNode {
  * with data in clear, and how many of its readers can't read them (rule 30). ok false: no definitions read, reason says
  * why; copies false: no activity read, so no copied hops. */
 export interface Lineage {
-  ok: boolean; reason: string | null; copies: boolean; days: number; up: LineageNode; down: LineageNode;
+  ok: boolean; reason: string | null; copies: boolean; days: number; act_days: number; up: LineageNode; down: LineageNode; // days: LINEAGE_DAYS, act_days: ACTIVITY_DAYS
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   sql: string; // the worksheet SQL behind it (the card's </> mark)
   /** Column lineage (ACCESS_HISTORY), followed to both ends: in = at.column comes from other.other_column; out =

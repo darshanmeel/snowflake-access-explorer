@@ -2642,8 +2642,9 @@ def lineage_graph(o, up, down):
         c = x["copy"]
         how = ["defined"] * x["defined"] + (c["types"] if c else [])
         tip = (f"{dst} is defined on {src}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
-            f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by "
-            f"{', '.join(c['roles'])}" if c else "")
+            "" if not c else f"a write copied {src} into {dst}, last {c['last']} (older than the last {a.ACTIVITY_DAYS} "
+            "days: no statement type or role)" if c.get("older") else
+            f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
         return dict(id=f"{src}>{dst}", source=src, target=dst, cls="write" if c else "use", privs=how, count=None,
                     back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"

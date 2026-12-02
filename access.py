@@ -112,6 +112,8 @@ COLUMNS = {
 }
 USE_DAYS = int(os.environ.get("USE_DAYS", "180"))  # object usage read from ACCESS_HISTORY (Granted vs used)
 ACTIVITY_DAYS = int(os.environ.get("ACTIVITY_DAYS", "60"))  # Activity tabs and rules 24-28: days of ACCESS_HISTORY
+# lineage: column lineage and copy hops (ACCESS_HISTORY only, no QUERY_HISTORY join, so a year stays cheap to keep)
+LINEAGE_DAYS = int(os.environ.get("LINEAGE_DAYS", "365"))
 QUERY_TAG = os.environ.get("QUERY_TAG", "access-explorer")  # set on the app's own connection; its queries are left out of the activity
 APP_ST = os.environ.get("STREAMLIT_APP", "ST_ACCESS_EXPLORER")  # the app inside Snowflake (sql/4_streamlit.sql): its queries carry this StreamlitName
 STATEMENT_TIMEOUT = int(os.environ.get("STATEMENT_TIMEOUT", "300"))  # seconds per statement the app runs, 0 = Snowflake's own
@@ -469,9 +471,15 @@ def fake_lineage():
             ("SALES.CORE.TBL_CUSTOMER", "EMAIL", "SALES.CLEAN.TBL_ORDER", "CUSTOMER_EMAIL", "COPY"),
             ("SALES.CORE.TBL_CUSTOMER", "PHONE", "SALES.CLEAN.TBL_ORDER", "PHONE", "COPY"),
             ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "CUSTOMER_ID", "READ"),
-            ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "EMAIL", "READ")]
-    return [dict(OBJECT_NAME=o, COLUMN_NAME=c, SOURCE_NAME=s, SOURCE_COLUMN=sc, HOW=h, LAST_USED="2026-11-02 06:15")
-            for o, c, s, sc, h in rows]
+            ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "EMAIL", "READ"),
+            ("SALES.RAW.TBL_ORDER_RAW", None, "SALES.PIPELINE.STG_LANDING", None, "MOVE"),
+            ("SALES.CLEAN.TBL_ORDER", None, "SALES.RAW.TBL_ORDER_RAW", None, "MOVE"),
+            ("SALES.CORE.TBL_CUSTOMER", None, "SALES.CLEAN.TBL_ORDER", None, "MOVE")]
+    out = [dict(OBJECT_NAME=o, COLUMN_NAME=c, SOURCE_NAME=s, SOURCE_COLUMN=sc, HOW=h, LAST_USED="2026-11-02 06:15")
+           for o, c, s, sc, h in rows]
+    # a copy older than the activity window: in the lineage, with no statement type or role
+    return out + [dict(OBJECT_NAME="FINANCE.REPORT.TBL_REVENUE", COLUMN_NAME=None, SOURCE_NAME="SALES.CLEAN.TBL_ORDER",
+                       SOURCE_COLUMN=None, HOW="MOVE", LAST_USED="2026-05-10 02:00")]
 
 
 def fake_deps():
@@ -1902,7 +1910,8 @@ def lineage_cols_sql(since):
     """Column lineage from ACCESS_HISTORY (query metadata, never data), per (object, column, source object, source
     column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
     directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
-    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL). since:
+    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL); MOVE: a
+    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too). since:
     first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
     access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     return f"""WITH A AS (
@@ -1919,9 +1928,13 @@ def lineage_cols_sql(since):
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
                  LATERAL FLATTEN(B.VALUE:"columns") K
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
-              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING)
+              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
+            UNION ALL
+            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
-        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND SOURCE_COLUMN IS NOT NULL
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
           AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
         GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
 
@@ -1972,12 +1985,14 @@ LIN_KEY = ("OBJECT_NAME", "COLUMN_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW")
 
 
 def lineage_start(old, now):
-    """(LINEAGE rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; a row
+    """(LINEAGE rows of an earlier read to keep, first day to read): the window is LINEAGE_DAYS back from now; a row
     holds only its last time seen, so the earlier rows still in the window are kept whole and the days from the one
-    before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together.
-    SP_ACCESS_SNAPSHOT does the same in SQL."""
-    first = day(now) - timedelta(days=ACTIVITY_DAYS)
-    old = [x for x in old or [] if dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
+    before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together. A read
+    without MOVE rows (from before them, and its shorter window) is read again whole. SP_ACCESS_SNAPSHOT does the same
+    in SQL."""
+    first = day(now) - timedelta(days=LINEAGE_DAYS)
+    old = old if any(x.get("HOW") == "MOVE" for x in old or []) else []
+    old = [x for x in old if dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
     last = max((day(x["LAST_USED"]) for x in old), default=None)
     return old, max(first, last - timedelta(days=1)) if last else first
 
@@ -2129,10 +2144,15 @@ def build(d, key=None, builtin=False):
     for x in d["OBJECT_USE"] or []:
         if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
+    olds = []  # LINEAGE MOVE rows: copy hops over LINEAGE_DAYS, added after the activity's detailed ones
     for x in d["LINEAGE"] or []:
-        if INFO_SCHEMA or not (info_schema(x["OBJECT_NAME"]) or info_schema(x["SOURCE_NAME"])):
-            lin_in.setdefault(x["OBJECT_NAME"], []).append(x)
-            lin_out.setdefault(x["SOURCE_NAME"], []).append(x)
+        if not INFO_SCHEMA and (info_schema(x["OBJECT_NAME"]) or info_schema(x["SOURCE_NAME"])):
+            continue
+        if x["HOW"] == "MOVE":
+            olds.append(x)
+            continue
+        lin_in.setdefault(x["OBJECT_NAME"], []).append(x)
+        lin_out.setdefault(x["SOURCE_NAME"], []).append(x)
     for x in d["ACTIVITY"] or []:
         o = x["OBJECT_NAME"]
         if not INFO_SCHEMA and info_schema(o):
@@ -2146,6 +2166,11 @@ def build(d, key=None, builtin=False):
         e["last"] = max(e["last"], str(x["LAST_USED"] or x["DAY"])[:16])
         e["types"].add(x["QUERY_TYPE"] or "?")
         e["roles"].add(x["ROLE_NAME"] or "?")
+    for x in olds:  # a copy older than the activity window: no statement type, role or count (older: True)
+        o, s = x["OBJECT_NAME"], x["SOURCE_NAME"]
+        e = moved_from.setdefault(o, {}).get(s) or dict(queries=0, last="", types=set(), roles=set(), older=True)
+        moved_from[o][s] = moved_to.setdefault(s, {})[o] = e
+        e["last"] = max(e["last"], str(x["LAST_USED"] or "")[:16])
     rules = tag_rules()
     for o in objects:
         hit = [t for t in tags_of(o) if tag_hit(rules, t[1], t[2])]
@@ -2160,7 +2185,7 @@ NEED = dict(GRANT=("GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME"), US
             USER=("USER_NAME",), USAGE=("USER_NAME", "KIND", "NAME"), TAG=("OBJECT_NAME", "TAG_NAME"),
             POLICY=("POLICY_NAME",), STREAM=("STREAM_NAME",), OBJECT_USE=("USER_NAME", "OBJECT_NAME", "WEEK"),
             ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",),
-            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"), LINEAGE=("OBJECT_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW"))  # a row without one of them is left out
+            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"), LINEAGE=("OBJECT_NAME", "SOURCE_NAME", "HOW"))  # a row without one of them is left out
 SRC = dict(GRANT="grants", USER_ROLE="user_roles", USER="users", USAGE="usage", TAG="tags", POLICY="policies",
            STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps", DEPENDENCY="dependencies",
            LINEAGE="lineage")  # each table's SOURCES / NOTES key
@@ -2191,6 +2216,8 @@ def usable(t, r):
     """Whether row r of table t has what the walks need: its names, a day that parses, a known action."""
     if not all(r[c] for c in NEED[t]):
         return False
+    if t == "LINEAGE":  # a column hop names its source column; a MOVE row (an object copy) has none
+        return r["HOW"] == "MOVE" or bool(r["SOURCE_COLUMN"])
     if t not in ("OBJECT_USE", "ACTIVITY"):
         return True
     return dated(r["DAY" if t == "ACTIVITY" else "WEEK"]) and (t == "OBJECT_USE" or r["ACTION"] in ("READ", "WRITE", "DDL")
@@ -7042,13 +7069,13 @@ def bare_cols(obj):
 
 def lineage_sql(obj):
     """Worksheet SQL behind An object > Lineage for obj: what it is built from (every level) and what is built on it
-    (OBJECT_DEPENDENCIES), the copies into or out of it and its column lineage (ACCESS_HISTORY, ACTIVITY_DAYS). Read-only; the
+    (OBJECT_DEPENDENCIES), the copies into or out of it and its column lineage (ACCESS_HISTORY, LINEAGE_DAYS). Read-only; the
     app shows it and never runs it."""
     o = obj.replace("'", "''")
     name = lambda p: f"{p}_DATABASE || '.' || {p}_SCHEMA || '.' || {p}_OBJECT_NAME"
     return f"""-- Lineage of one object. Read-only; needs SNOWFLAKE.ACCOUNT_USAGE (copies: Enterprise edition).
 SET OBJ = '{o}';
-SET DAYS = {ACTIVITY_DAYS};
+SET DAYS = {LINEAGE_DAYS};
 
 -- 1. Built from, every level: a view on a view on a table (OBJECT_DEPENDENCIES, up to 3 hours behind)
 WITH RECURSIVE D AS (
@@ -7081,7 +7108,7 @@ WHERE $OBJ IN (M.COPIED_FROM, M.COPIED_TO)
 GROUP BY 1, 2, 3, 4 ORDER BY LAST_RUN DESC;
 
 -- 4. Columns: which column came from which (HOW = COPY: a write filled it; READ: a query read the base column through it)
-SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=ACTIVITY_DAYS)).isoformat())})
+SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=LINEAGE_DAYS)).isoformat())})
 WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
 
 {get_lineage_sql(obj)}"""
@@ -7122,7 +7149,7 @@ def lineage(obj):
             gap, theirs = sorted(mine[0] - readers(b)), read_roles(b)
             rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
             exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
-    return dict(ok=ok, reason=why, copies=act_state()[0], days=ACTIVITY_DAYS, up=lineage_tree(obj),
+    return dict(ok=ok, reason=why, copies=act_state()[0] or bool(moved_from), days=LINEAGE_DAYS, act_days=ACTIVITY_DAYS, up=lineage_tree(obj),
                 down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj),
                 maybe=[dict(v, name=c) for (o, c), v in maybe_sens().items() if o == obj],
                 origins={f"{o}.{c}": v for (o, c), v in maybe_sens().items()})

@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamli
 
 -- name: TABLE_LINEAGE
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_LINEAGE (   -- column lineage from ACCESS_HISTORY (Enterprise edition;
-    RUN_ID VARCHAR(36),              -- empty when not readable), the last ACTIVITY_DAYS, one row per hop
+    RUN_ID VARCHAR(36),              -- empty when not readable), the last LINEAGE_DAYS, one row per hop
     OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT the column belongs to (HOW = READ: the object read through)
     COLUMN_NAME VARCHAR(2000),       -- its column; NULL for HOW = READ
     SOURCE_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT the data came from
@@ -257,6 +257,7 @@ DAYS = 30
 TAG_FALLBACK_MAX = 300  # tables/views read one by one when the ACCOUNT_USAGE views are not readable
 USE_DAYS = 180  # object usage kept from ACCESS_HISTORY
 ACTIVITY_DAYS = 60  # table activity kept (the app's ACTIVITY_DAYS)
+LINEAGE_DAYS = 365  # column lineage and copy hops kept (the app's LINEAGE_DAYS)
 QUERY_TAG = "&QUERY_TAG"  # the app's own queries, left out of the activity
 APP_ST = "&STREAMLIT_APP"  # the app inside Snowflake: its queries carry this StreamlitName
 TIMEOUT = int("&STATEMENT_TIMEOUT")  # seconds per statement (settings.sql), 0 = Snowflake's own
@@ -1284,14 +1285,15 @@ def lineage_cols_sql(since):
 def column_lineage(session, run_id, why):
     """Column lineage (lineage_cols_sql, as access.lineage_cols_sql). A row keeps only its last time seen, so the last
     OK run's rows still in the window are kept and the days from the one before their newest are read again, folded
-    per hop with the latest LAST_USED (access.lineage_start / lineage_merge). why: run()'s ACCESS_HISTORY probe. An
-    async job (later); an error: UNAVAILABLE, the run stays OK."""
+    per hop with the latest LAST_USED (access.lineage_start / lineage_merge); a last run without MOVE rows (from
+    before them) is read again whole. why: run()'s ACCESS_HISTORY probe. An async job (later); an error: UNAVAILABLE,
+    the run stays OK."""
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
-        first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
-        last = prev and session.sql(f"""SELECT MAX(LAST_USED)::DATE AS D FROM {LINEAGE}
+        first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=LINEAGE_DAYS)
+        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(HOW = 'MOVE') > 0, MAX(LAST_USED)::DATE, NULL) AS D FROM {LINEAGE}
                                          WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "

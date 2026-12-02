@@ -683,10 +683,14 @@ def test_lineage():
     a.build(a.fake())
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
-    keep, since = a.lineage_start(old, "2026-11-02 07:00")  # out of the window dropped, its newest day read again
-    assert keep == old[:1] and since.isoformat() == "2026-10-29"
+    old.append(dict(OBJECT_NAME="X", COLUMN_NAME=None, SOURCE_NAME="Y", SOURCE_COLUMN=None, HOW="MOVE", LAST_USED="2025-10-01 08:00"))
+    keep, since = a.lineage_start(old, "2026-11-02 07:00")  # LINEAGE_DAYS: out of the year dropped, its newest day read again
+    assert keep == old[:2] and since.isoformat() == "2026-10-29", (keep, since)
+    assert a.lineage_start(old[:2], "2026-11-02 07:00") == ([], a.day("2025-11-02"))  # no MOVE rows: read the year again
     new = [dict(old[0], LAST_USED="2026-11-01 09:00")]
-    assert a.lineage_merge(keep, new) == new  # one row per hop, the latest time
+    assert a.lineage_merge(keep[:1], new) == new  # one row per hop, the latest time
+    older = a.moved_from["FINANCE.REPORT.TBL_REVENUE"]["SALES.CLEAN.TBL_ORDER"]  # a copy before the activity window
+    assert older["older"] and older["last"] == "2026-05-10 02:00" and not older["roles"]
     x = a.lineage("SALES.MART.VW_CUSTOMER")["exposed"]
     assert [(e["object"], e["columns"]) for e in x] == [("SALES.CORE.TBL_CUSTOMER", ["BIRTH_DATE", "PHONE"])], x
     f = [c for c in a.checks() if c[0] == "30"]
