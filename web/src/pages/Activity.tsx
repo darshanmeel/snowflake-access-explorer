@@ -333,16 +333,16 @@ function AppViewers({ d }: { d: ActivityPage }) {
         <Tile label="Opened without access now" value={opened.filter((u) => !a.can[u]).length} cap={`used it, but hold no USAGE${someLikely(opened.filter((u) => !a.can[u]))}`} tone={opened.some((u) => !a.can[u]) ? "warn" : null} />
         <Warn d={d} />
       </div>
-      {Object.keys(a.runtime).length > 0 && <Sec help="runtime" title="Run by the app itself" sub="Snowflake runs a container-runtime app as its own user, so its queries name no viewer. Next to each: the role it ran as and the people who can open it and ran any query in the same hour (UTC); a likely viewer, not a proof.">
+      {Object.keys(a.runtime).length > 0 && <Sec help="runtime" title="Run by the app itself" sub="Snowflake runs a container-runtime app as its own user, so its queries name no viewer. Next to each: the role it ran as and who opened the app in the same hour (UTC).">
         <table className="ae-log-table">
-          <thead><tr><th>App runtime user</th><th>Role</th><th className="num">Queries</th><th>Last</th><th>People active in the same hour</th></tr></thead>
+          <thead><tr><th>App runtime user</th><th>Role</th><th className="num">Queries</th><th>Last</th><th>Opened the app in the same hour</th></tr></thead>
           <tbody>{Object.entries(a.runtime).sort((x, y) => y[1].queries - x[1].queries).map(([u, o]) => (
             <tr key={u}>
               <td className="ae-mono ae-wrap">{u}</td>
               <td>{o.roles.map((r) => <button key={r} type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("role", { name: r })}>{r}</button>)}</td>
               <td className="num">{fmt(o.queries)}</td>
               <td className="ae-muted">{o.last.slice(0, 16)}</td>
-              <td>{o.people.length ? <NameList items={o.people} max={5} onOpen={(p) => c.nav("access", { user: p })} /> : <span className="ae-muted">nobody recorded</span>}</td>
+              <td>{o.people.length ? <NameList items={o.people} max={5} onOpen={(p) => c.nav("access", { user: p })} /> : <span className="ae-muted">no opening in those hours</span>}</td>
             </tr>
           ))}</tbody>
         </table>

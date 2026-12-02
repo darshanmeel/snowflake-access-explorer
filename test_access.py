@@ -2557,7 +2557,7 @@ def test_used_anyway():  # use without a grant: evidence beside a No, never a gr
     assert {r["user"]: r["kind"] for r in x["rows"]}["STPLATSTREAMLIT1"] == "app"
     u = a.app_use(app, x["rows"], a.day(x["first"]))
     assert "STPLATSTREAMLIT1" not in u["opened"] and u["runtime"]["STPLATSTREAMLIT1"]["roles"] == [own]
-    assert u["runtime"]["STPLATSTREAMLIT1"]["people"] == ["SUPPORT_01"]  # active in the same hour
+    assert u["runtime"]["STPLATSTREAMLIT1"]["people"] == ["SUPPORT_01"]  # opened the app in the same hour
     assert not [c for c in a.checks() if c[0] == "24" and "STPLATSTREAMLIT1" in str(c)]
     a.build(d)
     held = [dict(r, USER_NAME="ENGINEER_01") for r in d["ACTIVITY"] if r["USER_NAME"] == "SUPPORT_01"]

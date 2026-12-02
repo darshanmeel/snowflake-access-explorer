@@ -7260,26 +7260,25 @@ def app_use(app, rows, first=None):
     """A Streamlit app's viewers: can (users who can open it, with the role holding USAGE), opened (people with
     activity() rows for it: queries, last, likely: no query names the app, see app_owner_run), never (can open it, did not in the window), saw (opened it and can't read
     some sensitive data its owner reads: those objects), runtime (the app's own runtime users, is_runtime: queries,
-    last, roles, people: those who can open it or opened it and ran any query in the same UTC hour; first: the
-    activity window's first day, which dh counts from)."""
+    last, roles, people: those who opened the app in the same UTC hour; first: the activity window's first day,
+    which dh counts from)."""
     x = app_exposure(app) or dict(holders={}, exposed={})
     can = {u: r for r, us in x["holders"].items() for u in us}
-    opened, runtime, at = {}, {}, {}
+    opened, runtime, at = {}, {}, {}  # at: user -> the (day, UTC hour)s of their rows for the app
     for r in rows:
+        if first:
+            at.setdefault(r["user"], set()).update((first + timedelta(days=i), h) for i, h, _ in r["dh"])
         if is_runtime(r["user"]):
             o = runtime.setdefault(r["user"], dict(queries=0, last="", roles=set(), people=set()))
             o["roles"].add(r["role"])
-            if first:
-                at.setdefault(r["user"], set()).update((first + timedelta(days=i), h) for i, h, _ in r["dh"])
         else:
             o = opened.setdefault(r["user"], dict(queries=0, last="", likely=True))
             o["likely"] = o["likely"] and r["likely"]
         o["queries"] += r["queries"]
         o["last"] = max(o["last"], r["last"])
-    for u in sorted(set(can) | set(opened)):
-        hours = {(day(y["DAY"]), int(h)) for y in acts_of().get((True, u), []) for h in (y.get("HOURS") or {})}
-        for ru, hs in at.items():
-            if hours & hs:
+    for u in opened:  # who opened the app while its runtime ran: what else they ran does not count
+        for ru in runtime:
+            if at.get(u, set()) & at.get(ru, set()):
                 runtime[ru]["people"].add(u)
     return dict(can=can, opened=opened, never=sorted(set(can) - set(opened)),
                 saw={u: x["exposed"][u] for u in opened if u in x["exposed"]},

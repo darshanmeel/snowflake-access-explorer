@@ -12,7 +12,7 @@ export const HELP: Record<string, CardHelp> = {
     use: ["Find a role used from an unexpected tool, e.g. a service role from a desktop client", "See which tools really touch each table"],
   },
   "activity.runtime": {
-    shows: ["Queries a container-runtime app ran as its own Snowflake user", "The role it ran as, and who can open the app"],
+    shows: ["Queries a container-runtime app ran as its own Snowflake user", "The role it ran as, and who opened the app in the same hour"],
     use: ["Tie these queries back to the app", "Check the app's role is no broader than it needs"],
   },
   "activity.app_open": {
