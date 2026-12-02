@@ -2603,75 +2603,156 @@ def who_data(o, view):
 def lineage_of(o):
     """a.lineage(o) plus graph: its trees drawn like the role graphs (lineage_graph)."""
     ln = a.lineage(o)
-    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]), sql=a.lineage_sql(o))
+    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]), sql=a.lineage_sql(o), check_sql=a.drop_check_sql([o]))
+
+
+MAX_COL_TABLES, MAX_COL_PICKS = 5, 10  # Column lineage page: tables picked, columns ticked
 
 
 def collineage_page(p, view):
-    """Column lineage of one table or view (name=) as a diagram: each column followed to its first source and its last
-    use (a.column_lineage), col= keeps one of its columns. columns: its columns with a hop, to pick from."""
-    o, col = p.get("name", "").strip(), p.get("col") or None
-    out = dict(view=view, name=o, col=col, type=a.kinds.get(o), days=a.LINEAGE_DAYS, columns=[], rows=[], graph=None,
-               reason=None, origins={})
+    """Column lineage of one or more tables or views (names=, comma list; name= too) as a table-level diagram. cols=
+    (comma list of DB.SCHEMA.OBJECT.COLUMN, up to MAX_COL_PICKS) ticks columns: each one numbered, followed to its first
+    source and its last use (a.column_lineage), the tables it flows through marked with its number. No column ticked:
+    the tables' lineage (defined and copied), the picked ones in the middle. tables: each picked table's columns with a
+    hop (or tagged sensitive), to tick."""
+    names = [x for x in dict.fromkeys((p.get("names") or p.get("name") or "").split(",")) if x.strip()][:MAX_COL_TABLES]
+    picks = [x for x in dict.fromkeys((p.get("cols") or "").split(",")) if x.strip()]
+    out = dict(view=view, names=names, picks=[], tables=[], rows=[], graph=None, reason=None, days=a.LINEAGE_DAYS,
+               max_tables=MAX_COL_TABLES, max_cols=MAX_COL_PICKS, check_sql=a.drop_check_sql(names))
     if view == "mine":
         return out | dict(reason="Column lineage is read for the shared data only: open it on the shared data.")
-    if not o:
+    if not names:
         return out
-    rows = a.column_lineage(o)
     ok, why = a.col_state()
-    if rows is None:
-        return out | dict(reason=why)
-    cols = sorted({r["start"] for r in rows if r["start"]})
-    rows = [r for r in rows if not col or r["start"] == col]
-    origins = {f"{k[0]}.{k[1]}": v for k, v in a.maybe_sens().items()}
-    return out | dict(columns=cols, rows=rows, graph=column_graph(o, rows), reason=None if ok else why, origins=origins)
+    tables, own = [], {}
+    for o in names:
+        rows = a.column_lineage(o) or []
+        cols = {}
+        for r in rows:
+            if r["start"] and r["level"] == 1:
+                c = cols.setdefault(r["start"], dict(name=r["start"], up=0, down=0, mark=a.sens_mark(o, r["start"])))
+                c["up" if r["way"] == "in" else "down"] += 1
+        for c in a.sensitive_cols(o):
+            cols.setdefault(c, dict(name=c, up=0, down=0, mark="sensitive"))
+        tables.append(dict(name=o, type=a.kinds.get(o), columns=sorted(cols.values(), key=lambda c: (not (c["up"] or c["down"]), c["name"])),
+                           fresh=a.freshness(o)))
+        own[o] = rows
+    picks = [x for x in picks if any(x.startswith(o + ".") for o in names)][:MAX_COL_PICKS]
+    out |= dict(tables=tables, reason=None if ok else why)
+    if not picks:
+        return out | dict(graph=tables_graph(names))
+    rows = []
+    for k, x in enumerate(picks, 1):
+        o = next(o for o in names if x.startswith(o + "."))
+        c = x[len(o) + 1:]
+        rows += [dict(r, k=k, pick=x) for r in own[o] if r["start"] == c]
+    owners = list(dict.fromkeys(next(o for o in names if x.startswith(o + ".")) for x in picks))
+    return out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
+                      rows=rows, graph=columns_graph(owners, rows))
 
 
-def column_graph(o, rows):
-    """Column lineage rows (a.column_lineage) as a lineage graph: a box per column (DB.SCHEMA.OBJECT.COLUMN; a view
-    read through: the view itself), o's columns in the middle lane, each step before or after a lane out; a copy is a
-    write line, a read through a view a dashed one. None when there is no hop."""
-    if not rows:
-        return None
-    at, hops, cols = {}, {}, {}  # node -> lane value, (from, to) -> row, node -> (object, column)
+def place(centre, links):
+    """Lane per object, in the real order of the chain: each object one step right of the furthest object that feeds
+    it (longest path; a loop stops after a fixed number of passes), numbered so the first picked object (centre) is 0.
+    Picked objects on each other's chain stay apart, with the objects between them in the lanes between."""
+    nodes = {n for k in links for n in k} | set(centre)
+    lane = dict.fromkeys(nodes, 0)
+    for _ in range(len(nodes)):
+        moved = False
+        for s_, d_ in links:
+            if lane[d_] < lane[s_] + 1:
+                lane[d_], moved = lane[s_] + 1, True
+        if not moved:
+            break
+    for _ in range(len(nodes)):  # pull each source right, next to what it feeds, so a short branch does not sit far left
+        moved = False
+        for s_, d_ in links:
+            if s_ not in centre and lane[d_] - lane[s_] > 1 and all(lane[t] - lane[s_] > 1 for a, t in links if a == s_):
+                lane[s_], moved = min(lane[t] for a, t in links if a == s_) - 1, True
+        if not moved:
+            break
+    first = min(lane[c] for c in centre)
+    return {n: v - first for n, v in lane.items()}
 
-    def put(obj, c, lane):
-        n = f"{obj}.{c}" if c else obj
-        cols[n] = (obj, c)
-        if obj == o:
-            at[n] = 0
-        elif n not in at or abs(lane) > abs(at[n]):
-            at[n] = lane
-        return n
-    for r in rows:
-        sign = -1 if r["way"] == "in" else 1
-        here = put(r["at"], r["column"], sign * (r["level"] - 1))
-        there = put(r["other"], r["other_column"], sign * r["level"])
-        hops[(there, here) if r["way"] == "in" else (here, there)] = r
-    lanes = sorted(set(at.values()))
+
+def multi_graph(title, centre, lane, links, edge, extra=None):
+    """A lineage graph of objects at lanes (place()), links {(from, to): what edge() draws}; extra(object) -> more
+    node fields."""
+    lanes = sorted(set(lane.values()))
     idx = {v: i for i, v in enumerate(lanes)}
+    picked = {lane[c] for c in centre if c in lane}
+    lo, hi = min(picked), max(picked)
+    label = lambda v: ("Picked" if v in picked else f"{lo - v} step{'s' if lo - v > 1 else ''} before" if v < lo  # noqa: E731
+                       else f"{v - hi} step{'s' if v - hi > 1 else ''} after" if v > hi else f"Between: {v - lo} after the first")
+    others = [o for o in centre]
 
     def node(n):
-        obj, c = cols[n]
-        db, sc, nm = a.split_name(obj, a.kinds.get(obj))
-        mark = a.sens_mark(obj, c) if c else None
-        return dict(id=n, name=n, label=c or nm or obj, sub=" · ".join(filter(None, [f"{sc}.{nm}" if c else f"{db}.{sc}",
-                    "maybe sensitive" if mark == "maybe" else "" if c else "read through it"])),
-                    kind="object", raw_kind=None, type=a.kinds.get(obj), db=db or None, schema=f"{sc}.{nm}" if sc else nm,
-                    lane=idx[at[n]], depth=None, badge="", tip=n, marks=["sensitive"] if mark == "sensitive" else [],
-                    rules=[], group=None, action=dict(kind="page", page="collineage", params=dict(name=obj, **({"col": c} if c else {})))
-                    if obj != o else None)
-
-    def edge(s_, d_, r):
-        copy = r["how"] == "COPY"
-        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="write" if copy else "use", privs=["copied" if copy else "read"],
-                    count=None, back=False, rules=[], has=None, lacks=None,
-                    tip=(f"A write copied {s_} into {d_}" if copy else f"{d_} reads {s_} through the view") + f", last {r['last']}")
-    label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"  # noqa: E731
-    nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
-    return dict(title="Column lineage", header=f"{len(nodes)} columns, {len(lanes)} levels", level="lineage", note=None,
-                full=True, selected=None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
-                nodes=nodes, edges=[edge(s_, d_, r) for (s_, d_), r in hops.items()], groups={}, src=None, focus=None,
+        db, sc, nm = a.split_name(n, a.kinds.get(n))
+        typ = a.kinds.get(n)
+        return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
+                    kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[lane[n]], depth=None,
+                    badge="", tip=n, marks=["sensitive"] if n in S["sens"] else [], rules=[], group=None, fresh=a.freshness(n), pick=n in centre,
+                    action=None if n in centre else dict(kind="page", page="collineage", params=dict(names=",".join(others + [n])))) | (extra(n) if extra else {})
+    nodes = [node(n) for n in sorted(lane, key=lambda n: (lane[n], n))]
+    return dict(title=title, header=f"{len(nodes)} objects, {len(lanes)} levels", level="lineage", note=None, full=True,
+                selected=centre[0] if len(centre) == 1 else None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
+                nodes=nodes, edges=[edge(s_, d_, x) for (s_, d_), x in links.items() if s_ in lane and d_ in lane],
+                groups={}, src=None, focus=None,
                 legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
+
+
+def tables_graph(names):
+    """The lineage of several tables as one graph (a.lineage_tree each way), the picked ones in the middle."""
+    links = {}
+
+    def walk(n, back):
+        for x in n["children"]:
+            k = (x["name"], n["name"]) if back else (n["name"], x["name"])
+            links[k] = x
+            if not (x["cycle"] or x["seen"]):
+                walk(x, back)
+    for o in names:
+        walk(a.lineage_tree(o), True)
+        walk(a.lineage_tree(o, False), False)
+    if not links:
+        return None
+
+    def edge(s_, d_, x):
+        c = x["copy"]
+        slow = bool(c) and a.late(s_, d_)
+        tip = (f"{d_} is defined on {s_}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
+            f"copied {s_} into {d_}, last {c['last']}" if c else "") + (f"; {s_} was loaded after {d_}" if slow else "")
+        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if c else "use",
+                    privs=["defined"] * x["defined"] + (["copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip)
+    return multi_graph("Table lineage", names, place(names, list(links)), links, edge)
+
+
+def columns_graph(names, rows):  # names: the tables owning the ticked columns
+    """Ticked columns' hops (rows with k) at table level: a box per table, dots for the ticked columns through it, a
+    line per pair of tables with the columns on it (one colour when one column)."""
+    if not rows:
+        return None
+    links, dots = {}, {}
+    for r in rows:
+        s_, d_ = (r["other"], r["at"]) if r["way"] == "in" else (r["at"], r["other"])
+        for o in (s_, d_):
+            dots.setdefault(o, set()).add(r["k"])
+        if s_ != d_:
+            x = links.setdefault((s_, d_), dict(ks=set(), copy=False, last=""))
+            x["ks"].add(r["k"])
+            x["copy"] |= r["how"] == "COPY"
+            x["last"] = max(x["last"], r["last"])
+    centre = names  # the tables that own the ticked columns
+
+    def edge(s_, d_, x):
+        ks = sorted(x["ks"])
+        slow = x["copy"] and a.late(s_, d_)
+        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if x["copy"] else "use",
+                    privs=["copied" if x["copy"] else "read"], count=None, back=False, rules=[], has=None, lacks=None, ks=ks,
+                    tip=f"Columns {', '.join(map(str, ks))}: {'copied' if x['copy'] else 'read through the view'}, last {x['last']}"
+                        + (f"; {s_} was loaded after {d_}" if slow else ""))
+    return multi_graph("Column lineage", centre, place(centre, list(links)), links, edge,
+                       lambda n: dict(dots=sorted(dots.get(n, ()))))
 
 
 def lineage_graph(o, up, down):
@@ -2703,7 +2784,7 @@ def lineage_graph(o, up, down):
         return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
                     kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[at[n]], depth=None,
                     badge="", tip=n + ("" if x["known"] else " (not in this data: dropped, in a share, or not visible)"),
-                    marks=["sensitive"] if x["sensitive"] else [], rules=[], group=None,
+                    marks=["sensitive"] if x["sensitive"] else [], rules=[], group=None, fresh=a.freshness(n),
                     action=dict(kind="page", page="object", params=dict(name=n)) if x["known"] and n != o else None)
 
     def edge(src, dst, x):
@@ -2713,8 +2794,10 @@ def lineage_graph(o, up, down):
             "" if not c else f"a write copied {src} into {dst}, last {c['last']} (older than the last {a.ACTIVITY_DAYS} "
             "days: no statement type or role)" if c.get("older") else
             f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
-        return dict(id=f"{src}>{dst}", source=src, target=dst, cls="write" if c else "use", privs=how, count=None,
-                    back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
+        slow = bool(c) and a.late(src, dst)
+        tip += f"; {src} was loaded after {dst} last was: {dst} may have missed a refresh" if slow else ""
+        return dict(id=f"{src}>{dst}", source=src, target=dst, cls="late" if slow else "write" if c else "use", privs=how,
+                    count=None, back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
     nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
     return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
@@ -4313,7 +4396,18 @@ def list_page(p, view):
         items = [by[n] for n in a.search(q, list(by))]
     total = len(items)
     lim = p.get("limit", "")
-    return dict(items=items[:int(lim)] if lim.isdigit() else items, total=total)
+    items = items[:int(lim)] if lim.isdigit() else items
+    if p.get("lineage") == "1":  # the Column lineage picker: how much lineage each object has
+        items = [i | dict(note=lineage_note(i["id"])) for i in items]
+    return dict(items=items, total=total)
+
+
+def lineage_note(o):
+    """ "3 columns · 2 up · 5 down": o's columns with a hop, and the objects one step before and after it."""
+    cols = {r["start"] for r in a.column_lineage(o) or [] if r["start"] and r["level"] == 1}
+    up = set(a.deps.get(o, {})) | set(a.moved_from.get(o, {}))
+    down = set(a.dep_of.get(o, {})) | set(a.moved_to.get(o, {}))
+    return f"{len(cols)} columns · {len(up)} up · {len(down)} down"
 
 
 def list_items(p, what):

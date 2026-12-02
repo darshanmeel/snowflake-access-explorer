@@ -13,7 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { get } from "../api/client";
 import type { Graph as G, GraphEdge, GraphGroup, GraphNode } from "../api/types";
-import { EDGE, KIND_LABEL, OTYPE, TOKENS, edgeColor, kindStyle, type ThemeName, type Tokens } from "./theme";
+import { EDGE, FRESH, KIND_LABEL, OTYPE, SERIES, TOKENS, edgeColor, kindStyle, type ThemeName, type Tokens } from "./theme";
 import { GROUP_KINDS, buckets, edgeTip, expand, foldRoles, related } from "./graphs";
 import { layout, nodeSize, roundPath, type Layout, type Pt, badgeLines } from "./layout";
 import { SEVERITY_ORDER } from "./Legend";
@@ -41,8 +41,8 @@ const SEV = ["Critical", "High", "Medium", "Low"] as const;
 
 // ty: filled by object type, side: border by side of the object picked (lineage)
 type NData = { n: GraphNode; t: Tokens; lines: string[]; subs: string[]; selected: boolean; dim: boolean; red: boolean; ty: string | null; side: Side };
-type Side = "up" | "down" | "main" | null;
-const sideOf = (label: string | undefined): Side => (!label ? null : /before/.test(label) ? "up" : /after/.test(label) ? "down" : "main");
+type Side = "up" | "down" | "main" | "between" | null;
+const sideOf = (label: string | undefined): Side => (!label ? null : /^Between/.test(label) ? "between" : /before/.test(label) ? "up" : /after/.test(label) ? "down" : "main");
 type EData = { e: GraphEdge; t: Tokens; pts?: Pt[]; at?: Pt; dim: boolean; hot: boolean; red: boolean; flow: boolean };
 type Tip = { text: string; x: number; y: number };
 
@@ -273,11 +273,40 @@ function mergeLegend(g: G): G["legend"] {
 function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, focus: string | null, hi: Set<string> | undefined,
   flow: boolean, fade?: Set<string>): { nodes: Node[]; edges: Edge[] } {
   if (!lay) return { nodes: [], edges: [] };
-  const nodes: Node[] = lay.lanes.map((l) => ({
-    id: `lane:${l.index}:label`, type: "lane", position: { x: l.x, y: 0 },
-    data: { label: l.label, w: l.w, t, way: g.level !== "lineage" ? null : /before/.test(l.label) ? "up" : /after/.test(l.label) ? "down" : null },
-    selectable: false, draggable: false, style: { width: l.w },
+  // a shaded, named area behind each part: lineage upstream / this object / downstream; access graphs people / roles /
+  // objects; with how many boxes (a folded box counts its members), so the shape reads at a glance
+  const size = (n: GraphNode) => g.groups[n.id]?.count ?? 1;
+  const OBJ = new Set(["object", "schema_group", "database_group", "type_group"]);
+  const catOf = (i: number, label: string): string => {
+    if (g.level === "lineage") return sideOf(label) ?? "main";
+    const ns = g.nodes.filter((n) => n.lane === i);
+    return ns.length && ns.every((n) => n.kind === "user") ? "people" : ns.length && ns.every((n) => OBJ.has(n.kind)) ? "objects" : "roles";
+  };
+  const cats: { cat: string; lanes: typeof lay.lanes }[] = [];
+  for (const l of lay.lanes) {
+    const cat = catOf(l.index, l.label);
+    if (cats.length && cats[cats.length - 1].cat === cat) cats[cats.length - 1].lanes.push(l);
+    else cats.push({ cat, lanes: [l] });
+  }
+  const bands: Node[] = cats.length < 2 && g.level !== "lineage" ? [] : cats.map(({ cat, lanes }) => {
+    const x = Math.min(...lanes.map((l) => l.x)) - 10, w = Math.max(...lanes.map((l) => l.x + l.w)) + 10 - x;
+    const n = g.nodes.filter((m) => lanes.some((l) => l.index === m.lane)).reduce((s, m) => s + size(m), 0);
+    const picks = g.nodes.filter((m) => m.pick).length;
+    return { id: `band:${cat}:${lanes[0].index}`, type: "band", position: { x, y: -6 },
+      data: { side: cat, t, w, h: lay.height + 34, n, word: cat === "main" && picks > 1 ? "Picked" : undefined }, selectable: false, draggable: false,
+      focusable: false, zIndex: -1, style: { width: w, height: lay.height + 34 } } as Node;
+  });
+  const title = new Map(bands.map((b) => { // the band's name on its first lane's header, where it is always in view
+    const d = b.data as { side: string; n: number; word?: string };
+    const first = cats.find((x) => `band:${x.cat}:${x.lanes[0].index}` === b.id)!.lanes[0].index;
+    return [first, [`${d.word ?? (BAND[d.side] ?? BAND.roles)[2]} · ${d.n}`, d.side]] as const;
   }));
+  const nodes: Node[] = [...bands, ...lay.lanes.map((l) => ({
+    id: `lane:${l.index}:label`, type: "lane", position: { x: l.x, y: 0 },
+    data: { label: l.label, w: l.w, t, way: g.level !== "lineage" || /^Between/.test(l.label) ? null : /before/.test(l.label) ? "up" : /after/.test(l.label) ? "down" : null, band: title.get(l.index) },
+    selectable: false, draggable: false, style: { width: l.w },
+  }))];
+  const picks = g.nodes.some((m) => m.pick); // the Column lineage page: only the picked boxes are drawn as the main ones
   for (const n of g.nodes) {
     const p = lay.nodes.get(n.id);
     if (!p) continue;
@@ -285,7 +314,7 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
       id: n.id, type: "ae", position: { x: p.x, y: p.y }, width: p.w, height: p.h,
       ariaLabel: `${n.name === n.label ? n.label : n.name}, ${KIND_LABEL[n.kind] ?? n.kind}${n.action || g.groups[n.id] ? ": Enter opens it" : ""}`,
       data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: (!!hot && !hot.has(n.id)) || (!hot && !!fade?.has(n.id)), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
-        side: g.level === "lineage" ? (n.id === g.selected ? "main" : sideOf(g.lanes[n.lane]?.label)) : null } satisfies NData,
+        side: g.level !== "lineage" ? null : n.id === g.selected || n.pick ? "main" : ((x: Side) => (x === "main" && picks ? "between" : x))(sideOf(g.lanes[n.lane]?.label)) } satisfies NData,
     });
   }
   const edges: Edge[] = g.edges.filter((e) => lay.nodes.has(e.source) && lay.nodes.has(e.target)).map((e) => ({
@@ -296,9 +325,10 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
 }
 
 function LaneLabel({ data }: NodeProps) {
-  const d = data as { label: string; w: number; t: Tokens; way?: "up" | "down" | null };
+  const d = data as { label: string; w: number; t: Tokens; way?: "up" | "down" | null; band?: readonly [string, string] };
   const [ink, line] = d.way === "up" ? [d.t.warn_ink, d.t.warn_ink] : d.way === "down" ? [d.t.accent, d.t.accent] : [d.t.muted, d.t.line];
-  return <div className="ae-lane" style={{ width: d.w, color: ink, borderColor: line }}>{d.label}</div>;
+  return <div className="ae-lane" style={{ width: d.w, color: ink, borderColor: line }}>
+    {d.band && <b className="ae-lane-band" style={{ color: d.t[(BAND[d.band[1]] ?? BAND.roles)[1]] as string }}>{d.band[0]}</b>}{d.label}</div>;
 }
 
 function AeNode({ data }: NodeProps) {
@@ -306,7 +336,7 @@ function AeNode({ data }: NodeProps) {
   const bad = n.kind === "admin" || n.marks.includes("bad");
   const k = kindStyle(t, bad ? "admin" : n.kind), o = ty ? OTYPE[t === TOKENS.dark ? "dark" : "light"][ty] : undefined;
   const s0 = o ? { ...k, bg: o[0], border: o[1], text: o[2] } : k;
-  const s = side ? { ...s0, border: side === "up" ? t.warn_ink : side === "down" ? t.accent : t.ink, dash: "solid" } : s0;
+  const s = side ? { ...s0, border: side === "up" ? t.warn_ink : side === "down" ? t.accent : side === "between" ? t.ink2 : t.ink, dash: "solid" } : s0;
   const group = isBox(n) || n.marks.includes("stack");
   const dbRole = n.kind === "database_role";
   const style: React.CSSProperties = {
@@ -320,6 +350,12 @@ function AeNode({ data }: NodeProps) {
   return (
     <div className={`ae-node ae-node-${n.kind}${group ? " ae-node-box" : ""}`} style={style}>
       {side === "main" && <span className="ae-node-main" style={{ background: t.ink, color: t.panel }}>this object</span>}
+      {n.fresh && <span className="ae-node-fresh" style={{ background: t.panel, borderColor: t.line_strong, color: t.ink2 }}
+        title={n.fresh.last ? `Last load ${n.fresh.last} (${FRESH[n.fresh.age][1]})` : "No load seen in the lineage window"}>
+        <i style={{ background: n.fresh.age === "none" ? "transparent" : t[FRESH[n.fresh.age][0]] as string, borderColor: t[FRESH[n.fresh.age][0]] as string }} />{n.fresh.age === "none" ? "no load" : n.fresh.age}</span>}
+      {n.dots && n.dots.length > 0 && <span className="ae-node-dots">{n.dots.length <= 4
+        ? n.dots.map((k) => <span key={k} className="ae-dot" style={{ background: SERIES[(k - 1) % SERIES.length] }}>{k}</span>)
+        : <span className="ae-stripe">{n.dots.map((k) => <span key={k} style={{ background: SERIES[(k - 1) % SERIES.length] }} title={`column ${k}`} />)}</span>}</span>}
       {dbRole && <DbRoleShape s={s} />}
       <Handle type="target" position={Position.Left} className="ae-handle" />
       <div className="ae-node-label" style={{ textDecoration: n.marks.includes("disabled") ? "line-through" : undefined }}>
@@ -360,7 +396,7 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
   const cls = e.back ? "back" : e.cls;
   const [, w0, dash, double] = EDGE[cls] ?? EDGE.inherit;
   const w = (hot ? w0 + 1 : w0) + (flow && (e.count ?? 0) > 1 ? Math.min(4, Math.log2(e.count ?? 1)) : 0);
-  const color = red ? t.bad_ink : edgeColor(t, cls);
+  const color = red ? t.bad_ink : e.ks?.length === 1 && cls !== "late" ? SERIES[(e.ks[0] - 1) % SERIES.length] : edgeColor(t, cls);
   // back edges (to an earlier lane) are not routed by ELK: a rounded step line
   const [path, lx, ly] = pts ? [roundPath(pts), at?.x ?? 0, at?.y ?? 0]
     : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 8, offset: 18 });
@@ -387,5 +423,18 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
   );
 }
 
-const NODE_TYPES = { ae: AeNode, lane: LaneLabel };
+/** The shaded area behind one side of a lineage: upstream, this object (or the picked ones), downstream. */
+const BAND: Record<string, [keyof Tokens, keyof Tokens, string]> = {
+  up: ["warn_bg", "warn_ink", "Upstream"], main: ["sunk", "ink", "This object"], down: ["accent_soft", "accent", "Downstream"],
+  between: ["low_bg", "ink2", "Between the picked"],
+  people: ["lvl_read_bg", "accent", "People"], roles: ["sunk", "muted", "Roles"], objects: ["low_bg", "ink2", "Objects"],
+};
+
+function Band({ data }: NodeProps) {
+  const d = data as { side: string; t: Tokens; w: number; h: number; n: number; word?: string };
+  const [bg, ink, word] = BAND[d.side] ?? BAND.roles;
+  return <div className="ae-band" aria-label={`${d.word ?? word}: ${d.n}`} style={{ width: d.w, height: d.h, background: d.t[bg] as string, borderColor: d.t[ink] as string }} />;
+}
+
+const NODE_TYPES = { ae: AeNode, lane: LaneLabel, band: Band };
 const EDGE_TYPES = { ae: AeEdge };

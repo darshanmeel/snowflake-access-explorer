@@ -3,9 +3,10 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
-import type { Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import type { Fresh, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
+import { copyText, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
+import { FRESH, TOKENS } from "../components/theme";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
 import { ActivityTab, UseLine } from "./Activity";
 import { ChangeFeed } from "./Changes";
@@ -201,7 +202,7 @@ type Hop = { object: string; type: string; scope: string; way: "upstream" | "dow
 function LineageTab({ ln }: { ln: Lineage }) {
   const c = useApp();
   const [all, setAll] = useState(false); // every box drawn, no schema boxes
-  const [view, setView] = useState("graph");
+  const [view, setView] = useState(""); // graph, levels or table; "": levels when big, else graph
   const [way, setWay] = useState(""); // "", upstream, downstream
   const [db, setDb] = useState("");
   const [sc, setSc] = useState(""); // DB.SCHEMA
@@ -248,10 +249,11 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
-  if (!up && !down) return <><EmptyState title="No lineage in this data">{ln.ok
+  if (!up && !down) return <><BeforeDrop sql={ln.check_sql} /><EmptyState title="No lineage in this data">{ln.ok
     ? `Nothing is defined on it or built from it, and nothing was copied into or out of it in the last ${ln.days} days. Snowflake's own lineage may know more: see </> under Columns.`
     : ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
   const g = all ? shownGraph : folded;
+  const tab = view || (up + down > 40 ? "levels" : "graph");
   const boxes = !!folded && !!shownGraph && folded.nodes.length < shownGraph.nodes.length;
   const hops: Hop[] = []; // one row per hop: the object, its level before or after this one, and the object it links to
   const walk = (p: LineageNode, back: boolean, level: number) => p.children.forEach((x) => {
@@ -282,7 +284,8 @@ function LineageTab({ ln }: { ln: Lineage }) {
           {x.roles.length > 0 && <NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} />}
         </Banner>
       ))}
-      <Tabs nav={2} active={view} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "table", label: "Table", count: rows.length }]} />
+      <BeforeDrop sql={ln.check_sql} />
+      <Tabs nav={2} active={tab} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "levels", label: "Levels" }, { key: "table", label: "Table", count: rows.length }]} />
       <Controls>
         <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
         <Sel label="How" value={how} onPick={setHow} options={[["", "Defined and copied"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"]]} />
@@ -296,8 +299,9 @@ function LineageTab({ ln }: { ln: Lineage }) {
         ))}
         {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
       </fieldset>
-      {filtered && view === "graph" && <p className="ae-muted">Faded boxes are outside the filter: they stay only to join a match to this object.</p>}
-      {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
+      {filtered && tab === "graph" && <p className="ae-muted">Faded boxes are outside the filter: they stay only to join a match to this object.</p>}
+      {tab === "levels" && <Levels rows={rows} fresh={(n) => shownGraph?.nodes.find((x) => x.id === n)?.fresh ?? null} me={ln.up.name} />}
+      {tab === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         <Graph graph={g} theme={c.theme} legend={false} fade={filtered ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
         <LineageLegend graph={g} theme={c.theme} />
@@ -306,7 +310,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         </details>
         <UsedOnly days={ln.days} />
       </Card>}
-      {view === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
+      {tab === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
         <DataTable csv={`${name}_lineage.csv`} rows={rows} limit={50} columns={[
           col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),
           col("n", "Level", (r: Hop) => r.level, { wrap: "nowrap" }),
@@ -321,6 +325,60 @@ function LineageTab({ ln }: { ln: Lineage }) {
       </Card>}
       <ColumnLineage ln={ln} />
     </>
+  );
+}
+
+/** Lineage as bands, one per level (-3 upstream ... +2 downstream): its objects, their type and last load, and what
+ * each links to. Reads better than a big graph. */
+function Levels({ rows, fresh, me }: { rows: Hop[]; fresh: (n: string) => Fresh | null; me: string }) {
+  const c = useApp();
+  const t = TOKENS[c.theme];
+  const by = new Map<number, Map<string, Hop[]>>();
+  for (const r of rows) {
+    const l = r.way === "upstream" ? -r.level : r.level;
+    const m = by.get(l) ?? new Map<string, Hop[]>();
+    m.set(r.object, [...(m.get(r.object) ?? []), r]);
+    by.set(l, m);
+  }
+  const levels = [...by.keys(), 0].sort((a, b) => a - b);
+  const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n, show: "lineage" })}>{n}</button>;
+  return (
+    <Card title="Levels" sub="One band per level: upstream above, this object, downstream below. Click a name to open its lineage.">
+      {levels.map((l) => {
+        const objs = l === 0 ? [] : [...(by.get(l) ?? new Map<string, Hop[]>()).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+        const side = l < 0 ? "up" : l > 0 ? "down" : "main";
+        return (
+          <section key={l} className={`ae-level ae-level-${side}`}>
+            <div className="ae-level-n"><b>{l > 0 ? `+${l}` : l}</b><span>{l < 0 ? "upstream" : l > 0 ? "downstream" : "this object"}</span></div>
+            <div className="ae-level-rows">
+              {l === 0 ? <div className="ae-mono"><b>{me}</b></div> : objs.map(([n, hs]) => {
+                const f = fresh(n);
+                return (
+                  <div key={n} className="ae-level-row">
+                    {f && <span className="ae-fresh-key" title={f.last ? `Last load ${f.last}` : "No load seen"} style={{ background: f.age === "none" ? "transparent" : t[FRESH[f.age][0]] as string, borderColor: t[FRESH[f.age][0]] as string }} />}
+                    {link(n)}<span className="ae-muted ae-small">{hs[0].type}</span>
+                    <span className="ae-muted ae-small">{l < 0 ? "feeds" : "from"} {hs.map((h) => h.via.split(".").pop()).join(", ")} · {[...new Set(hs.map((h) => h.how))].join(", ")}</span>
+                  </div>);
+              })}
+              {l !== 0 && <div className="ae-muted ae-small">{plural(objs.length, "object")}</div>}
+            </div>
+          </section>);
+      })}
+    </Card>
+  );
+}
+
+/** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
+export function BeforeDrop({ sql, many = false }: { sql: string; many?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <div className="ae-beforedrop" role="note">
+      <b>Before you drop or change {many ? "these" : "it"}:</b> this lineage only knows what ran in ACCESS_HISTORY. Check Snowflake's GET_LINEAGE too, with a role that sees every object.
+      {" "}<button type="button" className="ae-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the SQL" : "Show the SQL"}</button>
+      {open && <><pre className="ae-sqlbox-code">{sql}</pre>
+        <button type="button" className="ae-btn" onClick={() => { void copyText(sql).then(() => setDone(true)); }}>{done ? "Copied" : "Copy"}</button></>}
+    </div>
   );
 }
 

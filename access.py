@@ -7124,6 +7124,29 @@ WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
 {get_lineage_sql(obj)}"""
 
 
+def drop_check_sql(objs):
+    """Text to run before dropping or changing objs: Snowflake's own lineage (GET_LINEAGE, up to 5 levels) of each,
+    one query per object and way, then all of them in one query; run it with a role that sees every object, since
+    GET_LINEAGE leaves out (***) what the role can't see. Text only."""
+    q = lambda s: s.replace("'", "''")  # noqa: E731
+    dom = lambda o: "STAGE" if kinds.get(o) == "STAGE" else "TABLE"  # noqa: E731
+    cols = ("DISTANCE, SOURCE_OBJECT_DATABASE || '.' || SOURCE_OBJECT_SCHEMA || '.' || SOURCE_OBJECT_NAME AS SOURCE, "
+            "SOURCE_OBJECT_DOMAIN, TARGET_OBJECT_DATABASE || '.' || TARGET_OBJECT_SCHEMA || '.' || TARGET_OBJECT_NAME AS TARGET, "
+            "TARGET_OBJECT_DOMAIN")
+    one = lambda o, way: f"SELECT '{q(o)}' AS CHECKED, '{way}' AS WAY, {cols}\nFROM TABLE(SNOWFLAKE.CORE.GET_LINEAGE('{q(o)}', '{dom(o)}', '{way}', 5))"  # noqa: E731
+    if not objs:
+        objs = ["<DB>.<SCHEMA>.<TABLE>"]
+    out = ["-- Before you drop or change: check Snowflake's own lineage (GET_LINEAGE, Enterprise edition, up to 5 levels).",
+           "-- Run it with a role that can see every object: what the role can't see comes back as ***.",
+           "-- DOWNSTREAM: what would break. UPSTREAM: what it is built from. No row: nothing Snowflake knows of.", ""]
+    for o in objs:
+        out += [f"-- {o}", one(o, "DOWNSTREAM") + ";", one(o, "UPSTREAM") + ";", ""]
+    if len(objs) > 1:
+        out += ["-- All of them in one query: what depends on any of them", "\nUNION ALL\n".join(one(o, "DOWNSTREAM") for o in objs)
+                + "\nORDER BY CHECKED, DISTANCE;"]
+    return "\n".join(out) + "\n"
+
+
 def get_lineage_sql(obj):
     """Section 5 of lineage_sql: Snowflake's own lineage (SNOWFLAKE.CORE.GET_LINEAGE) of obj and of its columns
     (sensitive and maybe sensitive first, then those in its column lineage), up and down. Text only."""
@@ -7164,6 +7187,45 @@ def lineage(obj):
                 down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj),
                 maybe=[dict(v, name=c) for (o, c), v in maybe_sens().items() if o == obj],
                 origins={f"{o}.{c}": v for (o, c), v in maybe_sens().items()})
+
+
+FRESH = ((1, "current"), (7, "recent"), (30, "stale"))  # days since the last load -> age; more: "old"
+
+
+def last_loads():
+    """{object: last load "YYYY-MM-DD HH:MM"}: the latest write into it, from the copies (LINEAGE_DAYS) and the
+    object activity's last write; a view, dynamic table or stream without one: the latest of what it is built on.
+    A load ACCESS_HISTORY does not see (Snowpipe, an outside writer) is missing."""
+    def make():
+        out = {}
+        for o, src in moved_from.items():
+            for e in src.values():
+                out[o] = max(out.get(o, ""), e["last"])
+        for r in object_activity()["rows"]:
+            if r[3]:
+                out[r[0]] = max(out.get(r[0], ""), str(r[3])[:16])
+        for v, bases in deps.items():
+            ls = [out[b] for b in bases if b in out]
+            if ls and v not in out:
+                out[v] = max(ls)
+        return {o: v for o, v in out.items() if v}
+    return cached("last_loads", make)
+
+
+def freshness(obj):
+    """dict(age (current | recent | stale | old | none), last, days): how long ago obj was last loaded (last_loads),
+    counted from the data's read time."""
+    last = last_loads().get(obj)
+    if not last:
+        return dict(age="none", last=None, days=None)
+    n = max(0, (ref_time().date() - day(last)).days)
+    return dict(age=next((w for d, w in FRESH if n <= d), "old"), last=last, days=n)
+
+
+def late(src, dst):
+    """Whether src was loaded on a later day than dst, which copies from it: dst may have missed a refresh."""
+    a, b = last_loads().get(src), last_loads().get(dst)
+    return bool(a and b) and day(a) > day(b)
 
 
 def maybe_sens():

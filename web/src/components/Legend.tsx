@@ -1,6 +1,6 @@
 // Legend for a lane graph: box kinds, line styles, marks. Always drawn next to a graph.
 import type { Graph } from "../api/types";
-import { EDGE, KIND_LABEL, OTYPE, PCLASS, TOKENS, edgeColor, kindStyle, type ThemeName } from "./theme";
+import { FRESH, EDGE, KIND_LABEL, OTYPE, PCLASS, TOKENS, edgeColor, kindStyle, type ThemeName } from "./theme";
 import { GROUP_KINDS } from "./graphs";
 
 const MARK_LABEL: Record<string, string> = { sensitive: "Sensitive", disabled: "Disabled user", bad: "Admin / finding", stack: "Stacked: same path" };
@@ -66,6 +66,9 @@ export function LineageLegend({ graph, theme = "light" }: { graph: Graph; theme?
       {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />downstream border: what is built on it</span>}
       {has("use") && <EdgeSample cls="use" label="defined: a view, dynamic table or stream reads it" theme={theme} />}
       {has("write") && <EdgeSample cls="write" label="copied by a write (hover for the statement)" theme={theme} />}
+      {has("late") && <EdgeSample cls="late" label="copied, but its source was loaded later: may have missed a refresh" theme={theme} />}
+      {graph.nodes.some((n) => n.fresh) && <span className="ae-legend-item">last load:{Object.entries(FRESH).map(([k, [tok, word]]) =>
+        <span key={k} className="ae-legend-item" title={word}><span className="ae-fresh-key" style={{ background: k === "none" ? "transparent" : t[tok] as string, borderColor: t[tok] as string }} />{k === "none" ? "none seen" : k}</span>)}</span>}
       {graph.nodes.some((n) => n.kind === "schema_group" || n.kind === "database_group") && <span className="ae-legend-item">
         <span className="ae-swatch" style={{ background: kindStyle(t, "schema_group").bg, borderColor: kindStyle(t, "schema_group").border, borderStyle: "solid", borderWidth: 1.5, borderRadius: 4 }} />schema or database box: click opens it</span>}
       {graph.nodes.some((n) => n.marks.includes("sensitive")) && <span className="ae-legend-item">

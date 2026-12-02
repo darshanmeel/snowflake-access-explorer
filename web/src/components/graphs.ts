@@ -374,3 +374,24 @@ export function legendOf(g: Graph): Graph["legend"] {
   const marks = [...new Set(g.nodes.flatMap((n) => n.marks))];
   return { kinds, edges, marks, rules: g.nodes.some((n) => n.rules.length > 0) };
 }
+
+/** The boxes a type filter keeps: the centre ones, the matches, and those on a path between them (drawn faded, in
+ * path), so each chain stays whole. Edges run source -> target. */
+export function keepPath(g: Graph, centre: Set<string>, match: (n: GraphNode) => boolean): { keep: Set<string>; path: Set<string> } {
+  const fwd = new Map<string, string[]>(), back = new Map<string, string[]>();
+  for (const e of g.edges) {
+    fwd.set(e.source, [...(fwd.get(e.source) ?? []), e.target]);
+    back.set(e.target, [...(back.get(e.target) ?? []), e.source]);
+  }
+  const reach = (from: Iterable<string>, m: Map<string, string[]>) => {
+    const seen = new Set(from), todo = [...seen];
+    while (todo.length) for (const y of m.get(todo.pop()!) ?? []) if (!seen.has(y)) { seen.add(y); todo.push(y); }
+    return seen;
+  };
+  const hits = g.nodes.filter((n) => match(n) && !centre.has(n.id)).map((n) => n.id);
+  const after = reach(centre, fwd), toHit = reach(hits, back), before = reach(centre, back), fromHit = reach(hits, fwd);
+  const keep = new Set<string>([...centre]);
+  for (const n of g.nodes) if ((after.has(n.id) && toHit.has(n.id)) || (before.has(n.id) && fromHit.has(n.id))) keep.add(n.id);
+  const hit = new Set(hits);
+  return { keep, path: new Set([...keep].filter((x) => !hit.has(x) && !centre.has(x))) };
+}

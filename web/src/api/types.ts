@@ -13,7 +13,7 @@ export type NodeKind =
 
 /** Privilege class (a.priv_class), used for arrows and badges. */
 export type PrivClass = "read" | "write" | "own" | "use" | "manage" | "admin";
-export type EdgeCls = "inherit" | "inherit_db" | PrivClass;
+export type EdgeCls = "inherit" | "inherit_db" | "late" | PrivClass; // late: a lineage copy whose source was loaded after its target
 export type Mark = "disabled" | "sensitive" | "bad" | "stack"; // stack: people with the same lines in one box
 
 /** Privileges tabs, in this order. */
@@ -102,7 +102,13 @@ export interface GraphNode {
   action: NodeAction | null;
   group: string | null; // id in Graph.groups when this is a combined box
   classes?: PrivClass[] | null; // roles: what their own grants allow (counts on a folded box)
+  fresh?: Fresh | null; // lineage: when it was last loaded
+  dots?: number[]; // column lineage: the ticked columns (1, 2, ...) that flow through it
+  pick?: boolean; // column lineage page: one of the picked tables (drawn as the main one)
 }
+
+/** access.freshness: how long ago an object was last loaded (none: no load seen in the lineage window). */
+export type Fresh = { age: "current" | "recent" | "stale" | "old" | "none"; last: string | null; days: number | null };
 
 export interface GraphEdge {
   id: string;
@@ -116,6 +122,7 @@ export interface GraphEdge {
   has: string[] | null;
   lacks: string[] | null;
   tip?: string; // its own hover text (a lineage hop), instead of the grant sentence
+  ks?: number[]; // column lineage: the ticked columns on this line (one: drawn in its colour)
 }
 
 export interface GraphGroup {
@@ -289,6 +296,7 @@ export interface ListItem {
   kind: NodeKind | null;
   type: string | null;
   status: UserStatus | null;
+  note?: string | null; // objects with lineage=1: "3 columns · 2 up · 5 down"
 }
 
 // ---------- shared row shapes ----------
@@ -1255,6 +1263,7 @@ export interface LineageNode {
 export interface Lineage {
   ok: boolean; reason: string | null; copies: boolean; days: number; act_days: number; up: LineageNode; down: LineageNode; // days: LINEAGE_DAYS, act_days: ACTIVITY_DAYS
   col_reason: string | null; // why there is no column lineage: data read before it, or the read failed (null: read)
+  check_sql: string; // GET_LINEAGE text for this object: run before dropping or changing it
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   sql: string; // the worksheet SQL behind it (the card's </> mark)
   /** Column lineage (ACCESS_HISTORY), followed to both ends: in = at.column comes from other.other_column; out =
@@ -1643,10 +1652,12 @@ export type MaybeFrom = { way: "from" | "into"; column: string };
 /** One column hop (access.column_lineage): see Lineage["columns"]. */
 export type ColHopRow = NonNullable<Lineage["columns"]>[number];
 
-/** Column lineage page (server.collineage_page): one table or view's columns as a diagram. */
+/** Column lineage page (server.collineage_page): picked tables, ticked columns (k = 1, 2, ...), a table-level graph. */
 export interface ColLineagePage {
-  view: View; name: string; col: string | null; type: string | null; days: number;
-  columns: string[]; // its columns with a hop, to pick from
-  rows: ColHopRow[]; graph: Graph | null; reason: string | null;
-  origins: Record<string, MaybeFrom>;
+  view: View; names: string[]; days: number; max_tables: number; max_cols: number; reason: string | null;
+  tables: { name: string; type: string | null; fresh: Fresh | null; columns: { name: string; up: number; down: number; mark: SensMark }[] }[];
+  picks: { k: number; id: string; mark: SensMark }[];
+  rows: (ColHopRow & { k: number; pick: string })[];
+  graph: Graph | null;
+  check_sql: string; // GET_LINEAGE text for the picked tables: run before dropping or changing them
 }

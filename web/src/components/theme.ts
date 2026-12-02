@@ -49,6 +49,7 @@ export const EDGE: Record<string, [keyof Tokens | "db", number, string, boolean]
   inherit: ["edge", 1.5, "", false], back: ["edge", 1.5, "2 3", false], inherit_db: ["db", 1.6, "2 3", true],
   read: ["e_read", 1.8, "", false], write: ["e_write", 3, "", false], own: ["e_own", 4.5, "", true],
   use: ["e_use", 1.8, "5 4", false], manage: ["e_manage", 2.2, "8 3 2 3", false], admin: ["bad_ink", 2, "1 3", false],
+  late: ["warn_ink", 3, "", false], // lineage: a copy whose source was loaded after its target
 };
 
 export function edgeColor(t: Tokens, cls: string): string {
@@ -78,3 +79,12 @@ export const KIND_LABEL: Record<string, string> = {
   admin: "Admin / account", object: "Object", schema_group: "Schema (combined)", database_group: "Database (combined)",
   type_group: "Object type (combined)", fold: "Folded roles (click opens)", lane_group: "Roles (combined)",
 };
+
+/** Lineage freshness: the dot colour (a token) and its word, by age. */
+export const FRESH: Record<string, [keyof Tokens, string]> = {
+  current: ["ok_ink", "loaded in the last day"], recent: ["accent", "loaded in the last 7 days"],
+  stale: ["warn_ink", "loaded 8 to 30 days ago"], old: ["bad_ink", "loaded over 30 days ago"], none: ["muted", "no load seen"],
+};
+
+/** Ticked columns on the column lineage page: one colour each (up to 10), the same in both themes. */
+export const SERIES = ["#1F77B4", "#D9480F", "#2B8A3E", "#AE3EC9", "#C92A2A", "#0B7285", "#E67700", "#5F3DC4", "#A61E4D", "#495057"];

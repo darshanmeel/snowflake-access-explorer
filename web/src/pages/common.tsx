@@ -122,7 +122,7 @@ export function Pick({ label, value, what, params, options, onPick, width = 240,
       <Combo<ListItem> key={`${what}|${c.params?.builtin ?? ""}|${JSON.stringify(params ?? {})}|${options ? "o" : ""}`} label={label} value={value} width={width}
         placeholder="type to search" search={search} keyOf={(i) => i.id}
         onPick={(i) => { if (i.id !== value || (user !== undefined && (i.kind === "user") !== user)) onPick(i.id, i); }}
-        render={(i) => <><span className="ae-mono">{i.id}</span>{(i.kind || i.type) && <span className="ae-muted">{i.kind && i.kind !== "object" ? KIND_SHORT[i.kind] ?? i.kind : (i.type ?? "").toLowerCase()}</span>}</>} />
+        render={(i) => <><span className="ae-mono">{i.id}</span>{(i.kind || i.type) && <span className="ae-muted">{i.kind && i.kind !== "object" ? KIND_SHORT[i.kind] ?? i.kind : (i.type ?? "").toLowerCase()}</span>}{i.note && <span className="ae-muted ae-small">{i.note}</span>}</>} />
     </label>
   );
 }
