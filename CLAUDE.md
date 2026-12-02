@@ -13,7 +13,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   data; skipped with a note without duckdb, which is in both requirements files); in memory until read again. Inside Snowflake (SiS) memory only, no disk. Data needs no real time: the UI shows
   "Data from <time>" and a refresh (Read Snowflake again) that reads again.
 - The app reads only the `TBL_ACCESS_` snapshot tables in the shared view. `SP_ACCESS_SNAPSHOT` (sql/1_setup.sql) fills them from
-  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY` and column lineage into `TBL_ACCESS_LINEAGE`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
+  ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY` and column lineage plus copy hops (`MOVE` rows, ACCESS_HISTORY only, `LINEAGE_DAYS` 365) into `TBL_ACCESS_LINEAGE`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, `access.activity_start` does the same in Direct mode), and writes nothing else.
 - `SOURCE=direct|objects` (default direct; `objects` if only `ACCESS_SNAPSHOT` is set; objects location = `ACCESS_SNAPSHOT` or
   `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, else an error; `cache.config()`). Fake data only with `FAKE=1` (`run.py --fake`);
   tests set it themselves.
@@ -95,7 +95,10 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
 - Graphs: the React graph in `web/src/components/` (@xyflow/react + elkjs loaded on first use, one lane per depth, nodes are links;
   opens fitted up to 6 lanes, else centred on the selected box; keyboard and touch work). Node styles from `ui.TOKENS`:
   user = pill, functional = blue, technical = coffee, group role = dashed amber, database role = dashed grey-blue, object = grey,
-  admin role / account privilege = red. Put the legend next to each graph.
+  admin role / account privilege = red. Put the legend next to each graph. Lineage graphs: boxes filled by object type
+  (tables blue), border amber upstream / blue downstream, shaded bands Upstream / This object / Between / Downstream with
+  counts (access graphs: People / Roles / Objects), a last-load pill per box (`a.freshness`). Column lineage page
+  (`collineage`): up to 5 tables, 10 ticked columns.
 - Keep `FAKE=1` mode on the fake data in `access.py`, so it runs without Snowflake. Fake data keeps at least
   one finding per rule.
 - UI: a short left menu, one entry per question (`MENU` in `App.tsx`; an entry with several pages shows them as tabs on top), a page's sections as a tab bar on the page (`Tabs nav`, level 2 as chips), never stacked one under the other; long lists fold (first few, then +N more). One exception: the Activity
