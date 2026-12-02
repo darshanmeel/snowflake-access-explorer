@@ -38,7 +38,10 @@ export interface GraphProps {
 
 const SEV = ["Critical", "High", "Medium", "Low"] as const;
 
-type NData = { n: GraphNode; t: Tokens; lines: string[]; subs: string[]; selected: boolean; dim: boolean; red: boolean; ty: string | null }; // ty: coloured by object type (lineage)
+// ty: filled by object type, side: border by side of the object picked (lineage)
+type NData = { n: GraphNode; t: Tokens; lines: string[]; subs: string[]; selected: boolean; dim: boolean; red: boolean; ty: string | null; side: Side };
+type Side = "up" | "down" | "main" | null;
+const sideOf = (label: string | undefined): Side => (!label ? null : /before/.test(label) ? "up" : /after/.test(label) ? "down" : "main");
 type EData = { e: GraphEdge; t: Tokens; pts?: Pt[]; at?: Pt; dim: boolean; hot: boolean; red: boolean; flow: boolean };
 type Tip = { text: string; x: number; y: number };
 
@@ -280,7 +283,8 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
     nodes.push({
       id: n.id, type: "ae", position: { x: p.x, y: p.y }, width: p.w, height: p.h,
       ariaLabel: `${n.name === n.label ? n.label : n.name}, ${KIND_LABEL[n.kind] ?? n.kind}${n.action || g.groups[n.id] ? ": Enter opens it" : ""}`,
-      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: !!hot && !hot.has(n.id), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null } satisfies NData,
+      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: !!hot && !hot.has(n.id), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
+        side: g.level === "lineage" ? (n.id === g.selected ? "main" : sideOf(g.lanes[n.lane]?.label)) : null } satisfies NData,
     });
   }
   const edges: Edge[] = g.edges.filter((e) => lay.nodes.has(e.source) && lay.nodes.has(e.target)).map((e) => ({
@@ -297,15 +301,16 @@ function LaneLabel({ data }: NodeProps) {
 }
 
 function AeNode({ data }: NodeProps) {
-  const { n, t, lines, subs, selected, dim, red, ty } = data as NData;
+  const { n, t, lines, subs, selected, dim, red, ty, side } = data as NData;
   const bad = n.kind === "admin" || n.marks.includes("bad");
   const k = kindStyle(t, bad ? "admin" : n.kind), o = ty ? OTYPE[t === TOKENS.dark ? "dark" : "light"][ty] : undefined;
-  const s = o ? { ...k, bg: o[0], border: o[1], text: o[2] } : k;
+  const s0 = o ? { ...k, bg: o[0], border: o[1], text: o[2] } : k;
+  const s = side ? { ...s0, border: side === "up" ? t.warn_ink : side === "down" ? t.accent : t.ink, dash: "solid" } : s0;
   const group = isBox(n) || n.marks.includes("stack");
   const dbRole = n.kind === "database_role";
   const style: React.CSSProperties = {
     background: dbRole ? "transparent" : s.bg, color: s.text, borderColor: s.border,
-    borderStyle: dbRole ? "none" : s.dash, borderWidth: dbRole ? 0 : 1.5,
+    borderStyle: dbRole ? "none" : s.dash, borderWidth: dbRole ? 0 : side === "main" ? 3.5 : side ? 2.5 : 1.5,
     borderRadius: s.radius, opacity: dim ? 0.2 : n.marks.includes("disabled") ? 0.6 : 1,
     outline: selected ? `2px solid ${t.accent}` : red ? `2px solid ${t.bad_ink}` : undefined, outlineOffset: 3,
     // a combined box is a small stack of cards
@@ -313,6 +318,7 @@ function AeNode({ data }: NodeProps) {
   };
   return (
     <div className={`ae-node ae-node-${n.kind}${group ? " ae-node-box" : ""}`} style={style}>
+      {side === "main" && <span className="ae-node-main" style={{ background: t.ink, color: t.panel }}>this object</span>}
       {dbRole && <DbRoleShape s={s} />}
       <Handle type="target" position={Position.Left} className="ae-handle" />
       <div className="ae-node-label" style={{ textDecoration: n.marks.includes("disabled") ? "line-through" : undefined }}>

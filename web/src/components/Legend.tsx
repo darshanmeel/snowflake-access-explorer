@@ -59,10 +59,11 @@ export function LineageLegend({ graph, theme = "light" }: { graph: Graph; theme?
     <div className="ae-legend" style={{ color: t.muted }}>
       {types.map((ty) => {
         const [bg, border] = OTYPE[theme][ty] ?? [kindStyle(t, "object").bg, kindStyle(t, "object").border];
-        return <span key={ty} className="ae-legend-item"><span className="ae-swatch" style={{ background: bg, borderColor: border, borderStyle: "solid", borderWidth: 1.5, borderRadius: "6px / 5px" }} />{ty.toLowerCase()}</span>;
+        return <span key={ty} className="ae-legend-item"><span className="ae-swatch" style={{ background: bg, borderColor: border, borderStyle: "solid", borderWidth: 1.5, borderRadius: "6px / 5px" }} />{ty.toLowerCase()} (fill)</span>;
       })}
-      {graph.lanes.some((l) => /before/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.warn_ink, borderStyle: "solid", borderWidth: "0 0 3px", borderRadius: 0 }} />upstream: where it comes from</span>}
-      {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: "0 0 3px", borderRadius: 0 }} />downstream: what is built on it</span>}
+      <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.ink, borderStyle: "solid", borderWidth: 3, borderRadius: "6px / 5px" }} />this object (thick border)</span>
+      {graph.lanes.some((l) => /before/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.warn_ink, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />upstream border: where it comes from</span>}
+      {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />downstream border: what is built on it</span>}
       {has("use") && <EdgeSample cls="use" label="defined: a view, dynamic table or stream reads it" theme={theme} />}
       {has("write") && <EdgeSample cls="write" label="copied by a write (hover for the statement)" theme={theme} />}
       {graph.nodes.some((n) => n.kind === "schema_group" || n.kind === "database_group") && <span className="ae-legend-item">
