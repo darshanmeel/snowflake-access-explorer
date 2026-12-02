@@ -364,14 +364,14 @@ export function RuleList({ d }: { d: RulesPage }) {
                     <button type="button" className="ae-rule-name" aria-expanded={open === r.num} onClick={() => setOpen(open === r.num ? null : r.num)}>
                       <span className="ae-rrow-num">#{r.num}</span>{r.title}
                     </button>
-                    <span className={`ae-sevpill ae-sev-${r.severity}`} title={r.critical ? `Critical when ${r.critical}` : undefined}>{r.severity}</span>
-                    {n ? <button type="button" className="ae-link" onClick={() => c.set({ show: "fixes", rule: r.num, sev: r.critical ? "all" : r.severity, open: null, by: null })}>{plural(n, "finding")}</button>
+                    <span className={`ae-sevpill ae-sev-${r.severity}`} title={r.critical ? `Critical when ${r.critical}` : r.low ? `Low when ${r.low}` : undefined}>{r.severity}</span>
+                    {n ? <button type="button" className="ae-link" onClick={() => c.set({ show: "fixes", rule: r.num, sev: r.critical || r.low ? "all" : r.severity, open: null, by: null })}>{plural(n, "finding")}</button>
                       : <span className="ae-muted">{d.skipped[r.num] ?? "passes"}</span>}
                     <label className="ae-toggle"><input type="checkbox" checked={on} onChange={(e) => rulesOff.set(e.target.checked ? off.filter((x) => x !== r.num) : [...off, r.num])} />{on ? "On" : "Off"}</label>
                   </div>
                   {open === r.num && (
                     <div className="ae-rule-body">
-                      <div><h4>What it checks</h4><p>{r.meaning || r.why}{r.critical && ` Critical when ${r.critical}.`}</p></div>
+                      <div><h4>What it checks</h4><p>{r.meaning || r.why}{r.critical && ` Critical when ${r.critical}.`}{r.low && ` Low when ${r.low}.`}</p></div>
                       <div><h4>How to fix</h4><p>{r.fix}</p></div>
                     </div>
                   )}

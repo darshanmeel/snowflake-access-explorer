@@ -194,6 +194,7 @@ export interface RuleInfo {
   why: string;
   severity: Severity; // the rule's; some findings of rules 5 and 9 are Critical (critical: when)
   critical?: string | null;
+  low?: string | null; // some findings of rules 17 and 23 are Low: when
   area: string;
   spot: string;
   meaning: string;

@@ -196,6 +196,9 @@ SEVERITY = {"1": "Medium", "2": "Medium", "3": "Low", "4": "High", "5": "High", 
 SEV_ORDER = ("Critical", "High", "Medium", "Low")
 CRITICAL_WHEN = {"5": "the holder is disabled, dormant or never logged in",
                  "9": "it is an admin-level account privilege"}
+# and lower some to Low: a role that is read-only only by how it is used, not by its name, is no clear mistake
+LOW_WHEN = {"17": "only its use looks read-only: the role is not named as a reader",
+            "23": "only its use looks read-only: the role is not named as a reader"}
 # account privileges that change who can do what (grants, roles, users, policies, shares): red in Admin holders,
 # Critical when granted to PUBLIC (rule 9)
 ADMIN_LEVEL = {"MANAGE GRANTS", "CREATE ROLE", "CREATE USER", "APPLY MASKING POLICY", "APPLY ROW ACCESS POLICY", "APPLY TAG",
@@ -8090,18 +8093,18 @@ def checks():
     return [(f["num"], RULES[f["num"]][0], f["grantee"], f["detail"], f["path"]) for f in findings()]
 
 
-def find(num, grantee, detail, path, edges=(), edge=None, user=False, critical=False, **kw):
+def find(num, grantee, detail, path, edges=(), edge=None, user=False, critical=False, low=False, **kw):
     """A finding; user: the grantee is a user (not a role of the same name); edge (from, to, privilege or None for a
     role link): the graph edge it applies to, by default the first grant edge of the fix, else the last link of path
-    when that is a role link (an edge into an object needs its privilege); critical: Critical, not the rule's
-    severity (CRITICAL_WHEN)."""
+    when that is a role link (an edge into an object needs its privilege); critical: Critical, low: Low, not the
+    rule's severity (CRITICAL_WHEN, LOW_WHEN)."""
     uniq = [dict(t) for t in dict.fromkeys(tuple(e.items()) for e in edges)]
     if edge is None and uniq:
         edge = (uniq[0]["grantee"], uniq[0]["to"], uniq[0]["priv"])
     elif edge is None and len(path) > 1 and role_kind(path[-1]) != "object":
         edge = (path[-2], path[-1], None)
     return dict(num=num, grantee=grantee, detail=detail, path=path, edges=uniq, edge=edge, user=user,
-                severity="Critical" if critical else SEVERITY.get(num, "Low"), **kw)
+                severity="Critical" if critical else "Low" if low else SEVERITY.get(num, "Low"), **kw)
 
 
 def is_build(r):
@@ -8360,7 +8363,7 @@ def rule17(only=None):
                            "infrastructure-as-code repo", ""), edge=(x["holder"], x["object"], x["privileges"][0]))
             edges = []
         out.append(find("17", r, f"{mostly}{', '.join(sorted({pv for y in xs for pv in y['privileges']}))} on "
-                                 f"{x['object']}{more} {src}; heuristic: {x['how']}", p, edges, **kw))
+                                 f"{x['object']}{more} {src}; heuristic: {x['how']}", p, edges, low=x["how"] == "behaviour", **kw))
     return out
 
 
@@ -8517,7 +8520,7 @@ def rule23(only=None):
             pv0, p = min(v, key=lambda t: len(t[1]))
             src = f"via {p[-1]} (inherited)" if p[-1] != r else "direct"
             out.append(find("23", r, f"{', '.join(sorted({pv for pv, _ in v}))} on schema {o} {src}; heuristic: {how}",
-                            p + [o], [holder_edge(q[-1], pv, o) for pv, q in v], edge=(p[-1], o, pv0)))
+                            p + [o], [holder_edge(q[-1], pv, o) for pv, q in v], edge=(p[-1], o, pv0), low=how == "behaviour"))
     return out
 
 

@@ -4336,7 +4336,7 @@ def meta(p, sid):
                 limits=dict(max_paths=a.MAX_PATHS, max_objects=a.MAX_OBJECTS, max_hops=a.MAX_HOPS,
                             dormant_days=a.DORMANT_DAYS, max_depth_rule=a.MAX_DEPTH_RULE),
                 read_privs=sorted(a.READ_PRIVS), sensitive_tags=a.SENSITIVE_TAGS,
-                rules=[dict(num=n, title=a.RULES[n][0], why=a.RULES[n][1], severity=a.SEVERITY.get(n, "Low"), critical=a.CRITICAL_WHEN.get(n),
+                rules=[dict(num=n, title=a.RULES[n][0], why=a.RULES[n][1], severity=a.SEVERITY.get(n, "Low"), critical=a.CRITICAL_WHEN.get(n), low=a.LOW_WHEN.get(n),
                             area=RULE_INFO.get(n, ("", "Other", "", ""))[1], spot=RULE_INFO.get(n, ("", "", "", ""))[0],
                             meaning=RULE_INFO.get(n, ("", "", "", ""))[2], fix=RULE_INFO.get(n, ("", "", "", ""))[3])
                        for n in sorted(a.RULES, key=int)],

@@ -277,7 +277,9 @@ def test_rules():
                  "13": 1, "14": 1, "15": 1, "16": 3, "17": 4, "18": 3, "19": 2, "20": 1, "21": 1, "22": 1, "23": 4,
                  "24": 1, "25": 1, "26": 1, "27": 1, "28": 1, "29": 1, "30": 1}
     assert set(a.SEVERITY) == set(a.RULES) == {str(i) for i in range(1, 31)}
-    assert all(x["severity"] == a.SEVERITY[x["num"]] for x in rows)  # no rule 5 / 9 finding is Critical in the fake data
+    low = lambda x: x["num"] in a.LOW_WHEN and x["detail"].endswith("heuristic: behaviour")  # noqa: E731
+    assert all(x["severity"] == ("Low" if low(x) else a.SEVERITY[x["num"]]) for x in rows)  # no rule 5 / 9 finding is Critical in the fake data
+    assert {x["num"] for x in rows if low(x)} == {"17", "23"}  # read-only by use only, not by name: Low
     assert {x["num"] for x in rows if x["severity"] == "Critical"} == {"7", "26"}
     assert a.BUILD == [F + "DEPLOY"] or "BUILD_ROLES" in os.environ
     by = lambda num: [x for x in rows if x["num"] == num]

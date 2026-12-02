@@ -158,7 +158,7 @@ function RuleHead({ d }: { d: RulesPage }) {
         <h3>{r.title}</h3>
         <button type="button" className="ae-link" onClick={() => c.set({ rule: null, sev: null })}>Every rule</button>
       </div>
-      <p>{r.why}{r.critical && <> <span className="ae-sevpill ae-sev-Critical">Critical</span> when {r.critical}.</>}</p>
+      <p>{r.why}{r.critical && <> <span className="ae-sevpill ae-sev-Critical">Critical</span> when {r.critical}.</>}{r.low && <> <span className="ae-sevpill ae-sev-Low">Low</span> when {r.low}.</>}</p>
       <dl className="ae-rulehead-n">
         <div><dt>Findings</dt><dd>{(d.per_rule[r.num] ?? 0).toLocaleString("en-US")}</dd></div>
         <div><dt>Roles and users</dt><dd>{d.groups_total.toLocaleString("en-US")}</dd></div>
