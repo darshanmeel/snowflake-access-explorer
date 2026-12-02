@@ -205,20 +205,25 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const [way, setWay] = useState(""); // "", upstream, downstream
   const [db, setDb] = useState("");
   const [sc, setSc] = useState(""); // DB.SCHEMA
+  const [how, setHow] = useState(""); // "", defined, copied: only hops of that kind are followed
   // kept: per way, the objects that match the filters, plus those on the way to one (the chain stays whole)
   const kept = useMemo(() => {
     const hit = (n: string) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc);
+    const kind = (x: LineageNode) => !how || (how === "defined" ? x.defined : !!x.copy);
     const keep = (p: LineageNode, into: Set<string>): boolean => {
       let any = false;
-      for (const x of p.children) if ((!x.cycle && !x.seen && keep(x, into)) || hit(x.name)) { into.add(x.name); any = true; }
+      for (const x of p.children) {
+        if (!kind(x)) continue;
+        if ((!x.cycle && !x.seen && keep(x, into)) || hit(x.name)) { into.add(x.name); any = true; }
+      }
       return any;
     };
     const up = new Set<string>(), down = new Set<string>();
     if (way !== "downstream") keep(ln.up, up);
     if (way !== "upstream") keep(ln.down, down);
     return { up, down, hit };
-  }, [ln, way, db, sc]);
-  const filtered = !!(way || db || sc);
+  }, [ln, way, db, sc, how]);
+  const filtered = !!(way || db || sc || how);
   const shownGraph = useMemo(() => {
     const g0 = ln.graph;
     if (!g0 || !filtered) return g0;
@@ -227,8 +232,9 @@ function LineageTab({ ln }: { ln: Lineage }) {
     const lanes = g0.lanes.filter((l) => nodes.some((n) => n.lane === l.index));
     const at = new Map(lanes.map((l, i) => [l.index, i]));
     return { ...g0, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes: nodes.map((n) => ({ ...n, lane: at.get(n.lane) ?? 0 })),
-      edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
-  }, [ln.graph, kept, filtered]);
+      edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)
+        && (!how || (how === "defined" ? e.privs.includes("defined") : e.cls === "write"))) };
+  }, [ln.graph, kept, filtered, how]);
   const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
@@ -249,7 +255,8 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const names = [...new Set(hops.map((h) => h.object))];
   const dbs = [...new Set(names.map((n) => n.split(".")[0]))].sort();
   const scs = [...new Set(names.filter((n) => !db || n.split(".")[0] === db).map((n) => n.split(".").slice(0, 2).join(".")))].sort();
-  const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object)) : hops; // the table: matches only
+  const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object) && (h.way === "upstream" ? kept.up : kept.down).has(h.object)
+    && (!how || (how === "defined" ? h.how.includes("defined") : h.how.replace("defined", "").replace(" + ", "") !== ""))) : hops; // the table: matches only
   const name = ln.up.name.split(".").pop();
   const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>;
   return (
@@ -265,9 +272,10 @@ function LineageTab({ ln }: { ln: Lineage }) {
       <Tabs nav={2} active={view} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "table", label: "Table", count: rows.length }]} />
       <Controls>
         <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
+        <Sel label="How" value={how} onPick={setHow} options={[["", "Defined and copied"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"]]} />
         <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
         <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
-        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); }}>Clear ×</button>}
+        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); setHow(""); }}>Clear ×</button>}
       </Controls>
       {filtered && view === "graph" && <p className="ae-muted">Objects outside the filter stay when a match lies beyond them, so each chain stays whole.</p>}
       {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
