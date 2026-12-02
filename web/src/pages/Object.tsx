@@ -202,14 +202,41 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const c = useApp();
   const [all, setAll] = useState(false); // every box drawn, no schema boxes
   const [view, setView] = useState("graph");
-  const folded = useMemo(() => (ln.graph ? foldLanes(ln.graph) : null), [ln.graph]);
+  const [way, setWay] = useState(""); // "", upstream, downstream
+  const [db, setDb] = useState("");
+  const [sc, setSc] = useState(""); // DB.SCHEMA
+  // kept: per way, the objects that match the filters, plus those on the way to one (the chain stays whole)
+  const kept = useMemo(() => {
+    const hit = (n: string) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc);
+    const keep = (p: LineageNode, into: Set<string>): boolean => {
+      let any = false;
+      for (const x of p.children) if ((!x.cycle && !x.seen && keep(x, into)) || hit(x.name)) { into.add(x.name); any = true; }
+      return any;
+    };
+    const up = new Set<string>(), down = new Set<string>();
+    if (way !== "downstream") keep(ln.up, up);
+    if (way !== "upstream") keep(ln.down, down);
+    return { up, down, hit };
+  }, [ln, way, db, sc]);
+  const filtered = !!(way || db || sc);
+  const shownGraph = useMemo(() => {
+    const g0 = ln.graph;
+    if (!g0 || !filtered) return g0;
+    const ids = new Set([g0.selected ?? "", ...kept.up, ...kept.down]);
+    const nodes = g0.nodes.filter((n) => ids.has(n.id));
+    const lanes = g0.lanes.filter((l) => nodes.some((n) => n.lane === l.index));
+    const at = new Map(lanes.map((l, i) => [l.index, i]));
+    return { ...g0, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes: nodes.map((n) => ({ ...n, lane: at.get(n.lane) ?? 0 })),
+      edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+  }, [ln.graph, kept, filtered]);
+  const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
   if (!up && !down) return <><EmptyState title="No lineage in this data">{ln.ok
     ? `Nothing is defined on it or built from it, and nothing was copied into or out of it in the last ${ln.days} days. Snowflake's own lineage may know more: see </> under Columns.`
     : ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
-  const g = all ? ln.graph : folded;
-  const boxes = !!folded && !!ln.graph && folded.nodes.length < ln.graph.nodes.length;
+  const g = all ? shownGraph : folded;
+  const boxes = !!folded && !!shownGraph && folded.nodes.length < shownGraph.nodes.length;
   const hops: Hop[] = []; // one row per hop: the object, its level before or after this one, and the object it links to
   const walk = (p: LineageNode, back: boolean, level: number) => p.children.forEach((x) => {
     hops.push({ object: x.name, type: (x.type ?? "").toLowerCase(), scope: x.name.split(".").slice(0, -1).join("."),
@@ -219,6 +246,10 @@ function LineageTab({ ln }: { ln: Lineage }) {
   });
   walk(ln.up, true, 1);
   walk(ln.down, false, 1);
+  const names = [...new Set(hops.map((h) => h.object))];
+  const dbs = [...new Set(names.map((n) => n.split(".")[0]))].sort();
+  const scs = [...new Set(names.filter((n) => !db || n.split(".")[0] === db).map((n) => n.split(".").slice(0, 2).join(".")))].sort();
+  const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object)) : hops; // the table: matches only
   const name = ln.up.name.split(".").pop();
   const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>;
   return (
@@ -231,8 +262,15 @@ function LineageTab({ ln }: { ln: Lineage }) {
           {x.roles.length > 0 && <NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} />}
         </Banner>
       ))}
-      <Tabs nav={2} active={view} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "table", label: "Table", count: hops.length }]} />
-      {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
+      <Tabs nav={2} active={view} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "table", label: "Table", count: rows.length }]} />
+      <Controls>
+        <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
+        <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
+        <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
+        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); }}>Clear ×</button>}
+      </Controls>
+      {filtered && view === "graph" && <p className="ae-muted">Objects outside the filter stay when a match lies beyond them, so each chain stays whole.</p>}
+      {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         <Graph graph={g} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
         <LineageLegend graph={g} theme={c.theme} />
@@ -241,7 +279,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         </details>
       </Card>}
       {view === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
-        <DataTable csv={`${name}_lineage.csv`} rows={hops} limit={50} columns={[
+        <DataTable csv={`${name}_lineage.csv`} rows={rows} limit={50} columns={[
           col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),
           col("n", "Level", (r: Hop) => r.level, { wrap: "nowrap" }),
           col("o", "Object", (r: Hop) => r.object, { wrap: "wrap", render: (r: Hop) => <>{link(r.object)}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</> }),
