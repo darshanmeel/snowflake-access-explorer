@@ -1254,6 +1254,7 @@ export interface LineageNode {
  * why; copies false: no activity read, so no copied hops. */
 export interface Lineage {
   ok: boolean; reason: string | null; copies: boolean; days: number; act_days: number; up: LineageNode; down: LineageNode; // days: LINEAGE_DAYS, act_days: ACTIVITY_DAYS
+  col_reason: string | null; // why there is no column lineage: data read before it, or the read failed (null: read)
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   sql: string; // the worksheet SQL behind it (the card's </> mark)
   /** Column lineage (ACCESS_HISTORY), followed to both ends: in = at.column comes from other.other_column; out =

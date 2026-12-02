@@ -6473,6 +6473,16 @@ def use_state():
     return False, (run.get("NOTES") or {}).get("object_use") or "ACCESS_HISTORY has no queries on these objects."
 
 
+def col_state():
+    """(ok, reason): whether the loaded data has column lineage (TBL_ACCESS_LINEAGE / live()'s lineage read)."""
+    if (source.get("data") or {}).get("LINEAGE") is None:
+        return False, ("The data held was read before column lineage existed, or the snapshot tables predate "
+                       "TBL_ACCESS_LINEAGE.")
+    if (run.get("SOURCES") or {}).get("lineage") in (None, "ACCOUNT_USAGE"):
+        return True, None
+    return False, (run.get("NOTES") or {}).get("lineage") or "The column lineage read did not run."
+
+
 def act_state():
     """(ok, reason): whether the loaded data has table activity (the Activity tabs, rules 24-28)."""
     if acts or (run.get("SOURCES") or {}).get("activity") == "ACCOUNT_USAGE":
@@ -7149,7 +7159,8 @@ def lineage(obj):
             gap, theirs = sorted(mine[0] - readers(b)), read_roles(b)
             rs = sorted(r for r in mine[1] - theirs if role_kind(r) in ("functional", "group") and not is_build(r))
             exposed.append(dict(object=b, columns=cols, chain=chain, users=len(gap), names=gap[:5], roles=rs))
-    return dict(ok=ok, reason=why, copies=act_state()[0] or bool(moved_from), days=LINEAGE_DAYS, act_days=ACTIVITY_DAYS, up=lineage_tree(obj),
+    return dict(ok=ok, reason=why, copies=act_state()[0] or bool(moved_from), days=LINEAGE_DAYS, act_days=ACTIVITY_DAYS,
+                col_reason=col_state()[1], up=lineage_tree(obj),
                 down=lineage_tree(obj, False), exposed=exposed, columns=column_lineage(obj),
                 maybe=[dict(v, name=c) for (o, c), v in maybe_sens().items() if o == obj],
                 origins={f"{o}.{c}": v for (o, c), v in maybe_sens().items()})

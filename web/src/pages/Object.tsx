@@ -340,8 +340,9 @@ function ColumnLineage({ ln }: { ln: Lineage }) {
   const name = ln.up.name;
   return (
     <Card help={HELP["obj.columns"]} title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
-      {!ln.columns && <p className="ae-muted">Column lineage: not read yet. Read Snowflake again (Direct mode), or run sql/1_setup.sql and a new snapshot.</p>}
-      {ln.columns && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
+      {ln.col_reason && <p className="ae-warn-word">Column lineage not read: {ln.col_reason}{!ln.columns
+        && " Fix: Direct mode: Read Snowflake again (↻ at the bottom left). Snapshot tables: run sql/1_setup.sql, CALL SP_ACCESS_SNAPSHOT(), then Read Snowflake again."}</p>}
+      {ln.columns && !ln.col_reason && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
       {ln.maybe.length > 0 && <p>Maybe sensitive here, not tagged: {ln.maybe.map((m, i) => <span key={m.name}>{i > 0 && ", "}<span className="ae-mono">{m.name}</span> <span className="ae-muted">(copied {m.way} {m.column})</span></span>)}. Tag them to count them in the rules.</p>}
       {rows.length > 0 && <DataTable csv={`${name.split(".").pop()}_column_lineage.csv`} rows={rows} limit={25} columns={[
         col("s", "Column here", (r: ColHop) => start(r) + word(r.marks.start), { wrap: "nowrap", render: (r: ColHop) =>
