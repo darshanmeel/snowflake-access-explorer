@@ -36,19 +36,19 @@ sequenceDiagram
 
 ## Steps
 
-1. Object page: tab "Activity" next to History (not on the admin-holders page) — `web/src/pages/Object.tsx:94`; renders `ActivityTab what="object"` with `user={c.params.as}` — `web/src/pages/Object.tsx:110`. A Streamlit app's Who-has-access page also shows `AppNote` (owner's data its viewers see) with a "Who opened it" link to this tab — `web/src/pages/Object.tsx:88`, `web/src/pages/Object.tsx:153-303`.
+1. Object page: tab "Activity" next to History (not on the admin-holders page) — `web/src/pages/Object.tsx:95`; renders `ActivityTab what="object"` with `user={c.params.as}` — `web/src/pages/Object.tsx:111`. A Streamlit app's Who-has-access page also shows `AppNote` (owner's data its viewers see) with a "Who opened it" link to this tab — `web/src/pages/Object.tsx:89`, `web/src/pages/Object.tsx:154-442`.
 2. Access page (person or role): tab "Activity" — `web/src/pages/Access.tsx:168`; `ActivityTab what={user ? "user" : "role"}` — `web/src/pages/Access.tsx:177`.
-3. "Access for" strip on the Object page: `UseLine` for the picked user — `web/src/pages/Object.tsx:327`; it asks the same endpoint with `as=` and shows queries, roles, clients and last day, or "Not used in N days"; a click sets `show=activity, as=<user>` — `web/src/pages/Activity.tsx:83-97`.
+3. "Access for" strip on the Object page: `UseLine` for the picked user — `web/src/pages/Object.tsx:466`; it asks the same endpoint with `as=` and shows queries, roles, clients and last day, or "Not used in N days"; a click sets `show=activity, as=<user>` — `web/src/pages/Activity.tsx:83-97`.
 4. `ActivityTab` calls `useApi("activity", {view, name|user|role, as})` — `web/src/pages/Activity.tsx:65-69`, `web/src/api/client.ts:92`; with `as` set it shows "Only X's use" and an "All users" button that clears `as` — `web/src/pages/Activity.tsx:72-80`.
-5. Route: `GET /api/activity` -> `serve("activity")` -> `ROUTES["activity"] = activity_page`; in WITH_REFS, so `refs` (kinds, labels) come along — `server.py:4782-4783`, `server.py:4556-4558`. Inside Snowflake the same handler answers through the st_react bridge (`flows/streamlit-in-snowflake.md`).
-6. `activity_page(p, view)`: `what` = object (name=), user (user=) or role (role=); an object of kind STREAMLIT becomes `app`, DATABASE or SCHEMA becomes `scope`; `as=` (one user's use) kept for an object, app or scope (database or schema) — `server.py:3194-3199`.
-7. Warehouse: no ACCESS_HISTORY rows, so the answer is `warehouse_use(name)` (users with queries from the usage read, and users who can use it but did not), `available` unless the usage source is UNAVAILABLE — `server.py:3203-3207`, `access.py:7373-7379`.
-8. `act_state()`; My access without activity -> reason "open Activity on the shared data" — `server.py:3200-3202`, `access.py:6446-6453`. Not available -> `available=false, reason`, plus `work` and `note` — `server.py:3208-3212`.
-9. `activity(name, what, who)` -> first, last, daily, by, rows (with hours, weekend, first_day, kind, interactive), ddl — `server.py:3213`, `access.py:6460-6530`.
-10. `activity_graph(name, what, rows)` -> graph built by `build_graph("Who used it, through which grant", ...)` and `gone` (uses with no grant path now); skipped for app and scope — `server.py:3214`, `server.py:3218-3220`, `access.py:6916-6940`.
-11. `activity_sensitive(name, what, rows)`, `query_sql(name, what, first, last)`, `section_sql` (the SQL behind each section, `activity_section_sql` per `ACT_SECTIONS` key, server.py:3222; [show-sql.md](show-sql.md)), `objects` (kind and sensitive flag of each object in the rows), for an untagged data object `mark_sensitive(name)`, for an app `app_use(name, rows)` — `server.py:3221-3226`, `access.py:6615-6635`, `access.py:7259-7280`.
-12. Findings: rule rows (`S["rows"]`, from `findings()`: rules 24-28 via `rules_activity`, 29 via `rule29`) with number >= 24 whose grantee is the name or whose path names it, narrowed to `as` — `server.py:3226-3229`, `access.py:8583-8584`.
-13. Rows sent: first `MAX_ACTIVITY` (2000), `total` = all — `server.py:3167`, `server.py:3217`. Business hours: `work = {start, end}` from `WORK_HOURS` — `server.py:3209`, `access.py:127`.
+5. Route: `GET /api/activity` -> `serve("activity")` -> `ROUTES["activity"] = activity_page`; in WITH_REFS, so `refs` (kinds, labels) come along — `server.py:4964-4965`, `server.py:4738-4740`. Inside Snowflake the same handler answers through the st_react bridge (`flows/streamlit-in-snowflake.md`).
+6. `activity_page(p, view)`: `what` = object (name=), user (user=) or role (role=); an object of kind STREAMLIT becomes `app`, DATABASE or SCHEMA becomes `scope`; `as=` (one user's use) kept for an object, app or scope (database or schema) — `server.py:3365-3370`.
+7. Warehouse: no ACCESS_HISTORY rows, so the answer is `warehouse_use(name)` (users with queries from the usage read, and users who can use it but did not), `available` unless the usage source is UNAVAILABLE — `server.py:3374-3378`, `access.py:7475-7481`.
+8. `act_state()`; My access without activity -> reason "open Activity on the shared data" — `server.py:3371-3373`, `access.py:6486-6493`. Not available -> `available=false, reason`, plus `work` and `note` — `server.py:3379-3383`.
+9. `activity(name, what, who)` -> first, last, daily, by, rows (with hours, weekend, first_day, kind, interactive), ddl — `server.py:3384`, `access.py:6500-6570`.
+10. `activity_graph(name, what, rows)` -> graph built by `build_graph("Who used it, through which grant", ...)` and `gone` (uses with no grant path now); skipped for app and scope — `server.py:3385`, `server.py:3389-3391`, `access.py:6956-6980`.
+11. `activity_sensitive(name, what, rows)`, `query_sql(name, what, first, last)`, `section_sql` (the SQL behind each section, `activity_section_sql` per `ACT_SECTIONS` key, server.py:3393; [show-sql.md](show-sql.md)), `objects` (kind and sensitive flag of each object in the rows), for an untagged data object `mark_sensitive(name)`, for an app `app_use(name, rows)` — `server.py:3392-3397`, `access.py:6655-6675`, `access.py:7362-7383`.
+12. Findings: rule rows (`S["rows"]`, from `findings()`: rules 24-28 via `rules_activity`, 29 via `rule29`) with number >= 24 whose grantee is the name or whose path names it, narrowed to `as` — `server.py:3397-3400`, `access.py:8685-8686`.
+13. Rows sent: first `MAX_ACTIVITY` (2000), `total` = all — `server.py:3338`, `server.py:3388`. Business hours: `work = {start, end}` from `WORK_HOURS` — `server.py:3380`, `access.py:129`.
 14. Screen (`Activity`): warehouse -> `Warehouse` panel; not available -> empty state; no rows -> "No activity" (an app still shows its viewers) — `web/src/pages/Activity.tsx:132-166`, `web/src/pages/Activity.tsx:369-395`.
 14a. Each section is a `Sec` card: its `sql` key hands the section's query to the card's SQL button and, with `help` when the key differs, picks its card tip `HELP["activity.<key>"]` — web/src/pages/Activity.tsx:103-105, web/src/pages/help.ts.
 15. Access log, top to bottom — `web/src/pages/Activity.tsx:132-220`:
@@ -63,9 +63,9 @@ sequenceDiagram
     - `Detail`: objects busiest first (search, sensitive filter, 50 per page with `Pager`), then the picked object: `ObjTiles`, `ByClient`, `Kinds`, `Matrix`, `ByType` (DML / Read / DDL per day as `DayStack`, `DayPanel` for the busiest or pinned day), `ByDay` (per day by user, role, client, statement, R / W / DDL or object kind, top 4 and Other, or a day-by-day table; `combine`) — `web/src/pages/Activity.tsx:609-660`, `web/src/pages/Activity.tsx:762-864`;
     - `Sensitive`, `Paths`, DDL changes, `QuerySql` (copy button); each `Sec` card with a `sql` key has its own SQL button (`SectionSql` context, `web/src/pages/Activity.tsx:100-105`), `Checks` (findings with "Open finding and fix") — `web/src/pages/Activity.tsx:917-993`.
 16. Off-hours everywhere use `offOf(row, work)`: weekend queries plus weekday hours outside `[start, end)` after the UTC offset — `web/src/pages/Activity.tsx:26-27`. Names link to the Object or Access page with `show=activity` — `web/src/pages/Activity.tsx:153-154`.
-17. Types: `ActivityPage` (what incl. app / scope / warehouse, kind, app, warehouse, work, query_sql, objects), `ActivityBy`, `ActivityRow` (hours, weekend, weekend_hours, first_day, kind, interactive), `ActivitySensitive`, `ActivityKey`; `WhoPage.app` — `web/src/api/types.ts:1573-1635`, `web/src/api/types.ts:1226-1227`.
+17. Types: `ActivityPage` (what incl. app / scope / warehouse, kind, app, warehouse, work, query_sql, objects), `ActivityBy`, `ActivityRow` (hours, weekend, weekend_hours, first_day, kind, interactive), `ActivitySensitive`, `ActivityKey`; `WhoPage.app` — `web/src/api/types.ts:1584-1646`, `web/src/api/types.ts:1235-1236`.
 
-## Example (fake data, `test_server.test_activity`, `test_server.py:1334-1357`)
+## Example (fake data, `test_server.test_activity`, `test_server.py:1356-1379`)
 
 | Request | Answer |
 |---|---|
@@ -82,6 +82,6 @@ sequenceDiagram
 
 Front end: `visuals.test.tsx` "activity day chart" / "activity combinations" / "pin and isolate" check `DayStack` (top five keys plus Other, readout, pin, key focus, weekend shading, lanes) and `combine` — `web/src/components/visuals.test.tsx:170-234`.
 
-The whole account's use is a page of its own (menu Ask > Activity, `page=activity`, `web/src/pages/AllActivity.tsx:18-70`): the same endpoint without name, user or role answers `access.activity_all(days, r, c)` — `server.py:3174-3189`.
+The whole account's use is a page of its own (menu Ask > Activity, `page=activity`, `web/src/pages/AllActivity.tsx:18-70`): the same endpoint without name, user or role answers `access.activity_all(days, r, c)` — `server.py:3345-3360`.
 
 Related: [activity logic](../logic/activity.md) · [activity read](activity-read.md) · [web request](web-request.md).

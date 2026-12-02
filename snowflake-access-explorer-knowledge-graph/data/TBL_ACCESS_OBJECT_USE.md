@@ -8,7 +8,7 @@ flowchart LR
   T --> O[access.build: obj_use] --> U[used_on]
 ```
 
-DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROUP BY 1, 2, 3, 4`, `sql/1_setup.sql:1145`).
+DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROUP BY 1, 2, 3, 4`, `sql/1_setup.sql:1146`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
@@ -20,8 +20,8 @@ DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROU
 | QUERIES | NUMBER | distinct queries | 104 |
 | LAST_USED | TIMESTAMP_LTZ | last query | 105 |
 
-- SQL: `sql/1_setup.sql:1122-1145`, same text as `access.py:1818-1841`; window `USE_DAYS=180` (`sql/1_setup.sql:258`, `access.py:113`).
-- Written: `sql/1_setup.sql:1148-1172`: the last OK run's weeks are copied but its last two, then ACCESS_HISTORY is read from that Monday, normally inside the one `INSERT ALL` of `history()` shared with TBL_ACCESS_ACTIVITY (`sql/1_setup.sql:1333-1363`); not readable -> UNAVAILABLE, `ACTIVITY=0` -> SKIPPED, no fallback, run stays OK.
+- SQL: `sql/1_setup.sql:1123-1146`, same text as `access.py:1829-1852`; window `USE_DAYS=180` (`sql/1_setup.sql:258`, `access.py:113`).
+- Written: `sql/1_setup.sql:1149-1173`: the last OK run's weeks are copied but its last two, then ACCESS_HISTORY is read from that Monday, normally inside the one `INSERT ALL` of `history()` shared with TBL_ACCESS_ACTIVITY (`sql/1_setup.sql:1335-1365`); not readable -> UNAVAILABLE, `ACTIVITY=0` -> SKIPPED, no fallback, run stays OK.
 - `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:106`, `sql/1_setup.sql:190-191`).
-- Read as optional table (None if missing): `access.py:83` (`OPTIONAL`), `access.py:619`, `access.py:634-642` (a failed read of an OPTIONAL table becomes None); lookups `access.py:2126-2127`; `used_on` `access.py:7455-7467`.
-- `mine()` returns no OBJECT_USE key (`access.py:1034-1036`); `build` tolerates it (`access.py:2126`).
+- Read as optional table (None if missing): `access.py:83` (`OPTIONAL`), `access.py:630`, `access.py:645-653` (a failed read of an OPTIONAL table becomes None); lookups `access.py:2144-2145`; `used_on` `access.py:7557-7569`.
+- `mine()` returns no OBJECT_USE key (`access.py:1045-1047`); `build` tolerates it (`access.py:2144`).

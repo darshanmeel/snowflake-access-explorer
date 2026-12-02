@@ -1258,7 +1258,8 @@ def lineage_cols_sql(since):
     """Column lineage from ACCESS_HISTORY (query metadata, never data), per (object, column, source object, source
     column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
     directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
-    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL). since:
+    read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL); MOVE: a
+    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too). since:
     first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
     access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     return f"""WITH A AS (
@@ -1275,9 +1276,13 @@ def lineage_cols_sql(since):
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
                  LATERAL FLATTEN(B.VALUE:"columns") K
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
-              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING)
+              AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
+            UNION ALL
+            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
-        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND SOURCE_COLUMN IS NOT NULL
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
           AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
         GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
 
@@ -1293,7 +1298,7 @@ def column_lineage(session, run_id, why):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=LINEAGE_DAYS)
-        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(HOW = 'MOVE') > 0, MAX(LAST_USED)::DATE, NULL) AS D FROM {LINEAGE}
+        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW = 'MOVE') > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
                                          WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "

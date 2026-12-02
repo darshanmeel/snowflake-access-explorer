@@ -22,29 +22,29 @@ flowchart TD
 
 | Data set (`SOURCES` key) | ACCOUNT_USAGE | INFORMATION_SCHEMA | SHOW | Evidence |
 |---|---|---|---|---|
-| database list (inventory `DATABASES`) | `DATABASES` (lags up to 3 h) | `INFORMATION_SCHEMA.DATABASES` of the first of up to 5 home databases that answers | `SHOW DATABASES` | access.py:1230-1250, sql/1_setup.sql:958-978 |
-| schemas (`schemas`, for future grants) | `SCHEMATA` (lags up to 2 h) | `INFORMATION_SCHEMA.SCHEMATA` per database | `SHOW SCHEMAS IN DATABASE` per database | access.py:1313-1345, sql/1_setup.sql:1041-1073 |
-| object inventory (`objects`) | the kind's view (`TABLES`, `VIEWS`, `FUNCTIONS`, ...) | the kind's view per database, where one exists | `SHOW ... IN ACCOUNT` where SHOW names the owner | access.py:1259-1310, sql/1_setup.sql:987-1038 |
-| grants, user roles | `GRANTS_TO_ROLES`, `GRANTS_TO_USERS` | none | `SHOW ROLES`, `SHOW GRANTS TO / OF ROLE`, `SHOW DATABASE ROLES` per database of the database list | access.py:1511-1566 |
-| future grants | none (no view) | none | `SHOW FUTURE GRANTS IN DATABASE / SCHEMA` over the schema list | access.py:1568-1593, sql/1_setup.sql:506-550 |
-| users | `USERS` | none | `SHOW USERS` | access.py:1595-1618 |
-| usage | `QUERY_HISTORY` | `INFORMATION_SCHEMA.QUERY_HISTORY` (7 windows of 167 h) | none | access.py:1620-1633, sql/1_setup.sql:580-611 |
-| tags, policies | `TAG_REFERENCES`, `POLICY_REFERENCES` | per-object table functions up to `TAG_FALLBACK_MAX` | none | access.py:1635-1731 |
-| streams | `STREAMS` (when grants came from ACCOUNT_USAGE) | none | `SHOW STREAMS IN ACCOUNT` | access.py:1768-1783, sql/1_setup.sql:745-761 |
-| object use, activity | `ACCESS_HISTORY` (+ `QUERY_HISTORY`, `SESSIONS`) | none | none | access.py:1733-1755 |
+| database list (inventory `DATABASES`) | `DATABASES` (lags up to 3 h) | `INFORMATION_SCHEMA.DATABASES` of the first of up to 5 home databases that answers | `SHOW DATABASES` | access.py:1241-1261, sql/1_setup.sql:959-979 |
+| schemas (`schemas`, for future grants) | `SCHEMATA` (lags up to 2 h) | `INFORMATION_SCHEMA.SCHEMATA` per database | `SHOW SCHEMAS IN DATABASE` per database | access.py:1324-1356, sql/1_setup.sql:1042-1074 |
+| object inventory (`objects`) | the kind's view (`TABLES`, `VIEWS`, `FUNCTIONS`, ...) | the kind's view per database, where one exists | `SHOW ... IN ACCOUNT` where SHOW names the owner | access.py:1270-1321, sql/1_setup.sql:988-1039 |
+| grants, user roles | `GRANTS_TO_ROLES`, `GRANTS_TO_USERS` | none | `SHOW ROLES`, `SHOW GRANTS TO / OF ROLE`, `SHOW DATABASE ROLES` per database of the database list | access.py:1522-1577 |
+| future grants | none (no view) | none | `SHOW FUTURE GRANTS IN DATABASE / SCHEMA` over the schema list | access.py:1579-1604, sql/1_setup.sql:507-551 |
+| users | `USERS` | none | `SHOW USERS` | access.py:1606-1629 |
+| usage | `QUERY_HISTORY` | `INFORMATION_SCHEMA.QUERY_HISTORY` (7 windows of 167 h) | none | access.py:1631-1644, sql/1_setup.sql:581-612 |
+| tags, policies | `TAG_REFERENCES`, `POLICY_REFERENCES` | per-object table functions up to `TAG_FALLBACK_MAX` | none | access.py:1646-1742 |
+| streams | `STREAMS` (when grants came from ACCOUNT_USAGE) | none | `SHOW STREAMS IN ACCOUNT` | access.py:1779-1794, sql/1_setup.sql:746-762 |
+| object use, activity | `ACCESS_HISTORY` (+ `QUERY_HISTORY`, `SESSIONS`) | none | none | access.py:1744-1766 |
 
 ## Steps
 
-1. Direct mode probes every view at once (`each`), including `DATABASES`; a lost session or no warehouse (`lost()`) stops the load, a timed-out probe (`slow()`) counts as readable, and each refused view is said in the load log — access.py:1399-1412.
-2. `au = unread["DATABASES"] or True` is passed to the three object reads, so a failed probe goes straight to the lower level with its reason — access.py:1414. The procedure's `au_of(mode)` does the same from `P_SOURCE` (`SHOW` = no ACCOUNT_USAGE) — sql/1_setup.sql:420-421.
-3. The database list is read once per run and shared by the database roles, the schema list and the inventory: `databases()` in `live()` (home = current database, granted databases, `SNOWFLAKE`) — access.py:1496-1504; `DBS[run_id]` in the procedure (home = `&DB`) — sql/1_setup.sql:424-427.
-4. When the database list itself came from `SHOW` (or none was read), the per-database INFORMATION_SCHEMA tries are skipped with the note `INFORMATION_SCHEMA: skipped, database list from SHOW` — access.py:1284-1287, access.py:1333-1338.
-5. A database this role cannot see (`unseen()`) is left out quietly; a refused one skips only itself and is named in the note — access.py:1220-1223, access.py:1289-1295.
-6. Each step calls `note(name, source, why)`: `SOURCES[name]` = the level, `NOTES[name]` = why a lower level ran — access.py:1378-1382; the procedure's `keep()` — sql/1_setup.sql:1387-1390.
+1. Direct mode probes every view at once (`each`), including `DATABASES`; a lost session or no warehouse (`lost()`) stops the load, a timed-out probe (`slow()`) counts as readable, and each refused view is said in the load log — access.py:1410-1423.
+2. `au = unread["DATABASES"] or True` is passed to the three object reads, so a failed probe goes straight to the lower level with its reason — access.py:1425. The procedure's `au_of(mode)` does the same from `P_SOURCE` (`SHOW` = no ACCOUNT_USAGE) — sql/1_setup.sql:421-422.
+3. The database list is read once per run and shared by the database roles, the schema list and the inventory: `databases()` in `live()` (home = current database, granted databases, `SNOWFLAKE`) — access.py:1507-1515; `DBS[run_id]` in the procedure (home = `&DB`) — sql/1_setup.sql:425-428.
+4. When the database list itself came from `SHOW` (or none was read), the per-database INFORMATION_SCHEMA tries are skipped with the note `INFORMATION_SCHEMA: skipped, database list from SHOW` — access.py:1295-1298, access.py:1344-1349.
+5. A database this role cannot see (`unseen()`) is left out quietly; a refused one skips only itself and is named in the note — access.py:1231-1234, access.py:1300-1306.
+6. Each step calls `note(name, source, why)`: `SOURCES[name]` = the level, `NOTES[name]` = why a lower level ran — access.py:1389-1393; the procedure's `keep()` — sql/1_setup.sql:1389-1392.
 7. Shared functions are the same text in `access.py` and the procedure (`database_list`, `inventory_read`, `schema_list`, `inventory_sql`), checked by `test_objects` — test_sql.py:475.
 
 ## Tests
-- `test_live` runs the three levels (SHOW, INFORMATION_SCHEMA, ACCOUNT_USAGE) on the same fake answers — test_access.py:710-715.
+- `test_live` runs the three levels (SHOW, INFORMATION_SCHEMA, ACCOUNT_USAGE) on the same fake answers — test_access.py:716-721.
 - `test_show_fallback`: procedure and `live()` give the same grants from the same SHOW answers — test_sql.py:371.
 
 Related: [direct-live.md](direct-live.md), [snapshot-objects.md](snapshot-objects.md), [object-inventory.md](object-inventory.md).

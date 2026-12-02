@@ -123,6 +123,9 @@ export interface GraphEdge {
   lacks: string[] | null;
   tip?: string; // its own hover text (a lineage hop), instead of the grant sentence
   ks?: number[]; // column lineage: the ticked columns on this line (one: drawn in its colour)
+  age?: string | null; // lineage: when the hop last ran (current, recent, stale, old)
+  freq?: string | null; // lineage copy: how often it runs (several an hour, hourly, daily, weekly, rarely, once, older)
+  color?: string | null; // a token the page colours this line with (colour by last seen / how often)
 }
 
 export interface GraphGroup {
@@ -1660,7 +1663,11 @@ export interface ColLineagePage {
   rows: (ColHopRow & { k: number; pick: string })[];
   graph: Graph | null;
   check_sql: string; // GET_LINEAGE text for the picked tables: run before dropping or changing them
+  log_sql: string; // query log text: every query that read or wrote the picked tables (or the ticked columns)
   /** Picked tables none of which is on another's chain: a graph each, and what their lineages share (level from each). */
   graphs: { name: string; graph: Graph }[];
+  apart: boolean; // a graph each by default: shared objects sit FOLD_AT levels apart or more from the picked tables
+  relations: { src: string; dst: string; steps: number }[]; // dst is downstream of src, steps apart
+  between: { n: number; shown: boolean } | null; // the objects between the picked tables: shown or folded into one box
   common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
 }

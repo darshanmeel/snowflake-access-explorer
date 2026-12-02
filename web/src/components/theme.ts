@@ -88,3 +88,8 @@ export const FRESH: Record<string, [keyof Tokens, string]> = {
 
 /** Ticked columns on the column lineage page: one colour each (up to 10), the same in both themes. */
 export const SERIES = ["#1F77B4", "#D9480F", "#2B8A3E", "#AE3EC9", "#C92A2A", "#0B7285", "#E67700", "#5F3DC4", "#A61E4D", "#495057"];
+
+/** Lineage lines coloured by how often a copy runs: the token and its word. */
+export const FREQ: Record<string, keyof Tokens> = {
+  "several an hour": "bad_ink", hourly: "warn_ink", daily: "ok_ink", weekly: "accent", rarely: "muted", once: "muted", older: "line_strong",
+};

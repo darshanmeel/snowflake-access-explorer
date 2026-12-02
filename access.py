@@ -2160,15 +2160,16 @@ def build(d, key=None, builtin=False):
         if x["ACTION"] != "MOVE":
             acts.append(x)
             continue
-        e = moved_from.setdefault(o, {}).get(x["SOURCE"]) or dict(queries=0, last="", types=set(), roles=set())
+        e = moved_from.setdefault(o, {}).get(x["SOURCE"]) or dict(queries=0, last="", types=set(), roles=set(), days=set())
         moved_from[o][x["SOURCE"]] = moved_to.setdefault(x["SOURCE"], {})[o] = e
         e["queries"] += int(x["QUERIES"] or 0)
+        e["days"].add(str(x["DAY"])[:10])
         e["last"] = max(e["last"], str(x["LAST_USED"] or x["DAY"])[:16])
         e["types"].add(x["QUERY_TYPE"] or "?")
         e["roles"].add(x["ROLE_NAME"] or "?")
     for x in olds:  # a copy older than the activity window: no statement type, role or count (older: True)
         o, s = x["OBJECT_NAME"], x["SOURCE_NAME"]
-        e = moved_from.setdefault(o, {}).get(s) or dict(queries=0, last="", types=set(), roles=set(), older=True)
+        e = moved_from.setdefault(o, {}).get(s) or dict(queries=0, last="", types=set(), roles=set(), days=set(), older=True)
         moved_from[o][s] = moved_to.setdefault(s, {})[o] = e
         e["last"] = max(e["last"], str(x["LAST_USED"] or "")[:16])
     rules = tag_rules()
@@ -7038,7 +7039,8 @@ def lineage_tree(obj, up=True):
 
     def node(x, t, chain, defined=False, copy=None):
         n = dict(name=x, type=kinds.get(x) or t, known=x in kinds, sensitive=x in sens, defined=defined,
-                 copy=copy and dict(copy, types=sorted(copy["types"]), roles=sorted(copy["roles"])), cycle=x in chain,
+                 copy=copy and {k: v for k, v in copy.items() if k != "days"} | dict(types=sorted(copy["types"]), roles=sorted(copy["roles"]),
+                                                                                       freq=how_often(copy), age=age_of(copy["last"])), cycle=x in chain,
                  seen=x in done and x not in chain, children=[], more=0)
         if n["cycle"] or n["seen"]:
             return n
@@ -7122,6 +7124,59 @@ SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=LINEAGE_DAYS)).i
 WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
 
 {get_lineage_sql(obj)}"""
+
+
+def lineage_columns():
+    """Every column with a hop in the column lineage, "DB.SCHEMA.OBJECT.COLUMN" -> (hops in, hops out), plus the
+    columns tagged sensitive (0, 0): what the Column lineage page's column search finds."""
+    def make():
+        out = {}
+        for xs in lin_in.values():
+            for x in xs:
+                if x["COLUMN_NAME"]:
+                    k = f"{x['OBJECT_NAME']}.{x['COLUMN_NAME']}"
+                    out[k] = (out.get(k, (0, 0))[0] + 1, out.get(k, (0, 0))[1])
+                k = f"{x['SOURCE_NAME']}.{x['SOURCE_COLUMN']}"
+                out[k] = (out.get(k, (0, 0))[0], out.get(k, (0, 0))[1] + 1)
+        for o in sens:
+            for c in sensitive_cols(o):
+                out.setdefault(f"{o}.{c}", (0, 0))
+        return out
+    return cached("lineage_columns", make)
+
+
+def query_log_sql(objs, cols=()):
+    """Text: every query in the last LINEAGE_DAYS that read or wrote objs (or only cols, "DB.SCHEMA.OBJECT.COLUMN"),
+    per object, column, user and read / write, with the count, first and last time and one query id to open in
+    Snowsight. Read-only; the app never runs it."""
+    q = lambda s: s.replace("'", "''")  # noqa: E731
+    if cols:
+        vals = ", ".join(f"('{q(c.rsplit('.', 1)[0])}', '{q(c.rsplit('.', 1)[1])}')" for c in cols)
+        picked, on = f"SELECT column1 AS OBJ, column2 AS COL FROM VALUES {vals}", "P.OBJ = U.OBJ AND P.COL = U.COL"
+    else:
+        vals = ", ".join(f"('{q(o)}')" for o in objs or ["<DB>.<SCHEMA>.<TABLE>"])
+        picked, on = f"SELECT column1 AS OBJ FROM VALUES {vals}", "P.OBJ = U.OBJ"
+    return f"""-- Query log for the {'ticked columns' if cols else 'picked tables'}: every query in the last {LINEAGE_DAYS} days that read or
+-- wrote them, per object, column, user and kind. Read-only. EXAMPLE_QUERY_ID: open it in Snowsight (Monitoring >
+-- Query history) to see the SQL text. Change the days, add names, or drop USER_NAME to count per column only.
+WITH PICKED AS ({picked}),
+U AS (
+    SELECT H.QUERY_ID, H.QUERY_START_TIME AS T, H.USER_NAME, 'read' AS KIND, O.VALUE:"objectName"::STRING AS OBJ,
+           C.VALUE:"columnName"::STRING AS COL
+    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.BASE_OBJECTS_ACCESSED) O,
+         LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) C
+    WHERE H.QUERY_START_TIME >= DATEADD(DAY, -{LINEAGE_DAYS}, CURRENT_TIMESTAMP())
+    UNION ALL
+    SELECT H.QUERY_ID, H.QUERY_START_TIME, H.USER_NAME, 'write', O.VALUE:"objectName"::STRING, C.VALUE:"columnName"::STRING
+    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) O,
+         LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) C
+    WHERE H.QUERY_START_TIME >= DATEADD(DAY, -{LINEAGE_DAYS}, CURRENT_TIMESTAMP()))
+SELECT U.OBJ, U.COL, U.USER_NAME, U.KIND, COUNT(DISTINCT U.QUERY_ID) AS QUERIES, MIN(U.T) AS FIRST_SEEN,
+       MAX(U.T) AS LAST_SEEN, ANY_VALUE(U.QUERY_ID) AS EXAMPLE_QUERY_ID
+FROM U JOIN PICKED P ON {on}
+GROUP BY 1, 2, 3, 4
+ORDER BY LAST_SEEN DESC;
+"""
 
 
 def drop_check_sql(objs):
@@ -7210,6 +7265,27 @@ def last_loads():
                 out[v] = max(ls)
         return {o: v for o, v in out.items() if v}
     return cached("last_loads", make)
+
+
+def age_of(last):
+    """current | recent | stale | old (FRESH) for a time "YYYY-MM-DD ...", none without one; from the data's read time."""
+    if not last:
+        return "none"
+    n = max(0, (ref_time().date() - day(last)).days)
+    return next((w for d, w in FRESH if n <= d), "old")
+
+
+def how_often(copy):
+    """How often a copy hop runs, a guess from its activity rows (ACTIVITY_DAYS): several an hour, hourly, daily,
+    weekly, rarely or once; "older" when it was seen only before the activity window (no rows)."""
+    days = sorted(copy.get("days") or ())
+    if not days:
+        return "older"
+    if len(days) == 1:
+        return "once"
+    per_day, gap = copy["queries"] / len(days), (day(days[-1]) - day(days[0])).days / (len(days) - 1)
+    return ("several an hour" if per_day >= 48 else "hourly" if per_day >= 12 else "daily" if gap <= 1.5
+            else "weekly" if gap <= 8 else "rarely")
 
 
 def freshness(obj):

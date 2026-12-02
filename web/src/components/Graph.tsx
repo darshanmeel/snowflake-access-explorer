@@ -1,4 +1,4 @@
-// Lane graph: ELK lays it out (one lane per depth, left to right, orthogonal bundled lines), React Flow draws it.
+// Lane graph: dagre lays it out (one lane per depth, left to right, stepped lines through the lane gaps), React Flow draws it.
 // Crowded lanes fold (database roles per database, group roles); folded and combined boxes open on click, big ones
 // by schema / type first. Hover (or keyboard focus, or a first tap on a touch screen) shows what a box or line is in
 // words and lights up every path through it; Enter / Space or a second tap opens it. With onOnly / onPick a click (or
@@ -396,8 +396,11 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
   const cls = e.back ? "back" : e.cls;
   const [, w0, dash, double] = EDGE[cls] ?? EDGE.inherit;
   const w = (hot ? w0 + 1 : w0) + (flow && (e.count ?? 0) > 1 ? Math.min(4, Math.log2(e.count ?? 1)) : 0);
-  const color = red ? t.bad_ink : e.ks?.length === 1 && cls !== "late" ? SERIES[(e.ks[0] - 1) % SERIES.length] : edgeColor(t, cls);
-  // back edges (to an earlier lane) are not routed by ELK: a rounded step line
+  const color = red ? t.bad_ink : e.color ? (t[e.color as keyof Tokens] as string) ?? edgeColor(t, cls)
+    : e.ks?.length === 1 && cls !== "late" ? SERIES[(e.ks[0] - 1) % SERIES.length] : edgeColor(t, cls);
+  // several ticked columns on one hop: a line each, side by side, in their colours
+  const many = !red && !e.color && cls !== "late" && (e.ks?.length ?? 0) > 1 && (e.ks?.length ?? 0) <= 6 ? e.ks! : null;
+  // back edges (to an earlier lane) are not routed by the layout: a rounded step line
   const [path, lx, ly] = pts ? [roundPath(pts), at?.x ?? 0, at?.y ?? 0]
     : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 8, offset: 18 });
   const op = dim ? 0.12 : 1;
@@ -407,6 +410,12 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
         <>
           <BaseEdge id={id} path={path} style={{ stroke: color, strokeWidth: w + 2, strokeDasharray: dash }} />
           <path d={path} fill="none" stroke={t.panel} strokeWidth={Math.max(1, w - 1.5)} strokeDasharray={dash} />
+        </>
+      ) : many ? (
+        <>
+          <BaseEdge id={id} path={path} style={{ stroke: "transparent", strokeWidth: w + many.length * 3 }} />
+          {many.map((k, i) => <path key={k} d={path} fill="none" stroke={SERIES[(k - 1) % SERIES.length]} strokeWidth={2.2} strokeDasharray={dash}
+            style={{ transform: `translate(0px, ${(i - (many.length - 1) / 2) * 3}px)` }} />)}
         </>
       ) : (
         <BaseEdge id={id} path={path} style={{ stroke: color, strokeWidth: w, strokeDasharray: dash }} />

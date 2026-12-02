@@ -2607,6 +2607,8 @@ def lineage_of(o):
 
 
 MAX_COL_TABLES, MAX_COL_PICKS = 5, 10  # Column lineage page: tables picked, columns ticked
+FOLD_AT = 3  # picked tables this many steps apart or more: the objects between fold into one box; shared objects
+# this many levels apart: a graph per picked table by default
 
 
 def collineage_page(p, view):
@@ -2618,7 +2620,9 @@ def collineage_page(p, view):
     names = [x for x in dict.fromkeys((p.get("names") or p.get("name") or "").split(",")) if x.strip()][:MAX_COL_TABLES]
     picks = [x for x in dict.fromkeys((p.get("cols") or "").split(",")) if x.strip()]
     out = dict(view=view, names=names, picks=[], tables=[], rows=[], graph=None, reason=None, days=a.LINEAGE_DAYS,
-               max_tables=MAX_COL_TABLES, max_cols=MAX_COL_PICKS, check_sql=a.drop_check_sql(names))
+               relations=[], between=None, graphs=[], common=[], apart=False,
+               max_tables=MAX_COL_TABLES, max_cols=MAX_COL_PICKS, check_sql=a.drop_check_sql(names),
+               log_sql=a.query_log_sql(names, [x for x in picks if any(x.startswith(o + ".") for o in names)][:MAX_COL_PICKS]))
     if view == "mine":
         return out | dict(reason="Column lineage is read for the shared data only: open it on the shared data.")
     if not names:
@@ -2639,8 +2643,11 @@ def collineage_page(p, view):
         own[o] = rows
     picks = [x for x in picks if any(x.startswith(o + ".") for o in names)][:MAX_COL_PICKS]
     out |= dict(tables=tables, reason=None if ok else why)
+    rel = relations(names)
+    between = {"1": True, "0": False}.get(p.get("between"))  # None: fold when FOLD_AT steps or more
+    out |= dict(relations=rel)
     if not picks:
-        return out | dict(graph=tables_graph(names)) | split([(o, tables_graph([o])) for o in names])
+        return out | between_of(tables_graph(names, between)) | split([(o, tables_graph([o])) for o in names])
     rows = []
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))
@@ -2648,8 +2655,29 @@ def collineage_page(p, view):
         rows += [dict(r, k=k, pick=x) for r in own[o] if r["start"] == c]
     owners = list(dict.fromkeys(next(o for o in names if x.startswith(o + ".")) for x in picks))
     return out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
-                      rows=rows, graph=columns_graph(owners, rows)) | split(
+                      rows=rows) | between_of(columns_graph(owners, rows, between)) | split(
         [(o, columns_graph([o], [r for r in rows if r["pick"].startswith(o + ".")])) for o in owners])
+
+
+def relations(names):
+    """How the picked tables depend on each other: [dict(src, dst, steps)] when dst is downstream of src (the fewest
+    steps over the lineage, defined or copied)."""
+    out = []
+    for s_ in names:
+        seen, todo = {s_: 0}, [s_]
+        while todo:
+            x = todo.pop(0)
+            for y in list(a.dep_of.get(x, {})) + list(a.moved_to.get(x, {})):
+                if y not in seen and seen[x] < a.LINEAGE_MAX:
+                    seen[y] = seen[x] + 1
+                    todo.append(y)
+        out += [dict(src=s_, dst=d_, steps=seen[d_]) for d_ in names if d_ != s_ and d_ in seen]
+    return out
+
+
+def between_of(g):
+    """The page's graph and what its fold of the objects between the picked tables is: between=dict(n, shown)."""
+    return dict(graph=g, between=(g or {}).get("between"))
 
 
 def split(parts):
@@ -2658,7 +2686,7 @@ def split(parts):
     table, or picks on each other's chain: nothing (the one graph shows them)."""
     parts = [(o, g) for o, g in parts if g]
     if len(parts) < 2 or any(o in g["levels"] for p, g in parts for o, _ in parts if o != p):
-        return dict(graphs=[], common=[])
+        return dict(graphs=[], common=[], apart=False)
     seen = {}
     for o, g in parts:
         for n, v in g["levels"].items():
@@ -2667,7 +2695,10 @@ def split(parts):
     common = [dict(object=n, type=a.kinds.get(n), fresh=a.freshness(n), levels=[dict(pick=o, level=lv.get(o)) for o, _ in parts])
               for n, lv in seen.items() if len(lv) > 1]
     common.sort(key=lambda x: (min(abs(v["level"]) for v in x["levels"] if v["level"] is not None), x["object"]))
-    return dict(graphs=[dict(name=o, graph=g) for o, g in parts], common=common)
+    spread = max((max(v["level"] for v in x["levels"] if v["level"] is not None)
+                  - min(v["level"] for v in x["levels"] if v["level"] is not None) for x in common), default=0)
+    # one graph puts a shared object at clashing distances only when its levels differ a lot: else one graph reads fine
+    return dict(graphs=[dict(name=o, graph=g) for o, g in parts], common=common, apart=spread >= FOLD_AT or not common)
 
 
 def place(centre, links):
@@ -2694,18 +2725,34 @@ def place(centre, links):
     return {n: v - first for n, v in lane.items()}
 
 
-def multi_graph(title, centre, lane, links, edge, extra=None):
+def multi_graph(title, centre, lane, links, edge, extra=None, between=None):
     """A lineage graph of objects at lanes (place()), links {(from, to): what edge() draws}; extra(object) -> more
-    node fields."""
-    lanes = sorted(set(lane.values()))
-    idx = {v: i for i, v in enumerate(lanes)}
+    node fields. between: show the objects between the picked tables (True), fold them into one box (False), or fold
+    when the picked ones are FOLD_AT steps apart or more (None); a click on the box shows them (between=1)."""
     picked = {lane[c] for c in centre if c in lane}
     lo, hi = min(picked), max(picked)
+    mid = {n for n, v in lane.items() if lo < v < hi and n not in centre}
+    shown = between if between is not None else hi - lo < FOLD_AT
+    fold = "⋯ between ⋯"
+    if mid and not shown:
+        lane = {n: v for n, v in lane.items() if n not in mid} | {fold: (lo + hi) // 2}
+        moved = {}
+        for (s_, d_), x in links.items():
+            k = (fold if s_ in mid else s_, fold if d_ in mid else d_)
+            if k[0] != k[1]:
+                moved[k] = x if fold not in k else ("fold", len(mid))
+        links = moved
+    lanes = sorted(set(lane.values()))
+    idx = {v: i for i, v in enumerate(lanes)}
     label = lambda v: ("Picked" if v in picked else f"{lo - v} step{'s' if lo - v > 1 else ''} before" if v < lo  # noqa: E731
                        else f"{v - hi} step{'s' if v - hi > 1 else ''} after" if v > hi else f"Between +{v - lo}")
     others = [o for o in centre]
 
     def node(n):
+        if n == fold:
+            return dict(id=n, name=n, label=f"⋯ {len(mid)} between ⋯", sub="click to show them", kind="fold", raw_kind=None,
+                        type=None, db=None, schema=None, lane=idx[lane[n]], depth=None, badge="", tip=", ".join(sorted(mid)[:20]),
+                        marks=[], rules=[], group=None, action=dict(kind="page", page="collineage", params=dict(between="1")))
         db, sc, nm = a.split_name(n, a.kinds.get(n))
         typ = a.kinds.get(n)
         return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
@@ -2715,12 +2762,19 @@ def multi_graph(title, centre, lane, links, edge, extra=None):
     nodes = [node(n) for n in sorted(lane, key=lambda n: (lane[n], n))]
     return dict(title=title, header=f"{len(nodes)} objects, {len(lanes)} levels", level="lineage", note=None, full=True, levels=lane,
                 selected=centre[0] if len(centre) == 1 else None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
-                nodes=nodes, edges=[edge(s_, d_, x) for (s_, d_), x in links.items() if s_ in lane and d_ in lane],
+                nodes=nodes, edges=[fold_edge(s_, d_, x[1]) if isinstance(x, tuple) else edge(s_, d_, x)
+                                    for (s_, d_), x in links.items() if s_ in lane and d_ in lane],
+                between=dict(n=len(mid), shown=bool(shown)) if mid else None,
                 groups={}, src=None, focus=None,
                 legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
 
 
-def tables_graph(names):
+def fold_edge(s_, d_, n):
+    return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="use", privs=["through"], count=None, back=False, rules=[],
+                has=None, lacks=None, tip=f"Through {n} objects between the picked tables: click the box to show them")
+
+
+def tables_graph(names, between=None):
     """The lineage of several tables as one graph (a.lineage_tree each way), the picked ones in the middle."""
     links = {}
 
@@ -2740,13 +2794,15 @@ def tables_graph(names):
         c = x["copy"]
         slow = bool(c) and a.late(s_, d_)
         tip = (f"{d_} is defined on {s_}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
-            f"copied {s_} into {d_}, last {c['last']}" if c else "") + (f"; {s_} was loaded after {d_}" if slow else "")
+            f"copied {s_} into {d_}, last {c['last']}" + (f", runs {c['freq']}" if c["freq"] != "older" else "") if c else "") + (
+            f"; {s_} was loaded after {d_}" if slow else "")
         return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if c else "use",
-                    privs=["defined"] * x["defined"] + (["copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip)
-    return multi_graph("Table lineage", names, place(names, list(links)), links, edge)
+                    privs=["defined"] * x["defined"] + (["copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip,
+                    age=c["age"] if c else None, freq=c["freq"] if c else None)
+    return multi_graph("Table lineage", names, place(names, list(links)), links, edge, between=between)
 
 
-def columns_graph(names, rows):  # names: the tables owning the ticked columns
+def columns_graph(names, rows, between=None):  # names: the tables owning the ticked columns
     """Ticked columns' hops (rows with k) at table level: a box per table, dots for the ticked columns through it, a
     line per pair of tables with the columns on it (one colour when one column)."""
     if not rows:
@@ -2768,10 +2824,11 @@ def columns_graph(names, rows):  # names: the tables owning the ticked columns
         slow = x["copy"] and a.late(s_, d_)
         return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if x["copy"] else "use",
                     privs=["copied" if x["copy"] else "read"], count=None, back=False, rules=[], has=None, lacks=None, ks=ks,
+                    age=a.age_of(x["last"]), freq=None,
                     tip=f"Columns {', '.join(map(str, ks))}: {'copied' if x['copy'] else 'read through the view'}, last {x['last']}"
                         + (f"; {s_} was loaded after {d_}" if slow else ""))
     return multi_graph("Column lineage", centre, place(centre, list(links)), links, edge,
-                       lambda n: dict(dots=sorted(dots.get(n, ()))))
+                       lambda n: dict(dots=sorted(dots.get(n, ()))), between)
 
 
 def lineage_graph(o, up, down):
@@ -2815,8 +2872,10 @@ def lineage_graph(o, up, down):
             f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
         slow = bool(c) and a.late(src, dst)
         tip += f"; {src} was loaded after {dst} last was: {dst} may have missed a refresh" if slow else ""
+        tip += f"; runs {c['freq']}" if c and c["freq"] not in ("older",) else ""
         return dict(id=f"{src}>{dst}", source=src, target=dst, cls="late" if slow else "write" if c else "use", privs=how,
-                    count=None, back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:])
+                    count=None, back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:],
+                    age=c["age"] if c else None, freq=c["freq"] if c else None)
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
     nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
     return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
@@ -4454,11 +4513,16 @@ def list_items(p, what):
         items += [dict(id=a.uid(u, True), name=u, kind="user", type="user", status=a.status(u)) for u in sorted(a.users_of.get(r, []))]
     elif what == "types":
         items = [dict(id=t, name=t, kind=None, type=t, status=None) for t in sorted(set(a.kinds.values()))]
+    elif what == "columns":  # the Column lineage page's column search: columns with a hop, and sensitive ones
+        cs = a.lineage_columns()
+        items = [dict(id=k, name=k, kind=None, type=a.kinds.get(k.rsplit(".", 1)[0]), status=None,
+                      note=f"↑{u} ↓{d}" + (" · sensitive" if a.sens_mark(*k.rsplit(".", 1)) == "sensitive" else ""))
+                 for k, (u, d) in sorted(cs.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))]
     elif what == "databases":
         items = [dict(id=d, name=d, kind=None, type="DATABASE", status=None)
                  for d in a.cached("db_names", lambda: sorted({a.split_name(o)[0] for o in a.objects} - {""}))]  # per keystroke of the Compare / Review pickers
     else:
-        raise ApiError(400, "bad_param", "what must be users, roles, objects, types, databases, role_holders, user_holders or direct_holders")
+        raise ApiError(400, "bad_param", "what must be users, roles, objects, columns, types, databases, role_holders, user_holders or direct_holders")
     return items
 
 

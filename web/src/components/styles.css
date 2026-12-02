@@ -448,3 +448,6 @@ button.ae-pchip:hover { border-color: var(--ae-accent); }
 .ae-level-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ae-level-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .ae-lane-band { display: block; text-align: left; white-space: nowrap; font-size: 11px; letter-spacing: .08em; margin-bottom: 2px; }
+.ae-relbar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 8px 12px; margin: 0 0 12px; border: 1px solid var(--ae-line); border-radius: 10px; background: var(--ae-panel); font-size: 13px; }
+.ae-colfind { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; margin: 0 0 12px; }
+.ae-inline { display: inline-flex; gap: 6px; align-items: center; }

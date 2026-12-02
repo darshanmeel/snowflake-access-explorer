@@ -51,7 +51,7 @@ Each screen's sections are entries under it in the left nav (a tab bar when the 
 Find (top bar) opens any user, role or object; it and every picker search on the server as you type (arrow keys and
 Enter pick, Escape or a click elsewhere closes the list; a click puts the caret where clicked, Tab into the box selects all). The graph opens fitted when it has 6 lanes or fewer, else
 centred on the selected box (the person, role or object it starts from); Tab reaches each box, Enter opens it, and on a
-touch screen the first tap shows the box's tip and the second opens it. The layout code (elkjs) loads on the first
+touch screen the first tap shows the box's tip and the second opens it. The layout code (dagre) loads on the first
 graph; the local server answers gzip. Every view is a link (`?page=role&name=F_ANALYST`), so you can share it;
 older links (`?page=user&part=sees`, `?page=catalog`, ...) are sent to the screen that now shows that part.
 An (i) next to a card's title opens two short lists: what the card shows, and what to use it for.

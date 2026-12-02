@@ -45,26 +45,26 @@ sequenceDiagram
 
 1. Direct is the default when neither `SOURCE` nor `ACCESS_SNAPSHOT` is set — cache.py:43-56; `DIRECT = SOURCE == "direct"` — server.py:28.
 2. A page request never starts the slow read: `load_shared(ask=True)` raises `409 shared_not_loaded` unless `cache.ready(KEY)` or parts are kept (`cache.parts_read_at`), and `409 shared_loading` while a load runs — server.py:222-243, cache.py:181-187.
-3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4328-4360.
-4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:4416-4425, server.py:135-155 ([load-progress.md](load-progress.md)).
+3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4510-4542.
+4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:4598-4607, server.py:135-155 ([load-progress.md](load-progress.md)).
 5. `read_shared()` -> `with_query(a.live(q, old, old_use), KEY)` with the ACTIVITY and OBJECT_USE rows of the read before, so a resumed load asks for the same days and every read part is reused — server.py:166-180 ([two-stage-load.md](two-stage-load.md)).
-6. Setup: `USE SECONDARY ROLES ALL` (refused inside SiS, ignored), `CURRENT_TIMESTAMP`, `CURRENT_DATABASE` — access.py:1368-1376.
-7. Wave 1: every `SELECT 1 FROM ACCOUNT_USAGE.<view> LIMIT 1` probe at once through `each()`, `DATABASES` included; a lost session or no warehouse (`lost()`: error 606, an ended session) stops the load; a probe that timed out (`slow()`) counts as readable; why a fallback runs goes to the load log; `ACTIVITY=0` probes neither ACCESS_HISTORY nor SESSIONS — access.py:1398-1413, access.py:679-689.
-8. Wave 2: the SQL of every readable view (grants with `DB.ROLE` for database role grantees, user roles, users, usage grouped before the JSON of secondary roles is parsed, tags, policies) sent `WORKERS` (3) at a time — access.py:1415-1479, access.py:1484-1485, access.py:118.
-9. Object use and activity share one ACCESS_HISTORY scan (`history_sql`, split by `history_rows`); if it fails they are read apart, after a timeout both fail — access.py:1480-1494 ([activity-read.md](activity-read.md)).
-10. Database list, read once and shared by the database roles, the schema list and the inventory: ACCOUNT_USAGE, else INFORMATION_SCHEMA of the first home database that answers (current, granted databases, `SNOWFLAKE`), else `SHOW DATABASES` — access.py:1496-1504, access.py:1230-1250 ([read-levels.md](read-levels.md)).
-11. `take(k)` raises a wave-2 failure at the step it belongs to — access.py:1506-1509.
-12. Grants: ACCOUNT_USAGE, else `SHOW ROLES`, `SHOW GRANTS TO / OF ROLE` per role, `SHOW DATABASE ROLES` per database of the database list and `SHOW GRANTS TO DATABASE ROLE` (SHOW_THREADS waves); timed out in full = UNAVAILABLE, a lost session raises — access.py:1511-1566.
-13. Future grants: schema list (ACCOUNT_USAGE.SCHEMATA, else INFORMATION_SCHEMA.SCHEMATA per database, else SHOW SCHEMAS), then `SHOW FUTURE GRANTS IN DATABASE / SCHEMA` — access.py:1568-1593, access.py:1313-1345.
-14. Users: ACCOUNT_USAGE, else `SHOW USERS`, refused = UNAVAILABLE — access.py:1595-1618. Usage: ACCOUNT_USAGE, else `INFORMATION_SCHEMA.QUERY_HISTORY` in 7 windows of 167 h of the first database that answers (`week`, `info_schema`) — access.py:1620-1633, access.py:848-865.
-15. Tags and policies: ACCOUNT_USAGE, else per-object INFORMATION_SCHEMA table functions up to `TAG_FALLBACK_MAX` as `many()` waves — access.py:1635-1731.
-16. Object use / activity note `ACCOUNT_USAGE`, `SKIPPED` (ACTIVITY=0) or `UNAVAILABLE` — access.py:1733-1755.
-17. Streams: `ACCOUNT_USAGE.STREAMS` when the grants came from ACCOUNT_USAGE (one query), else `SHOW STREAMS IN ACCOUNT`, with a note why it fell back — access.py:1768-1783, access.py:1050-1051.
-18. Object inventory: every object the account lists, an OWNERSHIP row for each the grants lack; objects without an owner role are counted in the load log — access.py:1792-1813 ([object-inventory.md](object-inventory.md)).
-18a. Streamlit apps: `SHOW GRANTS ON STREAMLIT` per app adds the grants the grant read lacks (`app_grants`, note `app_grants`), then `DESCRIBE STREAMLIT` per app fills `APP` (`app_info`, note `apps`) — access.py:1801-1811, access.py:1165-1217.
-19. Returns `run = dict(RUN_ID="direct", FINISHED_AT=now, SOURCES, NOTES)`; says `done in N s` — access.py:1814-1815.
+6. Setup: `USE SECONDARY ROLES ALL` (refused inside SiS, ignored), `CURRENT_TIMESTAMP`, `CURRENT_DATABASE` — access.py:1379-1387.
+7. Wave 1: every `SELECT 1 FROM ACCOUNT_USAGE.<view> LIMIT 1` probe at once through `each()`, `DATABASES` included; a lost session or no warehouse (`lost()`: error 606, an ended session) stops the load; a probe that timed out (`slow()`) counts as readable; why a fallback runs goes to the load log; `ACTIVITY=0` probes neither ACCESS_HISTORY nor SESSIONS — access.py:1409-1424, access.py:690-700.
+8. Wave 2: the SQL of every readable view (grants with `DB.ROLE` for database role grantees, user roles, users, usage grouped before the JSON of secondary roles is parsed, tags, policies) sent `WORKERS` (3) at a time — access.py:1426-1490, access.py:1495-1496, access.py:120.
+9. Object use and activity share one ACCESS_HISTORY scan (`history_sql`, split by `history_rows`); if it fails they are read apart, after a timeout both fail — access.py:1491-1505 ([activity-read.md](activity-read.md)).
+10. Database list, read once and shared by the database roles, the schema list and the inventory: ACCOUNT_USAGE, else INFORMATION_SCHEMA of the first home database that answers (current, granted databases, `SNOWFLAKE`), else `SHOW DATABASES` — access.py:1507-1515, access.py:1241-1261 ([read-levels.md](read-levels.md)).
+11. `take(k)` raises a wave-2 failure at the step it belongs to — access.py:1517-1520.
+12. Grants: ACCOUNT_USAGE, else `SHOW ROLES`, `SHOW GRANTS TO / OF ROLE` per role, `SHOW DATABASE ROLES` per database of the database list and `SHOW GRANTS TO DATABASE ROLE` (SHOW_THREADS waves); timed out in full = UNAVAILABLE, a lost session raises — access.py:1522-1577.
+13. Future grants: schema list (ACCOUNT_USAGE.SCHEMATA, else INFORMATION_SCHEMA.SCHEMATA per database, else SHOW SCHEMAS), then `SHOW FUTURE GRANTS IN DATABASE / SCHEMA` — access.py:1579-1604, access.py:1324-1356.
+14. Users: ACCOUNT_USAGE, else `SHOW USERS`, refused = UNAVAILABLE — access.py:1606-1629. Usage: ACCOUNT_USAGE, else `INFORMATION_SCHEMA.QUERY_HISTORY` in 7 windows of 167 h of the first database that answers (`week`, `info_schema`) — access.py:1631-1644, access.py:859-876.
+15. Tags and policies: ACCOUNT_USAGE, else per-object INFORMATION_SCHEMA table functions up to `TAG_FALLBACK_MAX` as `many()` waves — access.py:1646-1742.
+16. Object use / activity note `ACCOUNT_USAGE`, `SKIPPED` (ACTIVITY=0) or `UNAVAILABLE` — access.py:1744-1766.
+17. Streams: `ACCOUNT_USAGE.STREAMS` when the grants came from ACCOUNT_USAGE (one query), else `SHOW STREAMS IN ACCOUNT`, with a note why it fell back — access.py:1779-1794, access.py:1061-1062.
+18. Object inventory: every object the account lists, an OWNERSHIP row for each the grants lack; objects without an owner role are counted in the load log — access.py:1803-1824 ([object-inventory.md](object-inventory.md)).
+18a. Streamlit apps: `SHOW GRANTS ON STREAMLIT` per app adds the grants the grant read lacks (`app_grants`, note `app_grants`), then `DESCRIBE STREAMLIT` per app fills `APP` (`app_info`, note `apps`) — access.py:1812-1822, access.py:1176-1228.
+19. Returns `run = dict(RUN_ID="direct", FINISHED_AT=now, SOURCES, NOTES)`; says `done in N s` — access.py:1825-1826.
 20. Kept with `cache.get` -> `store()` (memory + file) under the key's own lock; SQL copy in a thread — cache.py:125-144.
-21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1348-1351; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:710, test_access.py:809, test_access.py:545, test_access.py:2752, test_access.py:862; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:810-828.
+21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1359-1362; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:716, test_access.py:815, test_access.py:547, test_access.py:2758, test_access.py:868; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:832-850.
 
 ## Example (mock query that answers everything empty; no Snowflake)
 

@@ -183,9 +183,15 @@ def test_paged():
     shared = {x["object"]: [v["level"] for v in x["levels"]] for x in two["common"]}
     assert shared["SALES.CLEAN.TBL_ORDER"] == [-1, -1] and shared["SALES.PIPELINE.STG_LANDING"] == [-3, -3], shared
     assert not js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")["graphs"]  # on one chain: one graph
-    far = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")["graph"]  # picks 4 levels apart
+    far = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER&between=1")["graph"]  # 4 apart
     lab = [x["label"] for x in far["lanes"]]
     assert lab[0] == lab[-1] == "Picked" and lab[1:-1] == [f"Between +{i}" for i in (1, 2, 3)]
+    found = js("/api/list?what=columns&q=email&limit=10")["items"]  # the column search, every table
+    assert "SALES.CORE.TBL_CUSTOMER.EMAIL" in [i["id"] for i in found] and all("email" in i["id"].lower() for i in found)
+    assert "ACCESS_HISTORY" in two["log_sql"] and "('SALES.CORE.TBL_CUSTOMER')" in two["log_sql"]  # the query log text
+    fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default
+    assert fold["between"] == dict(n=4, shown=False) and [x["label"] for x in fold["graph"]["lanes"]] == ["Picked", "Between +2", "Picked"]
+    assert fold["relations"] == [dict(src="SALES.PIPELINE.STG_LANDING", dst="SALES.MART.VW_CUSTOMER", steps=4)]
     two = "SALES.CORE.TBL_CUSTOMER.EMAIL,SALES.CORE.TBL_CUSTOMER.PHONE"
     cc = js(f"/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER&cols={two}")
     assert [x["k"] for x in cc["picks"]] == [1, 2] and {r["k"] for r in cc["rows"]} == {1, 2}

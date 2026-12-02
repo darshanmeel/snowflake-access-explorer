@@ -36,9 +36,9 @@ sequenceDiagram
 1. `risk(bad, text, n, to, cols, rows)` makes one line with a link and, when it has items, a `table` of the first `RISK_ROWS` (10) rows with the total; `ranked()` puts `bad` lines first and keeps the built order within a tone — server.py:1768-1794.
 2. Person or role (`subject_risks`, cached): is an admin role, holds admin roles (shortest path per admin role), account privileges not from PUBLIC, reads sensitive objects unmasked, rule findings, default role is admin, dormant or disabled with roles, very broad access, secondary roles ALL — server.py:1815-1870.
 3. Object (`object_risks`, cached): readers and writers from the grants (people without USAGE on its database or schema left out), without the Who has access walk, so Can they? stays fast — server.py:1873-1915.
-4. Pages: Access (Can do, folded) — server.py:1744; What they see (the same lines, quiet) — server.py:3157, web/src/pages/See.tsx:77; Role — server.py:2271; Who has access (object) — server.py:2687; Can they? (both, each line prefixed with its name) — server.py:2939.
+4. Pages: Access (Can do, folded) — server.py:1744; What they see (the same lines, quiet) — server.py:3328, web/src/pages/See.tsx:77; Role — server.py:2271; Who has access (object) — server.py:2858; Can they? (both, each line prefixed with its name) — server.py:3110.
 5. UI: `Risks` wraps `RiskStrip` (quiet: no "No risks found" line, used on Can they?) — web/src/pages/common.tsx:68-72; `RiskStrip` shows the top 3, the rest behind "+N more"; a line with a table opens it in place (one at a time), "+N more" under it and Open all go to the link's page — web/src/components/kit.tsx:192-226.
 
 ## Tests
-- `test_risks`: the strip on Access Overview, Role paths, Who has access and Can they? — test_server.py:2079.
+- `test_risks`: the strip on Access Overview, Role paths, Who has access and Can they? — test_server.py:2101.
 - `web/src/pages/homedata.test.ts`, `web/src/pages/homeview.test.tsx`, `web/src/components/risks.test.tsx`: headline, figures, dots, actions, takeaways, the Home view and the strip.

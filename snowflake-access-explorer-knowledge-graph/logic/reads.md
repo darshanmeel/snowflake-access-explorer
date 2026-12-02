@@ -5,9 +5,9 @@ Every source is read from ACCOUNT_USAGE first, then INFORMATION_SCHEMA or SHOW w
 
 ```mermaid
 flowchart TD
-  P["probe: SELECT 1 FROM ACCOUNT_USAGE.view<br/>access.py:1399-1409"] -->|ok or timed out| AU["full ACCOUNT_USAGE read"]
+  P["probe: SELECT 1 FROM ACCOUNT_USAGE.view<br/>access.py:1410-1420"] -->|ok or timed out| AU["full ACCOUNT_USAGE read"]
   P -->|refused| FB["fallback: SHOW / INFORMATION_SCHEMA"]
-  P -->|lost / 606| STOP["load stops with the message<br/>access.py:1404-1406"]
+  P -->|lost / 606| STOP["load stops with the message<br/>access.py:1415-1417"]
   AU -->|ok| OK[source ACCOUNT_USAGE]
   AU -->|refused| FB
   AU -->|timed out| TO["Direct: UNAVAILABLE + note<br/>procedure: run fails"]
@@ -15,61 +15,61 @@ flowchart TD
   FB -->|refused| UN[UNAVAILABLE + note]
 ```
 
-## Fallback order per source (Direct mode `live()`, `access.py:1347-1815`)
-- One wave probes every view (`GRANTS_TO_ROLES`, `GRANTS_TO_USERS`, `USERS`, `QUERY_HISTORY`, `TAG_REFERENCES`, `POLICY_REFERENCES`, `DATABASES`, plus `ACCESS_HISTORY`, `SESSIONS` with `ACTIVITY=1`); a refused probe's reason goes to the load log (`access.py:1399-1414`).
-- Grants and user roles: ACCOUNT_USAGE, else `SHOW ROLES` + `SHOW GRANTS TO ROLE` / `SHOW GRANTS OF ROLE` per role (`access.py:1511-1565`).
-- Users: ACCOUNT_USAGE, else `SHOW USERS` (`access.py:1596-1618`).
-- Query history (usage): ACCOUNT_USAGE (30 days), else `INFORMATION_SCHEMA.QUERY_HISTORY` on the current database or any visible one (`info_schema`, first 5 tried), else UNAVAILABLE (`access.py:1620-1633`). The INFORMATION_SCHEMA read is `week()`: 7 windows of one statement over its whole reach, 167 h back (a 7-day start is refused), each call capped at 10,000 queries (`access.py:848-865`).
-- Tags and policies: ACCOUNT_USAGE, else INFORMATION_SCHEMA table functions per table / view, up to `TAG_FALLBACK_MAX` (300) objects, the rest named in the note (`access.py:1047`, `access.py:1635-1689`).
-- Streams: `ACCOUNT_USAGE.STREAMS` when the grants came from ACCOUNT_USAGE, else `SHOW STREAMS IN ACCOUNT` with a note that SHOW lists only what this role sees (`access.py:1050-1051`, `access.py:1768-1781`; procedure `sql/1_setup.sql:745-765`).
+## Fallback order per source (Direct mode `live()`, `access.py:1358-1826`)
+- One wave probes every view (`GRANTS_TO_ROLES`, `GRANTS_TO_USERS`, `USERS`, `QUERY_HISTORY`, `TAG_REFERENCES`, `POLICY_REFERENCES`, `DATABASES`, plus `ACCESS_HISTORY`, `SESSIONS` with `ACTIVITY=1`); a refused probe's reason goes to the load log (`access.py:1410-1425`).
+- Grants and user roles: ACCOUNT_USAGE, else `SHOW ROLES` + `SHOW GRANTS TO ROLE` / `SHOW GRANTS OF ROLE` per role (`access.py:1522-1576`).
+- Users: ACCOUNT_USAGE, else `SHOW USERS` (`access.py:1607-1629`).
+- Query history (usage): ACCOUNT_USAGE (30 days), else `INFORMATION_SCHEMA.QUERY_HISTORY` on the current database or any visible one (`info_schema`, first 5 tried), else UNAVAILABLE (`access.py:1631-1644`). The INFORMATION_SCHEMA read is `week()`: 7 windows of one statement over its whole reach, 167 h back (a 7-day start is refused), each call capped at 10,000 queries (`access.py:859-876`).
+- Tags and policies: ACCOUNT_USAGE, else INFORMATION_SCHEMA table functions per table / view, up to `TAG_FALLBACK_MAX` (300) objects, the rest named in the note (`access.py:1058`, `access.py:1646-1700`).
+- Streams: `ACCOUNT_USAGE.STREAMS` when the grants came from ACCOUNT_USAGE, else `SHOW STREAMS IN ACCOUNT` with a note that SHOW lists only what this role sees (`access.py:1061-1062`, `access.py:1779-1792`; procedure `sql/1_setup.sql:746-766`).
 - Server notes: INFORMATION_SCHEMA usage is "Query history: 7 days only"; grants UNAVAILABLE is "Grants unread", shown empty (`server.py:602-610`).
 
 ## Database list, schema list, object inventory
-Every list tries ACCOUNT_USAGE, then INFORMATION_SCHEMA, then SHOW; Direct mode and `SP_ACCESS_SNAPSHOT` share the same functions (`sql/1_setup.sql:958-1073`), the procedure keeps the database list once per run (`DBS`, `sql/1_setup.sql:274`, `374-377`), `P_SOURCE = SHOW` skips ACCOUNT_USAGE (`au_of`, `sql/1_setup.sql:420-421`).
+Every list tries ACCOUNT_USAGE, then INFORMATION_SCHEMA, then SHOW; Direct mode and `SP_ACCESS_SNAPSHOT` share the same functions (`sql/1_setup.sql:959-1074`), the procedure keeps the database list once per run (`DBS`, `sql/1_setup.sql:275`, `374-377`), `P_SOURCE = SHOW` skips ACCOUNT_USAGE (`au_of`, `sql/1_setup.sql:421-422`).
 
 ```mermaid
 flowchart LR
-  DL["database_list<br/>access.py:1230-1250"] --> SL["schema_list<br/>access.py:1313-1345"]
-  DL --> IR["inventory_read<br/>access.py:1259-1310"]
-  SL --> FG["SHOW FUTURE GRANTS<br/>access.py:1568-1593"]
-  IR --> OR["inventory_rows: OWNERSHIP rows<br/>access.py:1141-1162"]
+  DL["database_list<br/>access.py:1241-1261"] --> SL["schema_list<br/>access.py:1324-1356"]
+  DL --> IR["inventory_read<br/>access.py:1270-1321"]
+  SL --> FG["SHOW FUTURE GRANTS<br/>access.py:1579-1604"]
+  IR --> OR["inventory_rows: OWNERSHIP rows<br/>access.py:1152-1173"]
   OR --> G[("GRANT / TBL_ACCESS_GRANT")]
 ```
 
-- `database_list`: `ACCOUNT_USAGE.DATABASES` (lags up to 3 h), else `INFORMATION_SCHEMA.DATABASES` from the first of up to 5 home databases that answers (current, granted, `SNOWFLAKE`), else `SHOW DATABASES`, else UNAVAILABLE with each reason (`access.py:1230-1250`, home list `access.py:1496-1504`).
-- `schema_list`: standard databases only (no shares, no applications: `standard()`, `access.py:1226-1227`); `ACCOUNT_USAGE.SCHEMATA` (lags up to 2 h), else `INFORMATION_SCHEMA.SCHEMATA` per database (skipped when the database list came from SHOW), else `SHOW SCHEMAS IN DATABASE`; a database this role cannot see is left out without a note (`unseen()`, `access.py:1220-1223`, `1188-1220`).
-- `inventory_sql`: 20 kinds, each with its ACCOUNT_USAGE view (`DELETED IS NULL`), INFORMATION_SCHEMA view and `SHOW ... IN ACCOUNT` where one exists; Streamlit apps, notebooks, alerts and warehouses only by SHOW (`access.py:1061-1127`).
-- `inventory_read`: per kind the first level that answers; INFORMATION_SCHEMA once per standard database (a refused database skips only itself, one this role cannot see silently); SHOW drops temporary tables and names Iceberg, hybrid and materialized kinds (`show_kind`, `access.py:1253-1256`). The note lists the kinds no level read and those read with a fallback, first 20 each; nothing else (`access.py:1259-1310`).
-- `inventory_rows`: one `OWNERSHIP` row per object whose ownership the grant read lacks (named `DB.SCHEMA.NAME`, unquoted; an already granted object keeps its kind; owner a role, a database role as `DB.ROLE`, or none) (`access.py:1130-1162`). Direct mode appends them (`access.py:1792-1813`); the procedure writes them to `TBL_ACCESS_GRANT` (`objects()`, `sql/1_setup.sql:1075-1119`). An object with no owner role is listed with no holder (`tidy` `access.py:2242-2243`, `build` `access.py:2097-2099`).
-- My access reads only the kinds with no ACCOUNT_USAGE view, by SHOW, and keeps what one of the user's roles owns (`access.py:956-970`).
-- One type spelling: `spell()` turns `EXTERNAL_TABLE` into `EXTERNAL TABLE`, role links keep theirs; `tidy()` respells every grant row, the procedure writes the inventory rows spelled (`access.py:2197-2200`, `1983-1984`; `sql/1_setup.sql:363-364`, `963`).
-- Streamlit apps: grants on them come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants`, `access.py:1165-1192`; GRANTS_TO_ROLES may miss them), and where each runs from `DESCRIBE STREAMLIT` (`app_info`, `access.py:1195-1217`). The same text is in the procedure (`sql/1_setup.sql:893-945`, steps `app_grants_step` / `apps` `sql/1_setup.sql:1095-1119`) and Direct mode (`access.py:1801-1811`); a refused app is a note, all refused -> UNAVAILABLE; a grant to a user or application is only counted per app in the note.
+- `database_list`: `ACCOUNT_USAGE.DATABASES` (lags up to 3 h), else `INFORMATION_SCHEMA.DATABASES` from the first of up to 5 home databases that answers (current, granted, `SNOWFLAKE`), else `SHOW DATABASES`, else UNAVAILABLE with each reason (`access.py:1241-1261`, home list `access.py:1507-1515`).
+- `schema_list`: standard databases only (no shares, no applications: `standard()`, `access.py:1237-1238`); `ACCOUNT_USAGE.SCHEMATA` (lags up to 2 h), else `INFORMATION_SCHEMA.SCHEMATA` per database (skipped when the database list came from SHOW), else `SHOW SCHEMAS IN DATABASE`; a database this role cannot see is left out without a note (`unseen()`, `access.py:1231-1234`, `1188-1220`).
+- `inventory_sql`: 20 kinds, each with its ACCOUNT_USAGE view (`DELETED IS NULL`), INFORMATION_SCHEMA view and `SHOW ... IN ACCOUNT` where one exists; Streamlit apps, notebooks, alerts and warehouses only by SHOW (`access.py:1072-1138`).
+- `inventory_read`: per kind the first level that answers; INFORMATION_SCHEMA once per standard database (a refused database skips only itself, one this role cannot see silently); SHOW drops temporary tables and names Iceberg, hybrid and materialized kinds (`show_kind`, `access.py:1264-1267`). The note lists the kinds no level read and those read with a fallback, first 20 each; nothing else (`access.py:1270-1321`).
+- `inventory_rows`: one `OWNERSHIP` row per object whose ownership the grant read lacks (named `DB.SCHEMA.NAME`, unquoted; an already granted object keeps its kind; owner a role, a database role as `DB.ROLE`, or none) (`access.py:1141-1173`). Direct mode appends them (`access.py:1803-1824`); the procedure writes them to `TBL_ACCESS_GRANT` (`objects()`, `sql/1_setup.sql:1076-1120`). An object with no owner role is listed with no holder (`tidy` `access.py:2272-2273`, `build` `access.py:2115-2117`).
+- My access reads only the kinds with no ACCOUNT_USAGE view, by SHOW, and keeps what one of the user's roles owns (`access.py:967-981`).
+- One type spelling: `spell()` turns `EXTERNAL_TABLE` into `EXTERNAL TABLE`, role links keep theirs; `tidy()` respells every grant row, the procedure writes the inventory rows spelled (`access.py:2227-2230`, `1983-1984`; `sql/1_setup.sql:364-365`, `963`).
+- Streamlit apps: grants on them come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants`, `access.py:1176-1203`; GRANTS_TO_ROLES may miss them), and where each runs from `DESCRIBE STREAMLIT` (`app_info`, `access.py:1206-1228`). The same text is in the procedure (`sql/1_setup.sql:894-946`, steps `app_grants_step` / `apps` `sql/1_setup.sql:1096-1120`) and Direct mode (`access.py:1812-1822`); a refused app is a note, all refused -> UNAVAILABLE; a grant to a user or application is only counted per app in the note.
 
-## My access (`mine()`, `access.py:868-1037`)
-- ACCOUNT_USAGE grants of the user's roles, roles granted to the user, and the user row in one wave (`access.py:894-908`); SHOW GRANTS TO ROLE per role only when `GRANTS_TO_ROLES` fails (`access.py:912`, `877-878`, `902`).
-- Usage: ACCOUNT_USAGE `QUERY_HISTORY` (30 days), else `INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER` through `week()`, else UNAVAILABLE with both reasons (`access.py:1018-1029`).
-- Streamlit app grants: `app_grants` over the apps SHOW lists (owned or not) and those the grants name; kept for the user's roles and PUBLIC (`access.py:968-980`).
+## My access (`mine()`, `access.py:879-1048`)
+- ACCOUNT_USAGE grants of the user's roles, roles granted to the user, and the user row in one wave (`access.py:905-919`); SHOW GRANTS TO ROLE per role only when `GRANTS_TO_ROLES` fails (`access.py:923`, `877-878`, `902`).
+- Usage: ACCOUNT_USAGE `QUERY_HISTORY` (30 days), else `INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER` through `week()`, else UNAVAILABLE with both reasons (`access.py:1029-1040`).
+- Streamlit app grants: `app_grants` over the apps SHOW lists (owned or not) and those the grants name; kept for the user's roles and PUBLIC (`access.py:979-991`).
 
 ## Snapshot procedure (`SP_ACCESS_SNAPSHOT`, `P_SOURCE = AUTO`)
-- `fallback(session, view, mode)`: SHOW forced by `P_SOURCE = SHOW`; a refused probe gives the reason, `ACCOUNT_USAGE` mode raises (`sql/1_setup.sql:395-407`).
-- `grants()`, `future()`, `users()`, `usage()`, `streams()`, `objects()` follow the same order as `live()`; usage uses the same 7 windows (`sql/1_setup.sql:430-505`, `456-502`, `503-528`, `530-561`, `695-711`, `949-966`).
+- `fallback(session, view, mode)`: SHOW forced by `P_SOURCE = SHOW`; a refused probe gives the reason, `ACCOUNT_USAGE` mode raises (`sql/1_setup.sql:396-408`).
+- `grants()`, `future()`, `users()`, `usage()`, `streams()`, `objects()` follow the same order as `live()`; usage uses the same 7 windows (`sql/1_setup.sql:431-506`, `456-502`, `503-528`, `530-561`, `695-711`, `949-966`).
 
 ## Timeouts: busy, not unreadable
-- `slow(e)` = `TimeoutError` or `timed_out(e)` (error 000630, "reached its statement or warehouse timeout") (`access.py:687-695`).
-- A probe that timed out counts as readable: the full read is tried, not the fallback (`access.py:1407-1409`; procedure `sql/1_setup.sql:405-406`).
-- A full ACCOUNT_USAGE read that timed out: Direct mode notes the source UNAVAILABLE, since SHOW would be slower still (`access.py:1519-1520`, `1473-1474`); the procedure fails the run (`sql/1_setup.sql:452-454`, `514-515`).
-- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:492`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:4478-4481`).
-- Message: `timeout_hint()` says how long it ran and whether the app's `STATEMENT_TIMEOUT` or a warehouse / account limit stopped it (`access.py:698-708`; [business_rule:statement_timeout](rules.md)).
+- `slow(e)` = `TimeoutError` or `timed_out(e)` (error 000630, "reached its statement or warehouse timeout") (`access.py:698-706`).
+- A probe that timed out counts as readable: the full read is tried, not the fallback (`access.py:1418-1420`; procedure `sql/1_setup.sql:406-407`).
+- A full ACCOUNT_USAGE read that timed out: Direct mode notes the source UNAVAILABLE, since SHOW would be slower still (`access.py:1530-1531`, `1473-1474`); the procedure fails the run (`sql/1_setup.sql:453-455`, `514-515`).
+- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:492`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:4660-4663`).
+- Message: `timeout_hint()` says how long it ran and whether the app's `STATEMENT_TIMEOUT` or a warehouse / account limit stopped it (`access.py:709-719`; [business_rule:statement_timeout](rules.md)).
 
 ## Lost session or no warehouse
-- `lost(e)`: connection errors, `OperationalError` / `InterfaceError`, errno 606 (no warehouse: every SELECT fails, SHOW still works) or 390111 / 390112 / 390114 (marked "to verify" in the code) (`access.py:679-684`).
-- `live()` and `mine()` raise it after the probe wave instead of minutes of SHOW fallbacks (`access.py:1404-1406`, `856-858`); a part is never kept for it (`cache.py:482-483`).
-- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:241`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:810-828`).
+- `lost(e)`: connection errors, `OperationalError` / `InterfaceError`, errno 606 (no warehouse: every SELECT fails, SHOW still works) or 390111 / 390112 / 390114 (marked "to verify" in the code) (`access.py:690-695`).
+- `live()` and `mine()` raise it after the probe wave instead of minutes of SHOW fallbacks (`access.py:1415-1417`, `856-858`); a part is never kept for it (`cache.py:482-483`).
+- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:241`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:832-850`).
 
 ## Paging (server)
-- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:3515-3521`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2473`, `3348-3348`, `3192`).
+- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:3686-3692`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2473`, `3348-3348`, `3192`).
 - `paged(p, rows)`: `offset=` / `limit=` (`PAGE`, at most 1000) for Privileges (`privs`), Access, Held by and Grantees (`server.py:1468-1472`, used at `1288`, `1453`, `1669`, `1897-1900`).
 - `PAGE = 50` (`server.py:79`): the default page size of both `paged()` and `window()`.
-- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:3628`, `3506`, `3544`).
-- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:3969`, `3770`).
-- Tests: `test_paged` (`test_server.py:103-186`), `test_rules_paged` (`test_server.py:1165-1194`), `test_big_lanes` (`test_server.py:242-284`).
+- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:3799`, `3506`, `3544`).
+- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:4140`, `3770`).
+- Tests: `test_paged` (`test_server.py:103-208`), `test_rules_paged` (`test_server.py:1187-1216`), `test_big_lanes` (`test_server.py:264-306`).

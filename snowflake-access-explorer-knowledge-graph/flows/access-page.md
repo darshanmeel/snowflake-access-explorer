@@ -29,6 +29,6 @@ flowchart TD
 8. Activity tab: `ActivityTab what=user|role` ([activity-tab.md](activity-tab.md)); History: `ChangeFeed subject=` ([what-changed.md](what-changed.md)) — web/src/pages/Access.tsx:177-178.
 
 ## Tests
-- `test_access_type`: the object type filter and the types present with counts — test_server.py:305.
-- `test_access_home`: one row per object at its highest level, counted once — test_server.py:1013.
-- `test_risks`: the risk strip on the Access page — test_server.py:2079.
+- `test_access_type`: the object type filter and the types present with counts — test_server.py:327.
+- `test_access_home`: one row per object at its highest level, counted once — test_server.py:1035.
+- `test_risks`: the risk strip on the Access page — test_server.py:2101.

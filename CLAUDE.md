@@ -75,7 +75,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
 - `access_queries/` is standalone raw-ACCOUNT_USAGE SQL (files, `functions.sql`, `access_examples.ipynb` built by `make_notebook.py`), kept equal to `access.py` by `access_queries/test_queries.py`. Change a query file, then `functions.sql`, then rerun `make_notebook.py`.
 - Simple and minimal: plain functions, no classes. Python: standard library + streamlit + pandas
   + snowflake-connector-python + duckdb, plus fastapi + uvicorn for the local web version only.
-  Web: React + TypeScript + Vite, @xyflow/react + elkjs for graphs; nothing else without asking.
+  Web: React + TypeScript + Vite, @xyflow/react + @dagrejs/dagre (MIT) for graphs; nothing else without asking.
 - App: `access.py` (fake data, snapshot loader, graph walks, rule checks; no Streamlit import, testable, `test_access.py`),
   `ui.py` (only what `server.py` sends: TOKENS and node styles, HELP, TYPE_ICON, PCLASS, psort; no data logic) and
   `app.py` (page setup, runs `st_react.app`).
@@ -92,7 +92,7 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
 - Depth = roles from the start to the grant holder, holder included, the same on every page; graph lanes by shortest depth.
 - Big accounts: `graph_input()` rolls objects up to schema / database nodes over `MAX_OBJECTS` (12, a lane's boxes); tables list every object.
   Over 30 role boxes or 6 role lanes, `summary()` draws granted roles -> one fold box each -> grant holders -> groups (`?full=1`: all).
-- Graphs: the React graph in `web/src/components/` (@xyflow/react + elkjs loaded on first use, one lane per depth, nodes are links;
+- Graphs: the React graph in `web/src/components/` (@xyflow/react + dagre loaded on first use, one lane per depth, nodes are links;
   opens fitted up to 6 lanes, else centred on the selected box; keyboard and touch work). Node styles from `ui.TOKENS`:
   user = pill, functional = blue, technical = coffee, group role = dashed amber, database role = dashed grey-blue, object = grey,
   admin role / account privilege = red. Put the legend next to each graph. Lineage graphs: boxes filled by object type

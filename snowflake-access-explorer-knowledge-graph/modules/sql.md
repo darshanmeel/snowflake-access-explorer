@@ -23,11 +23,11 @@ flowchart LR
 | `DEV_ROLE` | Creates / owns tables and procedure; procedure reads with its rights | settings.sql:10-11 |
 | `APP_ROLE` | SELECT on the snapshot tables only | settings.sql:12-13 |
 | `HERE` | Repo path for PUT (SnowSQL only; run_sql.py fills it, run_sql.py:20) | settings.sql:14-15 |
-| `STREAMLIT_APP` | Name of the app inside Snowflake, default `ST_ACCESS_EXPLORER`: 4_streamlit, 3_cleanup, both verify files, `APP_ST` in the procedure (sql/1_setup.sql:261) | settings.sql:16-17 |
-| `QUERY_TAG` | Local app's query tag, default `access-explorer`: `QUERY_TAG` in the procedure (sql/1_setup.sql:260) | settings.sql:18-19 |
-| `STATEMENT_TIMEOUT` | Seconds each procedure statement may run (default 300, 0 = Snowflake's own): `TIMEOUT` / `TIMED` (sql/1_setup.sql:262, 217) | settings.sql:20-21 |
-| `WORKERS` | Heavy INSERT ... SELECT jobs of the procedure at once (default 3): `later()` (sql/1_setup.sql:263) | settings.sql:22-23 |
-| `ACTIVITY` | `0` = the procedure reads no ACCESS_HISTORY (object use, activity SKIPPED): `READ_ACTIVITY` (sql/1_setup.sql:264, 1182) | settings.sql:24-25 |
+| `STREAMLIT_APP` | Name of the app inside Snowflake, default `ST_ACCESS_EXPLORER`: 4_streamlit, 3_cleanup, both verify files, `APP_ST` in the procedure (sql/1_setup.sql:262) | settings.sql:16-17 |
+| `QUERY_TAG` | Local app's query tag, default `access-explorer`: `QUERY_TAG` in the procedure (sql/1_setup.sql:261) | settings.sql:18-19 |
+| `STATEMENT_TIMEOUT` | Seconds each procedure statement may run (default 300, 0 = Snowflake's own): `TIMEOUT` / `TIMED` (sql/1_setup.sql:263, 217) | settings.sql:20-21 |
+| `WORKERS` | Heavy INSERT ... SELECT jobs of the procedure at once (default 3): `later()` (sql/1_setup.sql:264) | settings.sql:22-23 |
+| `ACTIVITY` | `0` = the procedure reads no ACCESS_HISTORY (object use, activity SKIPPED): `READ_ACTIVITY` (sql/1_setup.sql:265, 1182) | settings.sql:24-25 |
 
 - `run_sql.py` reads `!define` lines of settings.sql, then settings.local.sql over them (run_sql.py:18-19), refuses quotes, `$` or backslash in `STREAMLIT_APP` / `QUERY_TAG` (run_sql.py:26-28) and unfilled `<...>` values (run_sql.py:32-34). `STATEMENT_TIMEOUT`, `WORKERS` and `ACTIVITY` must be whole numbers (run_sql.py:29-31).
 
@@ -42,19 +42,19 @@ flowchart LR
 | TABLE_ACTIVITY_HOURS, TABLE_ACTIVITY_APP (may fail) | `ALTER TABLE TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS` HOURS VARIANT / APP VARCHAR(2000), for a table made before them | sql/1_setup.sql:125-129 |
 | RETENTION_GRANT ... RETENTION_ACTIVITY (may fail) | `ALTER TABLE ... SET DATA_RETENTION_TIME_IN_DAYS = 0` on each data table (also in each CREATE): no Time Travel copies of rows every run deletes | sql/1_setup.sql:169-194 |
 | TABLE_FINDING | findings table for SP_ACCESS_FINDINGS | sql/1_setup.sql:205 |
-| PROCEDURE | `SP_ACCESS_SNAPSHOT(P_SOURCE DEFAULT 'AUTO')`, Python 3.11, EXECUTE AS OWNER | sql/1_setup.sql:218-1460 |
-| FUNCTION_ACCESS_OF (may fail) | `TF_ACCESS_OF(NAME, MAX_DEPTH)` | sql/1_setup.sql:1476-1535 |
-| FUNCTION_WHO_CAN (may fail) | `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)`: `HELD` = grants on the object, one walk up per holder role (sql/1_setup.sql:1560-1579) | sql/1_setup.sql:1537-1581 |
-| FUNCTION_CAN (may fail) | `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)`: its own body, the TF_ACCESS_OF walk with the object / privilege filter in the grant join (sql/1_setup.sql:1589, 1398-1443) | sql/1_setup.sql:1583-1669 |
-| STAGE_CODE, PUT_CODE | code stage + PUT access.py | sql/1_setup.sql:1671, 1450 |
-| PROCEDURE_FINDINGS | `SP_ACCESS_FINDINGS(P_SETTINGS)` runs access.py | sql/1_setup.sql:1678-1740 |
-| GRANT_*_APP (may fail) | USAGE on db / schema / warehouse, SELECT on each table, USAGE on TFs and procedure to `&APP_ROLE` | sql/1_setup.sql:1743-1805 |
+| PROCEDURE | `SP_ACCESS_SNAPSHOT(P_SOURCE DEFAULT 'AUTO')`, Python 3.11, EXECUTE AS OWNER | sql/1_setup.sql:218-1462 |
+| FUNCTION_ACCESS_OF (may fail) | `TF_ACCESS_OF(NAME, MAX_DEPTH)` | sql/1_setup.sql:1478-1537 |
+| FUNCTION_WHO_CAN (may fail) | `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)`: `HELD` = grants on the object, one walk up per holder role (sql/1_setup.sql:1562-1581) | sql/1_setup.sql:1539-1583 |
+| FUNCTION_CAN (may fail) | `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)`: its own body, the TF_ACCESS_OF walk with the object / privilege filter in the grant join (sql/1_setup.sql:1591, 1398-1443) | sql/1_setup.sql:1585-1671 |
+| STAGE_CODE, PUT_CODE | code stage + PUT access.py | sql/1_setup.sql:1673, 1450 |
+| PROCEDURE_FINDINGS | `SP_ACCESS_FINDINGS(P_SETTINGS)` runs access.py | sql/1_setup.sql:1680-1742 |
+| GRANT_*_APP (may fail) | USAGE on db / schema / warehouse, SELECT on each table, USAGE on TFs and procedure to `&APP_ROLE` | sql/1_setup.sql:1745-1807 |
 
 ### SP_ACCESS_SNAPSHOT internals
 
 ```mermaid
 flowchart TD
-  RUN[run session, p_source<br/>sql/1_setup.sql:1366] --> AO[async_ok 226<br/>ASYNC on / off]
+  RUN[run session, p_source<br/>sql/1_setup.sql:1368] --> AO[async_ok 226<br/>ASYNC on / off]
   RUN --> H[history 834<br/>ACCESS_HISTORY probed once, started first]
   H --> OU[object_use 711<br/>weeks but the last two copied]
   H --> AC[activity 785<br/>days but the last copied]
@@ -74,23 +74,23 @@ flowchart TD
   RUN --> SV[save 355 -> TBL_ACCESS_* with RUN_ID]
 ```
 
-- Every statement carries `**TIMED` = `statement_params` `STATEMENT_TIMEOUT_IN_SECONDS` (no `ALTER SESSION`, refused in an owner's-rights procedure); a timeout that fails the run names its step (`step`) and how to raise the limit (`first_line`) — sql/1_setup.sql:265-267, sql/1_setup.sql:383-392, sql/1_setup.sql:1392-1436.
+- Every statement carries `**TIMED` = `statement_params` `STATEMENT_TIMEOUT_IN_SECONDS` (no `ALTER SESSION`, refused in an owner's-rights procedure); a timeout that fails the run names its step (`step`) and how to raise the limit (`first_line`) — sql/1_setup.sql:266-268, sql/1_setup.sql:384-393, sql/1_setup.sql:1394-1438.
 
-- Rows carry `RUN_ID`; the app reads only the last OK run (sql/1_setup.sql:230, access.py:600-610).
-- `grants()` SHOW path: per role both `SHOW GRANTS TO ROLE` and `SHOW GRANTS OF ROLE` are read before either is kept, so a role refused half-way is skipped whole (listed in NOTES), never kept without its holders (sql/1_setup.sql:459-472).
-- `fallback()`: a probe that times out is a busy warehouse, not an unreadable view, so the full ACCOUNT_USAGE read is still tried (sql/1_setup.sql:405-406). `grants()` / `users()`: ACCOUNT_USAGE refused in full -> this run's rows deleted and the SHOW path; refused with `P_SOURCE=ACCOUNT_USAGE`, or timed out, raises (the run fails: SHOW is slower still) (sql/1_setup.sql:453, sql/1_setup.sql:564); a refused `SHOW ROLES` / `SHOW DATABASES` gives no rows and a note; a refused `SHOW USERS` -> UNAVAILABLE; rows without a name or privilege left out with a count in the note, as `access.tidy` does (sql/1_setup.sql:452-463, sql/1_setup.sql:495-501, sql/1_setup.sql:563-571).
-- `future()` SHOW path: each place (database or schema) is tried on its own; a refused place skips only itself, one note per database, as `access.live` does; rows without grantee, name, privilege or grant_on are left out and counted in the note (sql/1_setup.sql:506-547).
-- `usage()`: the ACCOUNT_USAGE `QUERY_HISTORY` insert is extra; when it fails its rows are deleted and the dataset is `UNAVAILABLE` with the reason, the run stays OK (sql/1_setup.sql:598-601); ACCOUNT_USAGE not readable -> INFORMATION_SCHEMA.QUERY_HISTORY in 7 windows over 167 h, as `access.week` (sql/1_setup.sql:602-611); test `test_usage_extra` (test_sql.py:695).
-- `run()`: busy guard after the insert (earliest RUNNING run of the last hour goes on, others SKIPPED, sql/1_setup.sql:1371-1379); an OK run keeps the rows of a run RUNNING for under a day (sql/1_setup.sql:1453-1458). `test_run_overlap` (test_sql.py:641).
-- `app_grants_step()` / `apps()` (sql/1_setup.sql:1095-1119, called sql/1_setup.sql:1419-1421): grants on Streamlit apps per app (`app_grants`, sql/1_setup.sql:893-920) added to TBL_ACCESS_GRANT, and where each app runs (`app_info`, sql/1_setup.sql:923-945) into TBL_ACCESS_APP; an error is UNAVAILABLE, the run stays OK. Same text as `access.app_grants` / `access.app_info` (`test_apps`, test_sql.py:558).
-- `SP_ACCESS_FINDINGS` keeps only the last run: `DELETE FROM` the findings table inside the transaction (sql/1_setup.sql:1727).
-- `activity()`: reads only the days the last OK run lacks (its rows older than the day before its last day are copied), then `activity_sql(since)` (same text as `access.activity_sql`); not readable -> UNAVAILABLE, the run stays OK; SESSIONS not readable -> no client (sql/1_setup.sql:1228-1306, sql/1_setup.sql:1175-1226); rows per UTC day with `HOURS` (queries per UTC hour) and `APP` (Streamlit app from the QUERY_TAG), both copied forward (sql/1_setup.sql:1242). Settings `ACTIVITY_DAYS`, `QUERY_TAG` (sql/1_setup.sql:259-260); test: test_sql.py:353. Flow: [flows/activity-read.md](../flows/activity-read.md). SESSIONS only from 7 days before `since` (sql/1_setup.sql:1189-1192).
+- Rows carry `RUN_ID`; the app reads only the last OK run (sql/1_setup.sql:230, access.py:611-621).
+- `grants()` SHOW path: per role both `SHOW GRANTS TO ROLE` and `SHOW GRANTS OF ROLE` are read before either is kept, so a role refused half-way is skipped whole (listed in NOTES), never kept without its holders (sql/1_setup.sql:460-473).
+- `fallback()`: a probe that times out is a busy warehouse, not an unreadable view, so the full ACCOUNT_USAGE read is still tried (sql/1_setup.sql:406-407). `grants()` / `users()`: ACCOUNT_USAGE refused in full -> this run's rows deleted and the SHOW path; refused with `P_SOURCE=ACCOUNT_USAGE`, or timed out, raises (the run fails: SHOW is slower still) (sql/1_setup.sql:454, sql/1_setup.sql:565); a refused `SHOW ROLES` / `SHOW DATABASES` gives no rows and a note; a refused `SHOW USERS` -> UNAVAILABLE; rows without a name or privilege left out with a count in the note, as `access.tidy` does (sql/1_setup.sql:453-464, sql/1_setup.sql:496-502, sql/1_setup.sql:564-572).
+- `future()` SHOW path: each place (database or schema) is tried on its own; a refused place skips only itself, one note per database, as `access.live` does; rows without grantee, name, privilege or grant_on are left out and counted in the note (sql/1_setup.sql:507-548).
+- `usage()`: the ACCOUNT_USAGE `QUERY_HISTORY` insert is extra; when it fails its rows are deleted and the dataset is `UNAVAILABLE` with the reason, the run stays OK (sql/1_setup.sql:599-602); ACCOUNT_USAGE not readable -> INFORMATION_SCHEMA.QUERY_HISTORY in 7 windows over 167 h, as `access.week` (sql/1_setup.sql:603-612); test `test_usage_extra` (test_sql.py:695).
+- `run()`: busy guard after the insert (earliest RUNNING run of the last hour goes on, others SKIPPED, sql/1_setup.sql:1373-1381); an OK run keeps the rows of a run RUNNING for under a day (sql/1_setup.sql:1455-1460). `test_run_overlap` (test_sql.py:641).
+- `app_grants_step()` / `apps()` (sql/1_setup.sql:1096-1120, called sql/1_setup.sql:1421-1423): grants on Streamlit apps per app (`app_grants`, sql/1_setup.sql:894-921) added to TBL_ACCESS_GRANT, and where each app runs (`app_info`, sql/1_setup.sql:924-946) into TBL_ACCESS_APP; an error is UNAVAILABLE, the run stays OK. Same text as `access.app_grants` / `access.app_info` (`test_apps`, test_sql.py:558).
+- `SP_ACCESS_FINDINGS` keeps only the last run: `DELETE FROM` the findings table inside the transaction (sql/1_setup.sql:1729).
+- `activity()`: reads only the days the last OK run lacks (its rows older than the day before its last day are copied), then `activity_sql(since)` (same text as `access.activity_sql`); not readable -> UNAVAILABLE, the run stays OK; SESSIONS not readable -> no client (sql/1_setup.sql:1229-1308, sql/1_setup.sql:1176-1227); rows per UTC day with `HOURS` (queries per UTC hour) and `APP` (Streamlit app from the QUERY_TAG), both copied forward (sql/1_setup.sql:1243). Settings `ACTIVITY_DAYS`, `QUERY_TAG` (sql/1_setup.sql:259-261); test: test_sql.py:353. Flow: [flows/activity-read.md](../flows/activity-read.md). SESSIONS only from 7 days before `since` (sql/1_setup.sql:1190-1193).
 - Helpers: `low` 236, `rows` 240, `one` 267, `ready` 274, `ident` 308, `clean` 312, `timed_out` 324, `first_line` 328, `count` 361, `data_objects` 547, `use_sql` 692, `activity_sql` 738, `history_sql` 812 (all sql/1_setup.sql); `use_sql`, `activity_sql` and `history_sql` have the same text as in access.py (test_sql.test_object_use, test_activity, test_history_shared).
 
 ## sql/2_snapshot.sql
 
 - `SNAPSHOT`: `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')` (sql/2_snapshot.sql:11-12). P_SOURCE AUTO / ACCOUNT_USAGE / SHOW (sql/2_snapshot.sql:2-3).
-- The app's "rebuild" sends the same CALL (server.py:4470).
+- The app's "rebuild" sends the same CALL (server.py:4652).
 
 ## sql/3_cleanup.sql
 

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
 import type { Fresh, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { copyText, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { bridge, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { FRESH, TOKENS } from "../components/theme";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
@@ -197,7 +197,7 @@ function ExposedNote({ ln }: { ln: Lineage }) {
 
 /** What the object is built from, down to the base tables, and what is built on it (OBJECT_DEPENDENCIES). */
 type Hop = { object: string; type: string; scope: string; way: "upstream" | "downstream"; level: number; how: string; via: string;
-  queries: string; last: string; roles: string; sensitive: boolean };
+  queries: string; last: string; roles: string; sensitive: boolean; path: string[] }; // path: this object ... the object, in data-flow order
 
 function LineageTab({ ln }: { ln: Lineage }) {
   const c = useApp();
@@ -208,6 +208,10 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const [sc, setSc] = useState(""); // DB.SCHEMA
   const [how, setHow] = useState(""); // "", defined, copied: only hops of that kind are followed
   const [types, setTypes] = useState<string[]>([]); // object types to show (lower case), none: every type
+  const [lines, setLines] = useState<LineMode>("");
+  const [pat, setPat] = useState(""); // name patterns, comma-separated
+  const [patMode, setPatMode] = useState<NameMode>("contains");
+  const [hide, setHide] = useState(false); // filtered: hide the boxes outside the filter and bridge them, instead of fading
   const info = useMemo(() => { // object -> its type, from the trees
     const m = new Map<string, string | null>();
     const walk = (p: LineageNode) => p.children.forEach((x) => { m.set(x.name, x.type); walk(x); });
@@ -217,7 +221,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   // kept: per way, the objects that match the filters, plus those on the way to one (the chain stays whole)
   const kept = useMemo(() => {
     const hit = (n: string, ty: string | null | undefined) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc)
-      && (!types.length || types.includes(ty ? ty.toLowerCase() : "unknown"));
+      && (!types.length || types.includes(ty ? ty.toLowerCase() : "unknown")) && nameMatch(n, pat, patMode);
     const kind = (x: LineageNode) => !how || (how === "defined" ? x.defined : !!x.copy);
     const keep = (p: LineageNode, into: Set<string>): boolean => {
       let any = false;
@@ -233,8 +237,8 @@ function LineageTab({ ln }: { ln: Lineage }) {
     // kept only to join a match to this object: drawn faded
     const path = new Set([...up, ...down].filter((n) => { const x = info.get(n); return !hit(n, x); }));
     return { up, down, hit, path };
-  }, [ln, way, db, sc, how, types, info]);
-  const filtered = !!(way || db || sc || how || types.length);
+  }, [ln, way, db, sc, how, types, info, pat, patMode]);
+  const filtered = !!(way || db || sc || how || types.length || pat.trim());
   const shownGraph = useMemo(() => {
     const g0 = ln.graph;
     if (!g0 || !filtered) return g0;
@@ -256,11 +260,13 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const tab = view || (up + down > 40 ? "levels" : "graph");
   const boxes = !!folded && !!shownGraph && folded.nodes.length < shownGraph.nodes.length;
   const hops: Hop[] = []; // one row per hop: the object, its level before or after this one, and the object it links to
-  const walk = (p: LineageNode, back: boolean, level: number) => p.children.forEach((x) => {
+  const walk = (p: LineageNode, back: boolean, level: number, chain: string[] = [ln.up.name]) => p.children.forEach((x) => {
+    const path = [...chain, x.name];
     hops.push({ object: x.name, type: (x.type ?? "").toLowerCase(), scope: x.name.split(".").slice(0, -1).join("."),
       way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.older ? ["copied"] : x.copy?.types ?? [])].join(" + "),
-      via: p.name, queries: x.copy && !x.copy.older ? String(x.copy.queries) : "", last: x.copy?.last ?? "", roles: x.copy?.roles.join(", ") ?? "", sensitive: x.sensitive });
-    if (!x.cycle && !x.seen) walk(x, back, level + 1);
+      via: p.name, queries: x.copy && !x.copy.older ? String(x.copy.queries) : "", last: x.copy?.last ?? "", roles: x.copy?.roles.join(", ") ?? "", sensitive: x.sensitive,
+      path: back ? [...path].reverse() : path });
+    if (!x.cycle && !x.seen) walk(x, back, level + 1, path);
   });
   walk(ln.up, true, 1);
   walk(ln.down, false, 1);
@@ -289,9 +295,16 @@ function LineageTab({ ln }: { ln: Lineage }) {
       <Controls>
         <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
         <Sel label="How" value={how} onPick={setHow} options={[["", "Defined and copied"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"]]} />
+        <LineModePick value={lines} onPick={setLines} />
         <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
         <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
-        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); setHow(""); setTypes([]); }}>Clear ×</button>}
+        <label className="ae-field"><span>Name (comma-separated)</span>
+          <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. stg_, tmp_" value={pat} onChange={(e) => setPat(e.target.value)} />
+            <select className="ae-input" aria-label="How a name matches" value={patMode} onChange={(e) => setPatMode(e.target.value as NameMode)}>
+              <option value="contains">contains</option><option value="starts">starts with</option><option value="ends">ends with</option><option value="regex">regex</option></select></span></label>
+        {filtered && <label className="ae-field"><span>Others</span><select className="ae-input" value={hide ? "hide" : "fade"} onChange={(e) => setHide(e.target.value === "hide")}>
+          <option value="fade">fade them</option><option value="hide">hide them, bridge the gaps</option></select></label>}
+        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); setHow(""); setTypes([]); setPat(""); }}>Clear ×</button>}
       </Controls>
       <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
         {[...tyN].sort((a, b) => b[1] - a[1]).map(([ty, n]) => (
@@ -299,11 +312,12 @@ function LineageTab({ ln }: { ln: Lineage }) {
         ))}
         {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
       </fieldset>
-      {filtered && tab === "graph" && <p className="ae-muted">Faded boxes are outside the filter: they stay only to join a match to this object.</p>}
+      {filtered && tab === "graph" && <p className="ae-muted">{hide ? "Boxes outside the filter are hidden: a dotted line goes through them." : "Faded boxes are outside the filter: they stay only to join a match to this object."}</p>}
       {tab === "levels" && <Levels rows={rows} fresh={(n) => shownGraph?.nodes.find((x) => x.id === n)?.fresh ?? null} me={ln.up.name} />}
       {tab === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
-        <Graph graph={g} theme={c.theme} legend={false} fade={filtered ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <Graph graph={paint(hide && filtered ? bridge(g, new Set(g.nodes.filter((n) => !kept.path.has(n.id)).map((n) => n.id))) : g, lines)} theme={c.theme} legend={false} fade={filtered && !hide ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
         <details className="ae-muted"><summary>Where this comes from</summary>
           <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days (statement type and roles for the last {ln.act_days}){ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
@@ -319,6 +333,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
           col("s", "Schema", (r: Hop) => r.scope, { wrap: "wrap" }),
           col("h", "How", (r: Hop) => r.how, { wrap: "nowrap" }),
           col("v", "Linked to", (r: Hop) => r.via, { wrap: "wrap", render: (r: Hop) => link(r.via) }),
+          col("p", "Path", (r: Hop) => r.path.join(" > "), { wrap: "wrap", render: (r: Hop) => <PathCell2 path={r.path} /> }),
           col("q", "Queries", (r: Hop) => r.queries, { wrap: "nowrap" }),
           col("l", "Last run", (r: Hop) => r.last, { wrap: "nowrap" }),
           col("r", "Roles", (r: Hop) => r.roles, { wrap: "wrap" })]} />
@@ -326,6 +341,14 @@ function LineageTab({ ln }: { ln: Lineage }) {
       <ColumnLineage ln={ln} />
     </>
   );
+}
+
+/** A lineage path kept short: first … last · n steps; a click shows every step. */
+function PathCell2({ path }: { path: string[] }) {
+  const [open, setOpen] = useState(false);
+  const s = (n: string) => n.split(".").pop();
+  if (path.length <= 2 || open) return <span className="ae-mono ae-small ae-wrap">{path.map(s).join(" → ")}</span>;
+  return <button type="button" className="ae-link ae-mono ae-small" title={path.join(" → ")} onClick={() => setOpen(true)}>{s(path[0])} … {s(path[path.length - 1])} · {path.length - 1} steps</button>;
 }
 
 /** Lineage as bands, one per level (-3 upstream ... +2 downstream): its objects, their type and last load, and what
@@ -369,15 +392,17 @@ function Levels({ rows, fresh, me }: { rows: Hop[]; fresh: (n: string) => Fresh 
 }
 
 /** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
-export function BeforeDrop({ sql, many = false }: { sql: string; many?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function BeforeDrop({ sql, many = false, log }: { sql: string; many?: boolean; log?: string }) {
+  const [open, setOpen] = useState<"" | "gl" | "log">("");
   const [done, setDone] = useState(false);
+  const text = open === "log" ? log ?? "" : sql;
   return (
     <div className="ae-beforedrop" role="note">
       <b>Before you drop or change {many ? "these" : "it"}:</b> this lineage only knows what ran in ACCESS_HISTORY. Check Snowflake's GET_LINEAGE too, with a role that sees every object.
-      {" "}<button type="button" className="ae-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the SQL" : "Show the SQL"}</button>
-      {open && <><pre className="ae-sqlbox-code">{sql}</pre>
-        <button type="button" className="ae-btn" onClick={() => { void copyText(sql).then(() => setDone(true)); }}>{done ? "Copied" : "Copy"}</button></>}
+      {" "}<button type="button" className="ae-link" aria-expanded={open === "gl"} onClick={() => { setDone(false); setOpen(open === "gl" ? "" : "gl"); }}>{open === "gl" ? "Hide the GET_LINEAGE SQL" : "GET_LINEAGE SQL"}</button>
+      {log && <>{" · "}<button type="button" className="ae-link" aria-expanded={open === "log"} onClick={() => { setDone(false); setOpen(open === "log" ? "" : "log"); }}>{open === "log" ? "Hide the query log SQL" : "Query log SQL: who read or wrote them"}</button></>}
+      {open && <><pre className="ae-sqlbox-code">{text}</pre>
+        <button type="button" className="ae-btn" onClick={() => { void copyText(text).then(() => setDone(true)); }}>{done ? "Copied" : "Copy"}</button></>}
     </div>
   );
 }

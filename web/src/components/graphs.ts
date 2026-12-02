@@ -395,3 +395,47 @@ export function keepPath(g: Graph, centre: Set<string>, match: (n: GraphNode) =>
   const hit = new Set(hits);
   return { keep, path: new Set([...keep].filter((x) => !hit.has(x) && !centre.has(x))) };
 }
+
+export type NameMode = "contains" | "starts" | "ends" | "regex";
+
+/** Whether name matches any of the comma-separated patterns (none: every name); starts and ends look at the whole name
+ * and its last part; a bad regex matches everything. */
+export function nameMatch(name: string, patterns: string, mode: NameMode): boolean {
+  const ps = patterns.split(",").map((x) => x.trim()).filter(Boolean);
+  if (!ps.length) return true;
+  const n = name.toLowerCase(), last = n.split(".").pop() ?? n;
+  return ps.some((p) => {
+    const q = p.toLowerCase();
+    if (mode === "starts") return n.startsWith(q) || last.startsWith(q);
+    if (mode === "ends") return n.endsWith(q);
+    if (mode === "regex") { try { return new RegExp(p, "i").test(name); } catch { return true; } }
+    return n.includes(q);
+  });
+}
+
+/** Only the boxes in keep; a box hidden between two kept ones becomes a dotted line "through hidden objects", so a
+ * chain stays readable without the boxes in between. */
+export function bridge(g: Graph, keep: Set<string>): Graph {
+  const out = new Map<string, string[]>();
+  for (const e of g.edges) out.set(e.source, [...(out.get(e.source) ?? []), e.target]);
+  const edges = g.edges.filter((e) => keep.has(e.source) && keep.has(e.target));
+  const have = new Set(edges.map((e) => `${e.source}>${e.target}`));
+  for (const s of keep) {
+    const seen = new Set<string>(), todo = (out.get(s) ?? []).filter((x) => !keep.has(x));
+    while (todo.length) {
+      const x = todo.pop()!;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      for (const y of out.get(x) ?? []) {
+        if (keep.has(y)) {
+          if (y !== s && !have.has(`${s}>${y}`)) {
+            have.add(`${s}>${y}`);
+            edges.push({ id: `${s}>>${y}`, source: s, target: y, cls: "use", privs: ["through"], count: null, back: false, rules: [],
+              has: null, lacks: null, tip: "Through hidden objects: clear the filter, or pick Fade, to see them" } as GraphEdge);
+          }
+        } else todo.push(y);
+      }
+    }
+  }
+  return { ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges };
+}

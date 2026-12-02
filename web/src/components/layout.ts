@@ -1,7 +1,6 @@
-// Node sizes and ELK layout. elk.bundled.js without a workerUrl runs on the main thread: no Worker, no eval
-// (Streamlit in Snowflake's CSP blocks both). It is loaded on the first graph: the local build keeps ELK (1.6 MB) in
-// its own file, so pages without a graph never fetch it; the Streamlit build inlines it (one JS file).
-import type { ElkNode } from "elkjs/lib/elk-api";
+// Node sizes and the dagre layout (MIT). dagre runs on the main thread: no Worker, no eval (Streamlit in Snowflake's
+// CSP blocks both). It is loaded on the first graph: the local build keeps it in its own file, so pages without a
+// graph never fetch it; the Streamlit build inlines it (one JS file).
 import type { Graph, GraphNode } from "../api/types";
 
 const CH = 7.2; // mono char width at 12px
@@ -49,15 +48,15 @@ export function nodeSize(n: GraphNode): { w: number; h: number; lines: string[];
   return { w, h, lines, subs };
 }
 
-type Elk = { layout: (g: ElkNode) => Promise<ElkNode> };
-let elk: Promise<Elk> | null = null;
-const getElk = () => (elk ??= import("elkjs/lib/elk.bundled.js").then((m) => new m.default() as unknown as Elk));
+type Dagre = typeof import("@dagrejs/dagre");
+let dagre: Promise<Dagre> | null = null;
+const getDagre = () => (dagre ??= import("@dagrejs/dagre").then((m) => ((m as unknown as { default?: Dagre }).default ?? m) as Dagre));
 
 export interface Pt { x: number; y: number }
 export interface Placed { id: string; x: number; y: number; w: number; h: number }
 export interface Layout {
   nodes: Map<string, Placed>;
-  routes: Map<string, Pt[]>; // forward edges: ELK's orthogonal route, start to end
+  routes: Map<string, Pt[]>; // forward edges: a stepped route through the gaps between lanes, start to end
   labels: Map<string, Pt>; // where an edge's count sits: the middle of its longest stretch no other edge shares
   lanes: { index: number; label: string; x: number; w: number }[];
   width: number;
@@ -66,9 +65,11 @@ export interface Layout {
 
 const KIND_ORDER = ["user", "admin", "functional", "group", "technical", "database_role", "object"];
 
-/** ELK layered, one layer per lane (interactive layering keeps the lane of every box), orthogonal edges routed around
- * the boxes, crossings minimised with the input order (kind, database, name) as the tie-break, so alike boxes sit
- * together. Every box of a lane gets the lane's width: lines leave a lane at one x. */
+/** dagre, left to right: each line's minlen is its lane distance, so a box lands on its lane's rank; dagre orders the
+ * boxes of a rank to cut crossings, with the input order (kind, database, name) as the tie-break, so alike boxes sit
+ * together, and a long line gets a path through the lanes it skips. x comes from the lane (every box of a lane gets the
+ * lane's width: lines leave a lane at one x, then step through the gap to the next); y from dagre, packed again only
+ * where two boxes of a lane would overlap. */
 export async function layout(g: Graph): Promise<Layout> {
   const size = new Map(g.nodes.map((n) => [n.id, nodeSize(n)]));
   const laneW = new Map<number, number>();
@@ -79,37 +80,56 @@ export async function layout(g: Graph): Promise<Layout> {
   const rank = (n: GraphNode) => KIND_ORDER.indexOf(n.kind) + 1 || KIND_ORDER.length;
   const order = [...g.nodes].sort((a, b) =>
     a.lane - b.lane || rank(a) - rank(b) || (a.db ?? "").localeCompare(b.db ?? "") || a.label.localeCompare(b.label));
-  const root: ElkNode = {
-    id: "root",
-    layoutOptions: {
-      "elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.edgeRouting": "ORTHOGONAL",
-      "elk.layered.layering.strategy": "INTERACTIVE", "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-      "elk.spacing.nodeNode": String(ROW_GAP), "elk.layered.spacing.nodeNodeBetweenLayers": String(LANE_GAP),
-      "elk.spacing.edgeEdge": "5", "elk.spacing.edgeNode": "12", "elk.layered.spacing.edgeNodeBetweenLayers": "18",
-      "elk.layered.spacing.edgeEdgeBetweenLayers": "5", "elk.layered.mergeEdges": "true",
-      // big drawings (an opened fold box, ?full=1) get fewer crossing-minimisation passes: seconds, not a frozen tab
-      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP", "elk.layered.thoroughness": g.nodes.length > 150 ? "7" : "20",
-      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-      "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF", "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
-    },
-    children: order.map((n) => ({ id: n.id, x: n.lane * 2000, y: 0, width: size.get(n.id)!.w, height: size.get(n.id)!.h })),
-    edges: forward.map((e) => ({ id: e.id, sources: [e.source], targets: [e.target] })),
-  };
   try {
-    const res = await (await getElk()).layout(root);
+    const d = await getDagre();
+    const dg = new d.graphlib.Graph({ multigraph: true });
+    dg.setGraph({ rankdir: "LR", nodesep: ROW_GAP, ranksep: LANE_GAP, marginx: 0, marginy: 0, ranker: "network-simplex" });
+    dg.setDefaultEdgeLabel(() => ({}));
+    for (const n of order) dg.setNode(n.id, { width: size.get(n.id)!.w, height: size.get(n.id)!.h });
+    for (const e of forward) dg.setEdge(e.source, e.target, { minlen: laneOf.get(e.target)! - laneOf.get(e.source)!, weight: 1 }, e.id);
+    d.layout(dg);
+    const lanes = [...laneW.keys()].sort((a, b) => a - b);
+    const laneX = new Map<number, number>();
+    let x = 0;
+    for (const l of lanes) { laneX.set(l, x); x += laneW.get(l)! + LANE_GAP; }
+    // dagre's y; x by lane. A lane whose boxes dagre put on different ranks is packed again top to bottom, so no two
+    // of them overlap.
     const nodes = new Map<string, Placed>();
-    for (const c of res.children ?? []) {
-      const s = size.get(c.id)!;
-      nodes.set(c.id, { id: c.id, x: c.x ?? 0, y: TOP + (c.y ?? 0), w: s.w, h: s.h });
+    for (const l of lanes) {
+      const ns = order.filter((n) => n.lane === l).map((n) => ({ n, p: dg.node(n.id) as { y: number } })).sort((a, b) => a.p.y - b.p.y);
+      let bottom = -Infinity;
+      for (const { n, p } of ns) {
+        const s = size.get(n.id)!;
+        const y = Math.max(p.y - s.h / 2, bottom + ROW_GAP);
+        nodes.set(n.id, { id: n.id, x: laneX.get(l)!, y, w: s.w, h: s.h });
+        bottom = y + s.h;
+      }
     }
+    const pointsOf = (e: { source: string; target: string; id: string }) =>
+      ((dg.edge({ v: e.source, w: e.target, name: e.id }) as { points?: Pt[] } | undefined)?.points ?? []).slice(1, -1);
+    const top = Math.min(...[...nodes.values()].map((p) => p.y), ...forward.flatMap((e) => pointsOf(e).map((p) => p.y)));
+    for (const p of nodes.values()) p.y += TOP - top;
     const routes = new Map<string, Pt[]>();
-    for (const e of res.edges ?? []) {
-      const s = e.sections?.[0];
-      if (s) routes.set(e.id, [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map((p) => ({ x: p.x, y: TOP + p.y })));
+    for (const e of forward) {
+      const a = nodes.get(e.source)!, b = nodes.get(e.target)!;
+      const mids = pointsOf(e);
+      // through the lanes it skips: at dagre's heights there, shifted like the boxes; a step in each gap
+      const ys = [a.y + a.h / 2, ...mids.map((p) => p.y + TOP - top), b.y + b.h / 2];
+      const xs = [a.x + a.w];
+      for (let l = laneOf.get(e.source)! + 1; l < laneOf.get(e.target)!; l++) if (laneX.has(l)) xs.push(laneX.get(l)! - LANE_GAP / 2, laneX.get(l)! + laneW.get(l)! + LANE_GAP / 2);
+      const pts: Pt[] = [{ x: a.x + a.w, y: ys[0] }];
+      const gap = (k: number) => (k === 0 ? a.x + a.w + LANE_GAP / 2 : xs[2 * k] ?? b.x - LANE_GAP / 2); // after the k-th lane skipped
+      const hops = Math.max(1, ys.length - 1);
+      for (let k = 0; k < hops; k++) {
+        const gx = k === hops - 1 ? b.x - LANE_GAP / 2 : gap(k);
+        pts.push({ x: gx, y: ys[k] }, { x: gx, y: ys[k + 1] });
+      }
+      pts.push({ x: b.x, y: ys[ys.length - 1] });
+      routes.set(e.id, pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y));
     }
     return finish(g, nodes, routes);
   } catch {
-    return finish(g, columns(g, size), new Map()); // ELK refused the graph: plain columns, curved lines
+    return finish(g, columns(g, size), new Map()); // dagre failed: plain columns, curved lines
   }
 }
 

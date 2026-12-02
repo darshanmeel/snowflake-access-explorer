@@ -911,7 +911,7 @@ def test_history_shared():
 
 
 if __name__ == "__main__":
-    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback,
+    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback, test_dependencies, test_column_lineage,
               test_run_overlap, test_usage_extra, test_object_use_weeks, test_same_queries, test_proc_settings, test_history_shared):
         t()
         print("ok", t.__name__)
