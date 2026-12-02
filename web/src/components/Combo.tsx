@@ -27,6 +27,7 @@ export function Combo<T>({ value, search, onPick, keyOf, render, label, placehol
   const got = useRef(""); // the text the items answer
   const [active, setActive] = useState(-1);
   const typed = useRef(false); // the box holds what the user typed, not the committed value
+  const mouse = useRef(false); // focus from a click: the caret goes where clicked, so one letter can be changed
   const latest = useRef(onPick); // a search answering after the box was left picks on the page as it is then
   latest.current = onPick;
   const gone = useRef(false);
@@ -66,7 +67,8 @@ export function Combo<T>({ value, search, onPick, keyOf, render, label, placehol
         aria-autocomplete="list" aria-activedescendant={active >= 0 && shown[active] ? opt(active) : undefined}
         autoComplete="off" placeholder={placeholder} value={q} style={width ? { width } : undefined}
         onChange={(e) => { typed.current = true; setQ(e.target.value); setOpen(true); }}
-        onFocus={(e) => { e.target.select(); setOpen(true); }}
+        onMouseDown={() => { mouse.current = true; }}
+        onFocus={(e) => { if (!mouse.current) e.target.select(); mouse.current = false; setOpen(true); }}
         onBlur={leave}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
