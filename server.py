@@ -2846,22 +2846,34 @@ def columns_graph(names, rows, between=None):  # names: the tables owning the ti
 
 def lineage_graph(o, up, down):
     """An object's lineage as a graph: one lane per level, stages and base tables on the left, o in the middle, what is
-    built on it on the right; a line per hop from the object read to the object made, defined (a view, dynamic table
-    or stream reads it) or copied (a write, its statements on the line). Every object: the page folds a crowded level
-    per schema (graphs.ts foldLanes). None when there is no hop."""
+    built on it on the right, each at its fewest steps from o; a line per hop from the object read to the object made,
+    defined (a view, dynamic table or stream reads it) or copied (a write, its statements on the line). Every object:
+    the page folds a crowded level per schema (graphs.ts foldLanes). None when there is no hop."""
     if not up["children"] and not down["children"]:
         return None
-    at, hops = {o: 0}, {}
+    at, hops, ups, downs = {o: 0}, {}, {}, {}
 
-    def walk(n, d, sign):
+    def walk(n, sign):
         for x in n["children"]:
-            at[x["name"]] = sign * max(abs(at.get(x["name"], 0)), d) if x["name"] != o else 0
             src, dst = (x["name"], n["name"]) if sign < 0 else (n["name"], x["name"])
             hops[(src, dst)] = x
+            (ups if sign < 0 else downs).setdefault(n["name"], set()).add(x["name"])
             if not (x["cycle"] or x["seen"]):
-                walk(x, d + 1, sign)
-    walk(up, 1, -1)
-    walk(down, 1, 1)
+                walk(x, sign)
+    walk(up, -1)
+    walk(down, 1)
+    # each object at its fewest steps from o (a direct source next to it, even when a longer way round also reaches
+    # it); a link that then runs right to left is drawn as a step line
+    for nxt, sign in ((ups, -1), (downs, 1)):
+        seen, todo = {o: 0}, [o]
+        while todo:
+            x = todo.pop(0)
+            for y in sorted(nxt.get(x, ())):
+                if y not in seen:
+                    seen[y] = seen[x] + 1
+                    todo.append(y)
+                    if y not in at or abs(at[y]) > seen[y]:
+                        at[y] = sign * seen[y]
     lanes = sorted(set(at.values()))
     idx = {v: i for i, v in enumerate(lanes)}
     info = {o: dict(name=o, type=a.kinds.get(o), known=True, sensitive=o in S["sens"])}
