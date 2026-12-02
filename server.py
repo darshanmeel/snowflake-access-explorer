@@ -35,12 +35,12 @@ DEMO_USER = os.environ.get("DEMO_USER", "ENGINEER_01")
 TTL = cache.TTL  # the My access session cookie (seconds); the data itself stays until read again
 DIST = pathlib.Path(__file__).with_name("web") / "dist"
 
-PAGES = {"home": "Home", "access": "A person or role", "object": "An object", "collineage": "Column lineage", "check": "Can they?",
+PAGES = {"home": "Home", "access": "A person or role", "object": "An object", "tablelineage": "Table lineage", "collineage": "Column lineage", "check": "Can they?",
          "graph": "Access graph", "see": "What they see", "compare": "Compare", "request": "Request access",
          "rules": "Risks", "whatif": "Change plan", "review": "Review & sign-off", "sensitive": "Sensitive data",
          "flow": "Sensitive data flow", "usage": "Grants to trim", "objuse": "Used or not", "activity": "Activity", "changes": "What changed",
          "user": "User paths", "role": "Role paths"}
-GROUP = {"home": "home", "access": "access", "object": "access", "collineage": "access", "see": "access", "user": "access", "role": "access",
+GROUP = {"home": "home", "access": "access", "object": "access", "tablelineage": "access", "collineage": "access", "see": "access", "user": "access", "role": "access",
          "check": "ask", "compare": "ask", "request": "ask", "graph": "ask", "whatif": "ask",
          "rules": "risk", "sensitive": "risk", "flow": "risk", "usage": "risk", "objuse": "risk", "activity": "risk",
          "review": "govern", "changes": "govern"}  # side nav groups
@@ -2804,19 +2804,30 @@ def tables_graph(names, between=None):
 
 def columns_graph(names, rows, between=None):  # names: the tables owning the ticked columns
     """Ticked columns' hops (rows with k) at table level: a box per table, dots for the ticked columns through it, a
-    line per pair of tables with the columns on it (one colour when one column)."""
-    if not rows:
-        return None
+    line per pair of tables with the columns on it (one colour when one column). None when there is no line."""
     links, dots = {}, {}
+    # a picked view: ACCESS_HISTORY does not say which base column each view column comes from, so its upstream is drawn
+    # at table level (what it is built from, every level), without column numbers
+    for o in names:
+        if (a.kinds.get(o) or "").endswith("VIEW"):
+            def up(n):
+                for x in n["children"]:
+                    links.setdefault((x["name"], n["name"]), dict(ks=set(), copy=bool(x["copy"]), last=(x["copy"] or {}).get("last", ""), base=True))
+                    if not (x["cycle"] or x["seen"]):
+                        up(x)
+            up(a.lineage_tree(o))
     for r in rows:
         s_, d_ = (r["other"], r["at"]) if r["way"] == "in" else (r["at"], r["other"])
         for o in (s_, d_):
             dots.setdefault(o, set()).add(r["k"])
         if s_ != d_:
             x = links.setdefault((s_, d_), dict(ks=set(), copy=False, last=""))
+            x["base"] = False
             x["ks"].add(r["k"])
             x["copy"] |= r["how"] == "COPY"
             x["last"] = max(x["last"], r["last"])
+    if not links:
+        return None
     centre = names  # the tables that own the ticked columns
 
     def edge(s_, d_, x):
@@ -2825,10 +2836,12 @@ def columns_graph(names, rows, between=None):  # names: the tables owning the ti
         return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if x["copy"] else "use",
                     privs=["copied" if x["copy"] else "read"], count=None, back=False, rules=[], has=None, lacks=None, ks=ks,
                     age=a.age_of(x["last"]), freq=None,
-                    tip=f"Columns {', '.join(map(str, ks))}: {'copied' if x['copy'] else 'read through the view'}, last {x['last']}"
+                    tip=(f"{d_} is built on {s_}: the picked view's base, at table level (which view column comes from which base"
+                         " column is not recorded)") if not ks else
+                        f"Columns {', '.join(map(str, ks))}: {'copied' if x['copy'] else 'read through the view'}, last {x['last']}"
                         + (f"; {s_} was loaded after {d_}" if slow else ""))
     return multi_graph("Column lineage", centre, place(centre, list(links)), links, edge,
-                       lambda n: dict(dots=sorted(dots.get(n, ()))), between)
+                       lambda n: dict(dots=sorted(dots.get(n, ())), dots_total=len({r["k"] for r in rows})), between)
 
 
 def lineage_graph(o, up, down):
@@ -4513,8 +4526,9 @@ def list_items(p, what):
         items += [dict(id=a.uid(u, True), name=u, kind="user", type="user", status=a.status(u)) for u in sorted(a.users_of.get(r, []))]
     elif what == "types":
         items = [dict(id=t, name=t, kind=None, type=t, status=None) for t in sorted(set(a.kinds.values()))]
-    elif what == "columns":  # the Column lineage page's column search: columns with a hop, and sensitive ones
-        cs = a.lineage_columns()
+    elif what == "columns":  # the Column lineage page's column search: columns with a hop, and sensitive ones;
+        sc = p.get("scope", "").strip()  # scope=: only a database's or schema's (a table's) columns
+        cs = {k: v for k, v in a.lineage_columns().items() if not sc or k.startswith(sc + ".")}
         items = [dict(id=k, name=k, kind=None, type=a.kinds.get(k.rsplit(".", 1)[0]), status=None,
                       note=f"↑{u} ↓{d}" + (" · sensitive" if a.sens_mark(*k.rsplit(".", 1)) == "sensitive" else ""))
                  for k, (u, d) in sorted(cs.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))]

@@ -361,6 +361,13 @@ def ident(name):
     return '"' + name.replace('"', '""') + '"'
 
 
+def app_ref(o):
+    """A Streamlit app's DB.SCHEMA.NAME as a quoted identifier. A personal database (USER$first.last@company.com) has
+    dots in its name, so its schema and app are taken from the right."""
+    parts = o.rsplit(".", 2) if o.upper().startswith("USER$") else o.split(".", 2)
+    return ".".join(ident(p) for p in parts)
+
+
 def spell(kind):  # GRANTS_TO_ROLES says EXTERNAL_TABLE, SHOW says EXTERNAL TABLE: one kind (as access.tidy); role links keep _ROLE
     return kind if not isinstance(kind, str) or kind.endswith("ROLE") else kind.replace("_", " ")
 
@@ -744,16 +751,15 @@ def policies(session, run_id, mode):
 
 
 def streams(session, run_id, mode):
-    """Streams and the table they read: ACCOUNT_USAGE.STREAMS (one query), else SHOW STREAMS IN ACCOUNT (only the
-    streams the owner's role can see). An error: UNAVAILABLE, the run stays OK (rule 22 then finds nothing)."""
+    """Streams and the table they read: ACCOUNT_USAGE.STREAMS (one query, no SHOW fallback) when the grants come from
+    ACCOUNT_USAGE, else SHOW STREAMS IN ACCOUNT (only the streams the owner's role can see). An error: UNAVAILABLE,
+    the run stays OK (rule 22 then finds nothing)."""
     try:
-        try:
-            if mode == "SHOW":
-                raise LookupError("ACCOUNT_USAGE not read")
-            got, src = [dict(x, name=x["stream"]) for x in rows(session, STREAMS_SQL)], "ACCOUNT_USAGE"
-        except Exception:
+        if mode == "SHOW":
             got, src = [dict(x, name=f"{x['database_name']}.{x['schema_name']}.{clean(x['name'])}")
                         for x in rows(session, "SHOW STREAMS IN ACCOUNT")], "SHOW"
+        else:
+            got, src = [dict(x, name=x["stream"]) for x in rows(session, STREAMS_SQL)], "ACCOUNT_USAGE"
         data = [[run_id, x["name"], clean(x.get("table_name") or ""), blank(x.get("source_type"))] for x in got]
         save(session, STREAM, ["RUN_ID", "STREAM_NAME", "SOURCE_NAME", "SOURCE_TYPE"], data)
         return src, None
@@ -899,7 +905,7 @@ def app_grants(apps, have, many, text):
     note). The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: granted_to's values."""
     apps, have, out, bad, other = sorted({o for o in apps if o and o.count(".") >= 2}), set(have), [], [], {}
     owned = {o for who, pv, o in have if who and pv == "OWNERSHIP"}
-    got = many(["SHOW GRANTS ON STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    got = many(["SHOW GRANTS ON STREAMLIT " + app_ref(o) for o in apps])
     for o, r in zip(apps, got):
         if isinstance(r, Exception):
             bad.append(f"{o}: {text(r)}")
@@ -928,7 +934,7 @@ def app_info(apps, many, text):
     COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE)], source, note). The same text is in access.py and
     SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: the source columns of an app created FROM a stage or repository."""
     apps, out, bad = sorted({o for o in apps if o and o.count(".") >= 2}), [], []
-    got = many(["DESCRIBE STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    got = many(["DESCRIBE STREAMLIT " + app_ref(o) for o in apps])
     for o, r in zip(apps, got):
         if isinstance(r, Exception):
             bad.append(f"{o}: {text(r)}")

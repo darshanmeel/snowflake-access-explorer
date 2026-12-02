@@ -27,6 +27,11 @@ def tiny(links, user_roles=(), pv=()):
                 USER=[dict(USER_NAME=u) for _, u in user_roles], USAGE=[])
 
 
+def test_app_ref():  # a personal database has dots in its name: schema and app from the right
+    assert a.app_ref("USER$FIRST.LAST@CO.COM.PUBLIC.ST_ONE") == '"USER$FIRST.LAST@CO.COM"."PUBLIC"."ST_ONE"'
+    assert a.app_ref("SALES.MART.ST_TWO") == '"SALES"."MART"."ST_TWO"'
+
+
 def test_user():
     g = a.grants("ANALYST_01", True)
     assert len(g) == 15 and sum(r["count"] for r in g) == 17  # + INSERT on TBL_LOGGING (rule 17), PUBLIC warehouse + lineage,

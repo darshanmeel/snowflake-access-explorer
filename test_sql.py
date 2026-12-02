@@ -303,7 +303,7 @@ def test_findings():
 
 
 def test_streams():
-    """SP_ACCESS_SNAPSHOT's streams step: ACCOUNT_USAGE.STREAMS rows (or SHOW STREAMS when it is not readable) ->
+    """SP_ACCESS_SNAPSHOT's streams step: ACCOUNT_USAGE.STREAMS rows (SHOW STREAMS only when ACCOUNT_USAGE is not read) ->
     TBL_ACCESS_STREAM; both refused -> UNAVAILABLE."""
     con = load(a.fake(), build=False)
     body = re.search(r"PROCEDURE &DB\.&SCHEMA\.SP_ACCESS_SNAPSHOT.*?\$\$(.*?)\$\$", SETUP, re.S).group(1)
@@ -325,10 +325,12 @@ def test_streams():
     assert ns["streams"](session, "run-7", "ACCOUNT_USAGE") == ("ACCOUNT_USAGE", None)  # one query, not SHOW
     got = con.execute("SELECT * FROM TBL_ACCESS_STREAM WHERE RUN_ID = 'run-7'").fetchall()
     assert got == [("run-7", "D.S.ST 2", "D.S.T2", "View")]
-    au = None  # not iterable: ACCOUNT_USAGE refused -> SHOW
-    assert ns["streams"](session, "run-9", "ACCOUNT_USAGE") == ("SHOW", None)
-    got = con.execute("SELECT * FROM TBL_ACCESS_STREAM WHERE RUN_ID = 'run-9'").fetchall()
-    assert got == [("run-9", "D.S.ST 1", "D.S.T", "Table")]
+    au = None  # not iterable: ACCOUNT_USAGE refused -> a note, no SHOW
+    assert ns["streams"](session, "run-9", "ACCOUNT_USAGE")[0] == "UNAVAILABLE"
+    assert not con.execute("SELECT * FROM TBL_ACCESS_STREAM WHERE RUN_ID = 'run-9'").fetchall()
+    assert ns["streams"](session, "run-10", "SHOW") == ("SHOW", None)  # no ACCOUNT_USAGE at all: SHOW
+    got = con.execute("SELECT * FROM TBL_ACCESS_STREAM WHERE RUN_ID = 'run-10'").fetchall()
+    assert got == [("run-10", "D.S.ST 1", "D.S.T", "Table")]
     show = None  # both refused
     assert ns["streams"](session, "run-8", "ACCOUNT_USAGE")[0] == "UNAVAILABLE"
 
@@ -477,7 +479,7 @@ def test_objects():
     OWNERSHIP row of its owner, one already owned in the grant read adds nothing, one no role owns is kept with no
     grantee, a refused read leaves a note and the rest still loads."""
     import inspect
-    for f in (a.inventory_sql, a.inventory_seen, a.inventory_rows, a.inventory_read, a.schema_list, a.app_grants, a.app_info):
+    for f in (a.inventory_sql, a.inventory_seen, a.inventory_rows, a.inventory_read, a.schema_list, a.app_ref, a.app_grants, a.app_info):
         assert inspect.getsource(f) in SETUP, f.__name__
     con = load(a.fake(), build=False)
     for c, k in (("GRANT_OPTION", "BOOLEAN"), ("GRANTED_BY", "VARCHAR")):

@@ -22,7 +22,7 @@ export type TabKey =
   | "execute" | "read" | "write" | "own" | "manage" | "all";
 
 export type UserStatus = "active" | "dormant" | "never" | "disabled";
-export type Page = "home" | "access" | "user" | "role" | "object" | "collineage" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "activity" | "changes";
+export type Page = "home" | "access" | "user" | "role" | "object" | "tablelineage" | "collineage" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "activity" | "changes";
 
 /** Node ids from start to end: user/role ... grant holder, then the object when there is one. */
 export type Path = string[];
@@ -104,11 +104,12 @@ export interface GraphNode {
   classes?: PrivClass[] | null; // roles: what their own grants allow (counts on a folded box)
   fresh?: Fresh | null; // lineage: when it was last loaded
   dots?: number[]; // column lineage: the ticked columns (1, 2, ...) that flow through it
+  dots_total?: number; // column lineage: how many columns are ticked in all
   pick?: boolean; // column lineage page: one of the picked tables (drawn as the main one)
 }
 
 /** access.freshness: how long ago an object was last loaded (none: no load seen in the lineage window). */
-export type Fresh = { age: "current" | "recent" | "stale" | "old" | "none"; last: string | null; days: number | null };
+export type Fresh = { age: "current" | "recent" | "stale" | "old" | "none" | "files"; last: string | null; days: number | null }; // files: external table or stage
 
 export interface GraphEdge {
   id: string;
@@ -1273,7 +1274,7 @@ export interface Lineage {
    * other.other_column comes from at.column. level 1 is the object's own hop (at = the object), 2 the next, ...; start:
    * the object's column the chain hangs off. how COPY: a write filled it; READ: a query read the column through other
    * (other_column null). null: the data has no column lineage. */
-  columns: { way: "in" | "out"; level: number; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean;
+  columns: { way: "in" | "out"; level: number; path?: string[]; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean;
     marks: { start: SensMark; column: SensMark; other: SensMark } }[] | null;
   /** The object's untagged columns copied from a sensitive column or into one (any step): maybe sensitive. */
   maybe: (MaybeFrom & { name: string })[];

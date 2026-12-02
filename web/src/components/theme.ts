@@ -84,6 +84,7 @@ export const KIND_LABEL: Record<string, string> = {
 export const FRESH: Record<string, [keyof Tokens, string]> = {
   current: ["ok_ink", "loaded in the last day"], recent: ["accent", "loaded in the last 7 days"],
   stale: ["warn_ink", "loaded 8 to 30 days ago"], old: ["bad_ink", "loaded over 30 days ago"], none: ["muted", "no load seen"],
+  files: ["accent", "external table or stage: reads its files in place, nothing is loaded"],
 };
 
 /** Ticked columns on the column lineage page: one colour each (up to 10), the same in both themes. */

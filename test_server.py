@@ -1468,7 +1468,7 @@ def test_sql_page():  # "SQL behind this page": commented, read-only, full names
     assert set(sec) >= {"client", "kinds", "matrix", "type_day", "by_day", "who", "hours", "off", "touched", "ddl"} and "$TZ_HOURS" in sec["hours"]
 
 
-API = {"graph": "map", "whatif": 'whatif?changes=[{"op":"empty_public"}]'}  # page key -> its endpoint, when they differ
+API = {"graph": "map", "whatif": 'whatif?changes=[{"op":"empty_public"}]', "tablelineage": "collineage"}  # page key -> its endpoint, when they differ
 
 
 def test_every_page():  # every page key: a label, a nav group, an endpoint that answers shared and (if not shared-only) mine

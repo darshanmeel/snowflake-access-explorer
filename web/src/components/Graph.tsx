@@ -352,10 +352,11 @@ function AeNode({ data }: NodeProps) {
       {side === "main" && <span className="ae-node-main" style={{ background: t.ink, color: t.panel }}>this object</span>}
       {n.fresh && <span className="ae-node-fresh" style={{ background: t.panel, borderColor: t.line_strong, color: t.ink2 }}
         title={n.fresh.last ? `Last load ${n.fresh.last} (${FRESH[n.fresh.age][1]})` : "No load seen in the lineage window"}>
-        <i style={{ background: n.fresh.age === "none" ? "transparent" : t[FRESH[n.fresh.age][0]] as string, borderColor: t[FRESH[n.fresh.age][0]] as string }} />{n.fresh.age === "none" ? "no load" : n.fresh.age}</span>}
+        <i style={{ background: n.fresh.age === "none" || n.fresh.age === "files" ? "transparent" : t[FRESH[n.fresh.age][0]] as string, borderColor: t[FRESH[n.fresh.age][0]] as string }} />{n.fresh.age === "none" ? "no load" : n.fresh.age === "files" ? "reads files" : n.fresh.age}</span>}
       {n.dots && n.dots.length > 0 && <span className="ae-node-dots">{n.dots.length <= 4
         ? n.dots.map((k) => <span key={k} className="ae-dot" style={{ background: SERIES[(k - 1) % SERIES.length] }}>{k}</span>)
-        : <span className="ae-stripe">{n.dots.map((k) => <span key={k} style={{ background: SERIES[(k - 1) % SERIES.length] }} title={`column ${k}`} />)}</span>}</span>}
+        : <><span className="ae-stripe">{n.dots.map((k) => <span key={k} style={{ background: SERIES[(k - 1) % SERIES.length] }} title={`column ${k}`} />)}</span>
+          <span className="ae-dotcount">{n.dots_total && n.dots.length >= n.dots_total ? `all ${n.dots.length}` : `${n.dots.length}${n.dots_total ? ` of ${n.dots_total}` : ""}`} columns</span></>}</span>}
       {dbRole && <DbRoleShape s={s} />}
       <Handle type="target" position={Position.Left} className="ae-handle" />
       <div className="ae-node-label" style={{ textDecoration: n.marks.includes("disabled") ? "line-through" : undefined }}>

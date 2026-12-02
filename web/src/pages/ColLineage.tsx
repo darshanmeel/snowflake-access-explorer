@@ -1,10 +1,11 @@
-// Column lineage: one or more tables or views, up to 10 ticked columns followed to their first source and last use
-// (ACCESS_HISTORY, server.collineage_page). The diagram is a box per table; a ticked column is a numbered colour, its
-// dots on every table it flows through. Nothing ticked: the tables' lineage. The rows as a table under it.
+// Column lineage and Table lineage: one or more tables or views as a table-level diagram (ACCESS_HISTORY and
+// OBJECT_DEPENDENCIES, server.collineage_page). Column lineage also ticks up to 10 columns: each a numbered colour, its
+// dots on every table it flows through, and its hops as a table with the whole path. Table lineage is the same page
+// without the columns.
 import { useMemo, useState } from "react";
 import { get, useApi } from "../api/client";
-import type { ColHopRow, ColLineagePage, Graph as G, ListItem } from "../api/types";
-import { bridge, Card, DataTable, EmptyState, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
+import type { ColHopRow, ColLineagePage, Graph as G, ListItem, Page } from "../api/types";
+import { bridge, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
 import { useApp } from "../ctx";
 import { col, Load, Pick, PickFirst } from "./common";
 import { HELP } from "./help";
@@ -12,15 +13,21 @@ import { BeforeDrop, UsedOnly } from "./Object";
 
 const list = (v: string | undefined) => (v ?? "").split(",").filter(Boolean);
 const short = (id: string) => id.split(".").slice(-2).join(".");
+const dot = (k: number) => <span className="ae-dot" style={{ background: SERIES[(k - 1) % SERIES.length] }}>{k}</span>;
+type Hop = ColHopRow & { k: number; pick: string };
 
-export function ColLineagePageView() {
+export const TableLineagePageView = () => <Lineages tables />;
+export const ColLineagePageView = () => <Lineages />;
+
+function Lineages({ tables = false }: { tables?: boolean }) {
   const c = useApp();
+  const page: Page = tables ? "tablelineage" : "collineage";
   const names = list(c.params.names ?? c.params.name);
-  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: c.params.cols });
-  const add = (v: string) => !names.includes(v) && c.nav("collineage", { names: [...names, v].join(","), ...(c.params.cols ? { cols: c.params.cols } : {}) });
+  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: tables ? undefined : c.params.cols, between: c.params.between });
+  const add = (v: string) => !names.includes(v) && c.nav(page, { names: [...names, v].join(","), ...(c.params.cols && !tables ? { cols: c.params.cols } : {}) });
   // a column picked from the search: its table added (up to 5) and the column ticked (up to 10)
   const addCols = (ids: string[]) => {
-    const ts = [...names], cs = (c.params.cols ?? "").split(",").filter(Boolean);
+    const ts = [...names], cs = list(c.params.cols);
     for (const id of ids) {
       const t = id.slice(0, id.lastIndexOf("."));
       if (!ts.includes(t)) { if (ts.length >= 5) continue; ts.push(t); }
@@ -29,29 +36,38 @@ export function ColLineagePageView() {
     c.nav("collineage", { names: ts.join(","), ...(cs.length ? { cols: cs.join(",") } : {}) });
   };
   const [bulk, setBulk] = useState("");
-  const tickAll = () => bulk.trim() && get<{ items: ListItem[] }>("list", { what: "columns", q: bulk.trim(), limit: "10", view: c.view }).then((r) => addCols(r.items.map((i) => i.id)));
+  const [scope, setScope] = useState(""); // the column search: only this database, schema or table
+  const tickAll = () => bulk.trim() && get<{ items: ListItem[] }>("list", { what: "columns", q: bulk.trim(), limit: "10", view: c.view, scope: scope || undefined }).then((r) => addCols(r.items.map((i) => i.id)));
   return (
     <>
       <div className="ae-headrow">
-        <div className="ae-h1 ae-h1-pick">Column lineage{names.length < 5 && <Pick label={names.length ? "Add a table or view" : "Table or view"} value="" width={340} what="objects" params={{ lineage: "1" }} onPick={add} />}</div>
+        <div className="ae-h1 ae-h1-pick">{tables ? "Table lineage" : "Column lineage"}
+          {names.length < 5 && <Pick label={names.length ? "Add a table or view" : "Table or view"} value="" width={340} what="objects" params={{ lineage: "1" }} onPick={add} />}
+        </div>
       </div>
-      <div className="ae-colfind">
-        <Pick label="Or find a column (any table)" value="" width={360} what="columns" onPick={(v) => addCols([v])} />
-        <label className="ae-field"><span>Tick every column named (up to 10)</span>
-          <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. email" value={bulk} onChange={(e) => setBulk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && tickAll()} />
-            <button type="button" className="ae-btn" disabled={!bulk.trim()} onClick={() => void tickAll()}>Tick them</button></span></label>
-      </div>
-      {!names.length ? <PickFirst what="a table or view" /> : <Load s={s}>{(d) => <Body d={d} />}</Load>}
+      {!tables && <Fold label="Find a column in any table" on={!names.length}>
+        <div className="ae-colfind">
+          <Pick label="Only in a database, schema or table" value={scope} width={300} what="databases,objects" onPick={(v) => setScope(v)} />
+          {scope && <button type="button" className="ae-chip ae-chip-plain" onClick={() => setScope("")} aria-label="Clear the scope">{scope} ×</button>}
+          <Pick label="A column: its name, or table and name (it adds its table and ticks it)" value="" width={380} what="columns" params={{ scope: scope || undefined }} onPick={(v) => addCols([v])} />
+          <label className="ae-field"><span>Tick every column named (up to 10)</span>
+            <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. email" value={bulk} onChange={(e) => setBulk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && tickAll()} />
+              <button type="button" className="ae-btn" disabled={!bulk.trim()} onClick={() => void tickAll()}>Tick them</button></span></label>
+        </div>
+      </Fold>}
+      {!names.length ? <PickFirst what="a table or view" /> : <Load s={s}>{(d) => <Body d={d} tables={tables} page={page} />}</Load>}
     </>
   );
 }
 
-function Body({ d }: { d: ColLineagePage }) {
+function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: Page }) {
   const c = useApp();
-  const ticked = list(c.params.cols);
+  const ticked = tables ? [] : list(c.params.cols);
   const [only, setOnly] = useState<number | null>(null); // one ticked column's path only
   const [all, setAll] = useState(false);
   const [types, setTypes] = useState<string[]>([]); // object types to show, none: every type
+  const [db, setDb] = useState("");
+  const [sc, setSc] = useState(""); // DB.SCHEMA
   const [mode, setMode] = useState<boolean | null>(null); // apart picked tables: a graph each (true) or one; null: the default
   const [lines, setLines] = useState<LineMode>(""); // colour lines by kind, last run or how often
   const [pat, setPat] = useState("");
@@ -60,11 +76,16 @@ function Body({ d }: { d: ColLineagePage }) {
   const setCols = (xs: string[]) => { setOnly(null); c.set({ cols: xs.length ? xs.join(",") : null }); };
   const drop = (o: string) => c.set({ names: d.names.filter((x) => x !== o).join(",") || null, cols: ticked.filter((x) => !x.startsWith(o + ".")).join(",") || null });
   const ty = (n: { type: string | null }) => (n.type ?? "unknown").toLowerCase();
+  const scopeOf = (id: string) => id.split(".").slice(0, 2).join(".");
+  const objs = useMemo(() => (d.graph?.nodes ?? []).filter((n) => n.kind === "object" && !n.pick), [d.graph]);
   const typeN = useMemo(() => {
     const m = new Map<string, number>();
-    for (const n of d.graph?.nodes ?? []) if (!n.pick) m.set(ty(n), (m.get(ty(n)) ?? 0) + 1);
+    for (const n of objs) m.set(ty(n), (m.get(ty(n)) ?? 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1]);
-  }, [d.graph]);
+  }, [objs]);
+  const dbs = [...new Set(objs.map((n) => n.id.split(".")[0]))].sort();
+  const scs = [...new Set(objs.filter((n) => !db || n.id.split(".")[0] === db).map((n) => scopeOf(n.id)))].sort();
+  const filtered = !!(types.length || pat.trim() || db || sc);
   const [shown, path] = useMemo<[G | null, Set<string> | undefined]>(() => {
     let g = d.graph;
     if (!g) return [g, undefined];
@@ -73,96 +94,125 @@ function Body({ d }: { d: ColLineagePage }) {
       const ids = new Set(nodes.map((n) => n.id));
       g = { ...g, nodes, edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target) && e.ks?.includes(only)) };
     }
-    if (!types.length && !pat.trim()) return [g, undefined];
-    const { keep, path: p } = keepPath(g, new Set(g.nodes.filter((n) => n.pick).map((n) => n.id)),
-      (n) => (!types.length || types.includes(ty(n))) && nameMatch(n.id, pat, patMode));
+    if (!filtered) return [g, undefined];
+    const { keep, path: p } = keepPath(g, new Set(g.nodes.filter((n) => n.pick).map((n) => n.id)), (n) => (!types.length || types.includes(ty(n)))
+      && nameMatch(n.id, pat, patMode) && (!db || n.id.split(".")[0] === db) && (!sc || scopeOf(n.id) === sc));
     if (hide) return [bridge(g, new Set([...keep].filter((x) => !p.has(x)))), undefined];
     return [{ ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) }, p];
-  }, [d.graph, only, types, pat, patMode, hide]);
+  }, [d.graph, only, types, pat, patMode, hide, db, sc, filtered]);
   const folded = useMemo(() => (shown ? foldLanes(shown) : null), [shown]);
-  if (d.reason && !d.tables.length) return <EmptyState title="No column lineage">{d.reason}</EmptyState>;
+  if (d.reason && !d.tables.length) return <EmptyState title="No lineage">{d.reason}</EmptyState>;
   const g = all ? shown : folded;
   const apart = d.graphs.length > 1 && (mode ?? d.apart);
   const boxes = !!folded && !!shown && folded.nodes.length < shown.nodes.length;
-  const obj = (n: string, k: string | null) => <><button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("collineage", { names: n })}>{n}</button>{k && <span className="ae-mono">.{k}</span>}</>;
-  const dot = (k: number) => <span className="ae-dot" style={{ background: SERIES[(k - 1) % SERIES.length] }}>{k}</span>;
+  const one = new Set(d.picks.map((p) => p.id.slice(0, p.id.lastIndexOf(".")))).size === 1; // every ticked column from one table
+  const colName = (id: string) => (one ? id.split(".").pop()! : short(id));
+  // a ticked column no write filled from another: computed in the load (a key, a constant, a CASE), or a view's column
+  const noSrc = new Set(d.picks.filter((p) => !d.rows.some((r) => r.k === p.k && r.way === "in")).map((p) => p.k));
+  const isView = (id: string) => /VIEW$/.test(d.tables.find((t) => id.startsWith(t.name + "."))?.type ?? "");
+  const obj = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav(page, { names: n })}>{n}</button>;
+  const open = (params: Record<string, string>) => c.nav(page, tables ? { names: params.names } : params);
   return (
     <>
       {d.reason && <p className="ae-warn-word">Column lineage not read: {d.reason}</p>}
       <BeforeDrop sql={d.check_sql} many={d.names.length > 1} log={d.log_sql} />
-      <div className="ae-coltables">
-        {d.tables.map((t) => <Columns key={t.name} t={t} ticked={ticked} max={d.max_cols} setCols={setCols} onDrop={d.names.length > 1 ? () => drop(t.name) : undefined} />)}
-      </div>
-      {d.picks.length > 0 && <div className="ae-colpicks" role="group" aria-label="Ticked columns: click one to show only its path">
-        {d.picks.map((p) => (
-          <button key={p.id} type="button" className={`ae-colpick${only === p.k ? " on" : ""}`} aria-pressed={only === p.k} onClick={() => setOnly(only === p.k ? null : p.k)} title={p.id}>
-            {dot(p.k)}<span className="ae-mono">{short(p.id)}</span>{p.mark === "sensitive" && <span className="ae-otag ae-sens-tag">Sensitive</span>}{p.mark === "maybe" && <span className="ae-otag ae-maybe-tag">Maybe sensitive</span>}
-          </button>))}
-        {only != null && <button type="button" className="ae-link" onClick={() => setOnly(null)}>show every ticked column</button>}
-      </div>}
-      {d.names.length > 1 && <section className="ae-relbar" aria-label="How the picked tables depend on each other">
+      <section className="ae-relbar" aria-label="The picked tables and how they depend on each other">
         <b>Picked · {d.names.length}</b>
-        {d.relations.length ? d.relations.map((r) => <span key={`${r.src}>${r.dst}`} className="ae-mono">{short(r.src)} → {short(r.dst)} <span className="ae-muted">({r.steps === 1 ? "direct" : `through ${r.steps - 1} object${r.steps > 2 ? "s" : ""}`})</span></span>)
-          : <span className="ae-muted">None of them feeds another: {d.common.length ? `their lineages share ${d.common.length} object${d.common.length > 1 ? "s" : ""}` : "their lineages do not meet"}.</span>}
+        {d.names.map((n) => <span key={n} className="ae-pickchip ae-mono" title={n}>{short(n)}{d.names.length > 1 && <button type="button" className="ae-link" aria-label={`Remove ${n}`} onClick={() => drop(n)}>×</button>}</span>)}
+        {d.names.length > 1 && (d.relations.length ? d.relations.map((r) => <span key={`${r.src}>${r.dst}`} className="ae-mono">{short(r.src)} → {short(r.dst)} <span className="ae-muted">({r.steps === 1 ? "direct" : `through ${r.steps - 1} object${r.steps > 2 ? "s" : ""}`})</span></span>)
+          : <span className="ae-muted">None feeds another: {d.common.length ? `their lineages share ${d.common.length} object${d.common.length > 1 ? "s" : ""}` : "their lineages do not meet"}.</span>)}
         {d.between && <button type="button" className="ae-btn" aria-pressed={d.between.shown} onClick={() => c.set({ between: d.between!.shown ? "0" : "1" })}>{d.between.shown ? `Fold the ${d.between.n} between` : `Show the ${d.between.n} between`}</button>}
-      </section>}
+      </section>
+      {!tables && <Fold label={`Columns to follow · ${ticked.length} of ${d.max_cols} ticked`} on={!ticked.length}>
+        <div className="ae-coltables">
+          {d.tables.map((t) => <Columns key={t.name} t={t} ticked={ticked} max={d.max_cols} setCols={setCols} />)}
+        </div>
+      </Fold>}
       {d.graphs.length > 1 && <Card title={`Shared by the picked tables: ${d.common.length}`}
-        sub="They are not on each other's chain, so each has its own graph below; these objects are in both lineages, at a level from each."
+        sub="They are not on each other's chain, so each can have its own graph; these objects are in both lineages, at a level from each."
         right={<button type="button" className="ae-btn" aria-pressed={!apart} onClick={() => setMode(!apart)}>{apart ? "Show as one graph" : "A graph each"}</button>}>
         {d.common.length ? <DataTable csv="shared_lineage.csv" rows={d.common} limit={15} columns={[
-          col("o", "Object", (x: ColLineagePage["common"][number]) => x.object, { wrap: "wrap", render: (x: ColLineagePage["common"][number]) => obj(x.object, null) }),
+          col("o", "Object", (x: ColLineagePage["common"][number]) => x.object, { wrap: "wrap", render: (x: ColLineagePage["common"][number]) => obj(x.object) }),
           col("t", "Type", (x: ColLineagePage["common"][number]) => (x.type ?? "").toLowerCase(), { wrap: "nowrap" }),
-          col("f", "Last load", (x: ColLineagePage["common"][number]) => x.fresh?.last ?? "none seen", { wrap: "nowrap" }),
+          col("f", "Last load", (x: ColLineagePage["common"][number]) => x.fresh?.last ?? (x.fresh?.age === "files" ? "reads files" : "none seen"), { wrap: "nowrap" }),
           ...d.graphs.map((p, i) => col(`l${i}`, `Level from ${short(p.name)}`, (x: ColLineagePage["common"][number]) => {
             const v = x.levels[i]?.level;
             return v == null ? "" : v > 0 ? `+${v}` : String(v);
           }, { wrap: "nowrap" }))]} /> : <p className="ae-muted">Nothing in common: their lineages do not meet.</p>}
       </Card>}
       {apart && d.graphs.map((p) => <Card key={p.name} title={`Lineage of ${p.name}`} sub={`${p.graph.nodes.length} objects`}>
-        <Graph graph={foldLanes(p.graph)} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("collineage", n.action.params)} />
+        <Graph graph={foldLanes(p.graph)} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && open(n.action.params as Record<string, string>)} />
         <LineageLegend graph={p.graph} theme={c.theme} />
       </Card>)}
-      {!apart && (g ? <Card help={HELP["collineage.graph"]} title={d.picks.length ? (only != null ? `Column ${only}: where it comes from and where it goes` : "Where the ticked columns come from and go") : "Table lineage of the picked tables"}
-        sub={`${g === folded && boxes ? "crowded levels in schema boxes · " : ""}last ${d.days} days · ${d.picks.length ? "a number per ticked column, on every table it flows through" : "tick columns above to follow them"}`}
+      {!apart && (g ? <Card help={HELP["collineage.graph"]} title={d.picks.length ? (only != null ? `Column ${only}: where it comes from and where it goes` : "Where the ticked columns come from and go") : tables ? "Lineage of the picked tables" : "Table lineage of the picked tables"}
+        sub={`last ${d.days} days${g === folded && boxes ? " · crowded levels in schema boxes" : ""}${d.picks.length ? " · a numbered dot per ticked column, on every table it flows through" : tables ? "" : " · tick columns above to follow them"}`}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
-        {typeN.length > 1 && <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
-          {typeN.map(([k, n]) => <label key={k}><input type="checkbox" checked={types.includes(k)} onChange={() => setTypes(types.includes(k) ? types.filter((x) => x !== k) : [...types, k])} />{k} <span className="ae-muted">{n}</span></label>)}
-          {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
-        </fieldset>}
+        {d.picks.length > 0 && <div className="ae-colpicks" role="group" aria-label="Ticked columns: click one to show only its path">
+          {d.picks.map((p) => (
+            <button key={p.id} type="button" className={`ae-colpick${only === p.k ? " on" : ""}`} aria-pressed={only === p.k} onClick={() => setOnly(only === p.k ? null : p.k)} title={`${p.id}: click to show only its path`}>
+              {dot(p.k)}<span className="ae-mono">{colName(p.id)}</span>{p.mark === "sensitive" && <span className="ae-otag ae-sens-tag">S</span>}{p.mark === "maybe" && <span className="ae-otag ae-maybe-tag">M</span>}
+              {noSrc.has(p.k) && <span className="ae-muted ae-small" title={isView(p.id) ? "A view's column: ACCESS_HISTORY does not record which base column it comes from; its base tables are drawn at table level" : "No write filled it from another column in the window: computed in the load (a key, a constant, a CASE), or loaded from outside"}>· no source seen</span>}
+            </button>))}
+          {only != null && <button type="button" className="ae-link" onClick={() => setOnly(null)}>every ticked column</button>}
+        </div>}
+        {noSrc.size > 0 && <p className="ae-muted ae-small">"No source seen": no write filled the column from another one in the last {d.days} days. Usually it is computed in the load (a generated key, a constant, a CASE), or it is a view's column, whose base column ACCESS_HISTORY does not record; a view's base tables are drawn at table level, without numbers.</p>}
         <div className="ae-colfind">
           <LineModePick value={lines} onPick={setLines} />
+          <label className="ae-field"><span>Database</span><select className="ae-input" value={db} onChange={(e) => { setDb(e.target.value); setSc(""); }}>
+            <option value="">Any database</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          <label className="ae-field"><span>Schema</span><select className="ae-input" value={sc} onChange={(e) => setSc(e.target.value)}>
+            <option value="">Any schema</option>{scs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="ae-field"><span>Name (comma-separated)</span>
             <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. stg_, tmp_" value={pat} onChange={(e) => setPat(e.target.value)} />
               <select className="ae-input" aria-label="How a name matches" value={patMode} onChange={(e) => setPatMode(e.target.value as NameMode)}>
                 <option value="contains">contains</option><option value="starts">starts with</option><option value="ends">ends with</option><option value="regex">regex</option></select></span></label>
-          {(types.length > 0 || pat.trim()) && <label className="ae-field"><span>Others</span><select className="ae-input" value={hide ? "hide" : "fade"} onChange={(e) => setHide(e.target.value === "hide")}>
+          {filtered && <label className="ae-field"><span>Others</span><select className="ae-input" value={hide ? "hide" : "fade"} onChange={(e) => setHide(e.target.value === "hide")}>
             <option value="fade">fade them</option><option value="hide">hide them, bridge the gaps</option></select></label>}
+          {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setTypes([]); setPat(""); setDb(""); setSc(""); }}>Clear ×</button>}
         </div>
-        <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : c.nav("collineage", n.action.params))} />
+        {typeN.length > 1 && <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
+          {typeN.map(([k, n]) => <label key={k}><input type="checkbox" checked={types.includes(k)} onChange={() => setTypes(types.includes(k) ? types.filter((x) => x !== k) : [...types, k])} />{k} <span className="ae-muted">{n}</span></label>)}
+          {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
+        </fieldset>}
+        <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : open(n.action.params as Record<string, string>))} />
         <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
-        <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables. A line in one colour carries one ticked column; grey lines carry several.</p>
+        <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables.{d.picks.length ? " A line in one colour carries one ticked column; several colours side by side, several columns." : ""}</p>
         <UsedOnly days={d.days} columns={d.picks.length > 0} />
       </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>)}
-      {d.rows.length > 0 && <Card title="The ticked columns, hop by hop">
-        <DataTable csv="column_lineage.csv" rows={d.rows.filter((r) => only == null || r.k === only)} limit={25} columns={[
-          col("k", "#", (r: ColHopRow & { k: number }) => r.k, { wrap: "nowrap", render: (r: ColHopRow & { k: number }) => dot(r.k) }),
-          col("p", "Ticked column", (r: ColHopRow & { pick: string }) => short(r.pick), { wrap: "nowrap" }),
-          col("w", "Way", (r: ColHopRow) => (r.way === "in" ? "source" : "use"), { wrap: "nowrap" }),
-          col("n", "Step", (r: ColHopRow) => r.level, { wrap: "nowrap" }),
-          col("c", "Column", (r: ColHopRow) => `${r.at}.${r.column ?? ""}`, { wrap: "wrap", render: (r: ColHopRow) => obj(r.at, r.column) }),
-          col("d", "", (r: ColHopRow) => (r.way === "in" ? "from" : "to"), { wrap: "nowrap" }),
-          col("o", "Other column", (r: ColHopRow) => `${r.other}.${r.other_column ?? ""}`, { wrap: "wrap", render: (r: ColHopRow) =>
-            !r.other_column ? <>{obj(r.other, null)} <span className="ae-muted">reads it</span></> : obj(r.other, r.other_column) }),
-          col("h", "How", (r: ColHopRow) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
-          col("l", "Last", (r: ColHopRow) => r.last, { wrap: "nowrap" })]} />
-      </Card>}
+      {!tables && d.rows.length > 0 && <Hops rows={d.rows.filter((r) => only == null || r.k === only)} colName={colName} page={page} />}
     </>
   );
 }
 
+/** The ticked columns hop by hop: one row per hop, with the whole chain from where the data starts to where it ends. */
+function Hops({ rows, colName, page }: { rows: Hop[]; colName: (id: string) => string; page: Page }) {
+  const c = useApp();
+  const chip = (id: string, here: boolean) => {
+    const field = /\.\$\d+$/.test(id);
+    return <button type="button" className={`ae-pchip${here ? " ae-pchip-functional" : ""}`} title={field ? `${id}: a field of the staged file (its position)` : id}
+      onClick={() => c.nav(page, { names: id.slice(0, id.lastIndexOf(".")) })}>{short(id)}</button>;
+  };
+  return (
+    <Card title="The ticked columns, hop by hop"
+      sub="One row per hop of a ticked column: step 1 is next to it, step 2 one further, and so on. The path is the whole chain, where the data starts first; the ticked column is highlighted. $1, $2: fields of a staged file, by position.">
+      <DataTable csv="column_lineage.csv" rows={rows} limit={25} columns={[
+        col("k", "#", (r: Hop) => r.k, { wrap: "nowrap", render: (r: Hop) => dot(r.k) }),
+        col("p", "Ticked column", (r: Hop) => colName(r.pick), { wrap: "nowrap", render: (r: Hop) => <span className="ae-mono">{colName(r.pick)}</span> }),
+        col("w", "Way", (r: Hop) => (r.way === "in" ? "comes from" : "goes to"), { wrap: "nowrap", render: (r: Hop) =>
+          <span className={r.way === "in" ? "ae-way-up" : "ae-way-down"}>{r.way === "in" ? "← comes from" : "→ goes to"}</span> }),
+        col("n", "Steps", (r: Hop) => r.level, { wrap: "nowrap" }),
+        col("t", "Path (data flows left to right)", (r: Hop) => (r.path ?? []).join(" > "), { wrap: "wrap", render: (r: Hop) => (
+          <span className="ae-pathchips">{(r.path ?? []).map((x, i) => <span key={x + i}>{i > 0 && <span className="ae-sep" aria-hidden>›</span>}{chip(x, x === r.pick)}</span>)}
+            {r.how === "READ" && <span className="ae-muted ae-small"> (the view reads it)</span>}</span>) }),
+        col("h", "How", (r: Hop) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
+        col("l", "Last", (r: Hop) => r.last, { wrap: "nowrap" })]} />
+    </Card>
+  );
+}
+
 /** One picked table: its columns with a hop (and sensitive ones), to tick; ticking adds DB.SCHEMA.TABLE.COLUMN to cols. */
-function Columns({ t, ticked, max, setCols, onDrop }: { t: ColLineagePage["tables"][number]; ticked: string[]; max: number; setCols: (xs: string[]) => void; onDrop?: () => void }) {
+function Columns({ t, ticked, max, setCols }: { t: ColLineagePage["tables"][number]; ticked: string[]; max: number; setCols: (xs: string[]) => void }) {
   const [f, setF] = useState("");
   const id = (c: string) => `${t.name}.${c}`;
   const hop = t.columns.filter((c) => c.up || c.down);
@@ -173,8 +223,7 @@ function Columns({ t, ticked, max, setCols, onDrop }: { t: ColLineagePage["table
     <section className="ae-coltable">
       <header>
         <span className="ae-mono ae-wrap"><b>{t.name}</b></span>
-        <span className="ae-muted ae-small">{(t.type ?? "").toLowerCase()} · {t.columns.length} columns, {hop.length} with lineage{t.fresh?.last ? ` · last load ${t.fresh.last}` : ""}</span>
-        {onDrop && <button type="button" className="ae-link" onClick={onDrop} aria-label={`Remove ${t.name}`}>remove</button>}
+        <span className="ae-muted ae-small">{(t.type ?? "").toLowerCase()} · {t.columns.length} columns, {hop.length} with lineage{t.fresh?.last ? ` · last load ${t.fresh.last}` : t.fresh?.age === "files" ? " · reads files" : ""}</span>
       </header>
       {t.columns.length > 8 && <input className="ae-input" type="search" placeholder="filter its columns" value={f} onChange={(e) => setF(e.target.value)} aria-label={`Filter the columns of ${t.name}`} />}
       <div className="ae-checks ae-colchecks">
@@ -184,7 +233,7 @@ function Columns({ t, ticked, max, setCols, onDrop }: { t: ColLineagePage["table
           return (
             <label key={c.name} title={`${c.up} hop(s) in, ${c.down} out`} className={!c.up && !c.down ? "ae-muted" : undefined}>
               <input type="checkbox" checked={on} disabled={!on && full} onChange={() => flip(c.name)} />
-              {on && <span className="ae-dot" style={{ background: SERIES[(k - 1) % SERIES.length] }}>{k}</span>}
+              {on && dot(k)}
               <span className="ae-mono">{c.name}</span>
               <span className="ae-muted ae-small">↑{c.up} ↓{c.down}</span>
               {c.mark === "sensitive" && <span className="ae-otag ae-sens-tag">Sensitive</span>}
@@ -196,7 +245,6 @@ function Columns({ t, ticked, max, setCols, onDrop }: { t: ColLineagePage["table
       <div className="ae-coltools">
         <button type="button" className="ae-btn" disabled={!hop.length || full} onClick={() => setCols([...ticked, ...hop.map((c) => id(c.name)).filter((x) => !ticked.includes(x))].slice(0, max))}>Tick all with lineage</button>
         <button type="button" className="ae-btn" disabled={!ticked.some((x) => x.startsWith(t.name + "."))} onClick={() => setCols(ticked.filter((x) => !x.startsWith(t.name + ".")))}>Untick all</button>
-        <span className="ae-muted ae-small">{ticked.length} of {max} ticked (all tables)</span>
       </div>
     </section>
   );

@@ -219,6 +219,8 @@ export function foldLanes(g: Graph, max = MAX_BOXES, noun = "object"): Graph {
       const box = makeNode(`lane${lane.index}:${k}`, dbs ? "database_group" : "schema_group", lane.index, {
         label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema, sub: plural(xs.length, noun),
         marks: xs.some((n) => n.marks.includes("sensitive")) ? ["sensitive"] : [],
+        // column lineage: the ticked columns that reach any object inside, so a folded box still says which
+        ...(xs.some((n) => n.dots?.length) ? { dots: [...new Set(xs.flatMap((n) => n.dots ?? []))].sort((a, b) => a - b), dots_total: xs.find((n) => n.dots_total)?.dots_total } : {}),
       });
       out = fold(out, box, xs, `${noun}s`);
     }

@@ -683,6 +683,13 @@ def ident(name):
     return '"' + name.replace('"', '""') + '"'
 
 
+def app_ref(o):
+    """A Streamlit app's DB.SCHEMA.NAME as a quoted identifier. A personal database (USER$first.last@company.com) has
+    dots in its name, so its schema and app are taken from the right."""
+    parts = o.rsplit(".", 2) if o.upper().startswith("USER$") else o.split(".", 2)
+    return ".".join(ident(p) for p in parts)
+
+
 def line(e):
     return " ".join(str(e).split())[:300]
 
@@ -747,16 +754,18 @@ BEAT = 60  # seconds between the "still working" lines of a long load
 def progress(fn):
     """The reads inside report what they do as fn(line) ("SHOW GRANTS TO ROLE: 340 of 2,000"): server.py keeps the
     lines for the page. A context variable, so two loads at once (shared and My access) keep their own lines.
-    Every BEAT seconds one more line says how long it has run and what is still running (or the last line), so a
-    statement that takes many minutes still shows signs of life."""
-    s = dict(fn=fn, last=None, running={})
+    Every BEAT seconds one more line says what is still running and for how long (or the last line and how long
+    since it), then how long the whole read has run, so a statement that takes many minutes still shows signs of life
+    and a slow step is not mistaken for the whole read."""
+    s = dict(fn=fn, last=None, last_t=time.monotonic(), running={})
     stop, t0 = threading.Event(), time.monotonic()
 
     def beat():
         while not stop.wait(BEAT):
             now, run = time.monotonic(), dict(s["running"])
-            what = ", ".join(f"{k} (for {span(now - v)})" for k, v in run.items()) or s["last"] or "starting"
-            fn(f"Still working after {span(now - t0)}: {what}")
+            what = (", ".join(f"{k} (for {span(now - v)})" for k, v in run.items())
+                    or (f"{s['last']} (for {span(now - s['last_t'])})" if s["last"] else "starting"))
+            fn(f"Still working: {what} · whole read {span(now - t0)}")
     t = _sink.set(s)
     threading.Thread(target=beat, daemon=True).start()
     try:
@@ -769,7 +778,7 @@ def progress(fn):
 def say(text):
     s = _sink.get()
     if s:
-        s["last"] = text
+        s["last"], s["last_t"] = text, time.monotonic()
         s["fn"](text)
 
 
@@ -1181,7 +1190,7 @@ def app_grants(apps, have, many, text):
     note). The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: granted_to's values."""
     apps, have, out, bad, other = sorted({o for o in apps if o and o.count(".") >= 2}), set(have), [], [], {}
     owned = {o for who, pv, o in have if who and pv == "OWNERSHIP"}
-    got = many(["SHOW GRANTS ON STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    got = many(["SHOW GRANTS ON STREAMLIT " + app_ref(o) for o in apps])
     for o, r in zip(apps, got):
         if isinstance(r, Exception):
             bad.append(f"{o}: {text(r)}")
@@ -1210,7 +1219,7 @@ def app_info(apps, many, text):
     COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE)], source, note). The same text is in access.py and
     SP_ACCESS_SNAPSHOT (sql/1_setup.sql). to verify: the source columns of an app created FROM a stage or repository."""
     apps, out, bad = sorted({o for o in apps if o and o.count(".") >= 2}), [], []
-    got = many(["DESCRIBE STREAMLIT " + ".".join(ident(p) for p in o.split(".", 2)) for o in apps])
+    got = many(["DESCRIBE STREAMLIT " + app_ref(o) for o in apps])
     for o, r in zip(apps, got):
         if isinstance(r, Exception):
             bad.append(f"{o}: {text(r)}")
@@ -1386,11 +1395,15 @@ def live(query, old=None, old_use=None, old_lin=None):
     except Exception:
         db = None
 
+    step = [time.monotonic()]  # when the step now ending began: each note line says how long its step took
+
     def note(name, source, why):
         src[name] = source
         if why:
             notes[name] = why
-        say(f"{name}: {source}" + (f" ({why[:200]})" if why else ""))
+        now = time.monotonic()
+        say(f"{name}: {source}" + (f" ({why[:200]})" if why else "") + f" · {span(now - step[0])}")
+        step[0] = now
 
     def usage_sql(q, secondary):  # roles, secondary roles and warehouses per user: grouped first, JSON parsed on the groups
         sql = f"""WITH Q AS (SELECT USER_NAME, ROLE_NAME, WAREHOUSE_NAME, SECONDARY_ROLE_STATS, COUNT(*) AS N, MAX(START_TIME) AS T
@@ -1776,20 +1789,18 @@ def live(query, old=None, old_use=None, old_lin=None):
         d["LINEAGE"] = []
         note("lineage", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
 
-    try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query), else SHOW (what this role can see)
-        streams_au = src.get("grants") == "ACCOUNT_USAGE"
-        try:
-            if not streams_au:
-                raise RuntimeError("ACCOUNT_USAGE not read")
+    try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query, no SHOW fallback: a refused or slow
+        # view is a note), else SHOW (what this role can see)
+        if src.get("grants") == "ACCOUNT_USAGE":
             d["STREAM"] = [dict(STREAM_NAME=x["STREAM"], SOURCE_NAME=clean(x.get("TABLE_NAME")), SOURCE_TYPE=blank(x.get("SOURCE_TYPE")))
                            for x in say("ACCOUNT_USAGE.STREAMS…") or rows(STREAMS_SQL)]
-            how, why = "ACCOUNT_USAGE", None
-        except Exception as e:
+            how = "ACCOUNT_USAGE"
+        else:
             d["STREAM"] = [dict(STREAM_NAME=f"{x['database_name']}.{x['schema_name']}.{clean(x['name'])}",
                                 SOURCE_NAME=clean(x.get("table_name")), SOURCE_TYPE=blank(x.get("source_type")))
                            for x in say("SHOW STREAMS IN ACCOUNT…") or rows("SHOW STREAMS IN ACCOUNT")]
-            how, why = "SHOW", f"ACCOUNT_USAGE.STREAMS: {line(e)}; SHOW lists only the streams this role sees" if streams_au else None
-        note("streams", how, why)
+            how = "SHOW"
+        note("streams", how, None)
     except Exception as e:
         note("streams", "UNAVAILABLE", line(e))
     try:  # what each object is built from: ACCOUNT_USAGE.OBJECT_DEPENDENCIES only, no SHOW gives it
@@ -7289,8 +7300,10 @@ def how_often(copy):
 
 
 def freshness(obj):
-    """dict(age (current | recent | stale | old | none), last, days): how long ago obj was last loaded (last_loads),
-    counted from the data's read time."""
+    """dict(age (current | recent | stale | old | none | files), last, days): how long ago obj was last loaded
+    (last_loads), counted from the data's read time; files: an external table or stage, which reads files in place."""
+    if kinds.get(obj) in ("EXTERNAL TABLE", "STAGE"):  # reads its files where they lie: nothing is loaded into it
+        return dict(age="files", last=None, days=None)
     last = last_loads().get(obj)
     if not last:
         return dict(age="none", last=None, days=None)
@@ -7343,12 +7356,13 @@ def column_lineage(obj):
     other, out: the other's comes from it), level (1: obj's own hop, 2: the next one, ...), start (obj's column the
     chain hangs off; None: read through obj), at (the object holding column), column (None: read through at), other,
     other_column, how (COPY | READ), last, sensitive (a column on either side is), marks (start, column, other:
-    sens_mark))], into obj first, each chain in order. None when the data has no column lineage."""
+    sens_mark), path (obj's column ... this hop's far end, in data-flow order))], into obj first, each chain in order.
+    None when the data has no column lineage."""
     if (source.get("data") or {}).get("LINEAGE") is None:
         return None
     out, seen = [], set()
 
-    def walk(way, at, col, start, level):  # col None: every hop of at (level 1), else only the hops of that column
+    def walk(way, at, col, start, level, chain=()):  # col None: every hop of at (level 1), else only that column's hops
         hops = lin_in.get(at, []) if way == "in" else lin_out.get(at, [])
         for x in sorted(hops, key=lambda x: str(x["LAST_USED"] or ""), reverse=True):
             mine, them = ((x["COLUMN_NAME"], x["SOURCE_COLUMN"]) if way == "in" else (x["SOURCE_COLUMN"], x["COLUMN_NAME"]))
@@ -7357,12 +7371,14 @@ def column_lineage(obj):
                 continue
             seen.add((way, at, mine, other, them))
             s = mine if level == 1 else start
+            hop = (chain or (f"{at}.{mine}" if mine else at,)) + (f"{other}.{them}" if them else other,)
             out.append(dict(way=way, level=level, start=s, at=at, column=mine, other=other,
+                            path=list(reversed(hop)) if way == "in" else list(hop),  # in data-flow order
                             other_column=them, how=x["HOW"], last=str(x["LAST_USED"] or "")[:16],
                             sensitive=sens_col(x["SOURCE_NAME"], x["SOURCE_COLUMN"]) or sens_col(x["OBJECT_NAME"], x["COLUMN_NAME"]),
                             marks=dict(start=sens_mark(obj, s), column=sens_mark(at, mine), other=sens_mark(other, them))))
             if them is not None:  # a read through a view names no view column to follow
-                walk(way, other, them, mine if level == 1 else start, level + 1)
+                walk(way, other, them, mine if level == 1 else start, level + 1, hop)
     walk("in", obj, None, None, 1)
     walk("out", obj, None, None, 1)
     return out
