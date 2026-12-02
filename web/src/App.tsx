@@ -31,7 +31,7 @@ import { WhatIfPageView } from "./pages/Whatif";
 import { UserPage } from "./pages/User";
 
 // server.SHARED_ONLY: pages about everyone, not in My access (home is in both)
-const SHARED_ONLY: Page[] = ["review", "flow", "changes", "objuse", "activity", "collineage"];
+const SHARED_ONLY: Page[] = ["review", "flow", "changes", "objuse", "activity"];
 /** The page to show after switching to the shared view or My access. */
 export const viewPage = (page: Page, mine: boolean): Page => (mine && SHARED_ONLY.includes(page) ? "access" : page);
 const PAGES: Page[] = ["home", "access", "user", "role", "object", "collineage", "check", "graph", "see", "compare", "request", "sensitive", "flow", "rules", "review", "whatif", "usage", "objuse", "activity", "changes"];

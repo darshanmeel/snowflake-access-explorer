@@ -44,7 +44,7 @@ GROUP = {"home": "home", "access": "access", "object": "access", "collineage": "
          "check": "ask", "compare": "ask", "request": "ask", "graph": "ask", "whatif": "ask",
          "rules": "risk", "sensitive": "risk", "flow": "risk", "usage": "risk", "objuse": "risk", "activity": "risk",
          "review": "govern", "changes": "govern"}  # side nav groups
-SHARED_ONLY = {"review", "flow", "changes", "objuse", "activity", "collineage"}
+SHARED_ONLY = {"review", "flow", "changes", "objuse", "activity"}
 KIND = {"functional": "Functional role", "technical": "Technical role", "group": "Group role",
         "database": "Database role", "admin": "Admin role", "object": "Object"}
 KNOWN = {"user", "functional", "technical", "group", "admin", "object"}
@@ -4624,7 +4624,7 @@ ROUTES = {"home": home_page, "access": access_page, "user": user_page, "privs": 
           "compare": compare_page, "grid": grid_page, "flow": flow_page, "usage": usage_page, "objuse": objuse_page, "changes": changes_page,
           "activity": activity_page, "collineage": collineage_page, "sql": sql_page, "finding": finding_page}
 WITH_REFS = {"request", "who", "access", "user", "role", "object", "check", "sensitive", "rules", "review",
-             "whatif", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "finding"}
+             "whatif", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "finding", "collineage"}
 CSV = {"rules": rules_csv, "review": review_csv, "whatif": whatif_csv, "privs": privs_csv, "access": access_csv,
        "held": held_csv, "grantees": grantees_csv, "who": who_csv, "flow": flow_csv, "objuse": objuse_csv}
 
