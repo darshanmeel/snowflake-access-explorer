@@ -34,6 +34,7 @@ function Body({ d }: { d: ColLineagePage }) {
   const [only, setOnly] = useState<number | null>(null); // one ticked column's path only
   const [all, setAll] = useState(false);
   const [types, setTypes] = useState<string[]>([]); // object types to show, none: every type
+  const [together, setTogether] = useState(false); // apart picked tables in one graph anyway
   const setCols = (xs: string[]) => { setOnly(null); c.set({ cols: xs.length ? xs.join(",") : null }); };
   const drop = (o: string) => c.set({ names: d.names.filter((x) => x !== o).join(",") || null, cols: ticked.filter((x) => !x.startsWith(o + ".")).join(",") || null });
   const ty = (n: { type: string | null }) => (n.type ?? "unknown").toLowerCase();
@@ -74,7 +75,23 @@ function Body({ d }: { d: ColLineagePage }) {
           </button>))}
         {only != null && <button type="button" className="ae-link" onClick={() => setOnly(null)}>show every ticked column</button>}
       </div>}
-      {g ? <Card help={HELP["collineage.graph"]} title={d.picks.length ? (only != null ? `Column ${only}: where it comes from and where it goes` : "Where the ticked columns come from and go") : "Table lineage of the picked tables"}
+      {d.graphs.length > 1 && <Card title={`Shared by the picked tables: ${d.common.length}`}
+        sub="They are not on each other's chain, so each has its own graph below; these objects are in both lineages, at a level from each."
+        right={<button type="button" className="ae-btn" aria-pressed={together} onClick={() => setTogether(!together)}>{together ? "A graph each" : "Show as one graph"}</button>}>
+        {d.common.length ? <DataTable csv="shared_lineage.csv" rows={d.common} limit={15} columns={[
+          col("o", "Object", (x: ColLineagePage["common"][number]) => x.object, { wrap: "wrap", render: (x: ColLineagePage["common"][number]) => obj(x.object, null) }),
+          col("t", "Type", (x: ColLineagePage["common"][number]) => (x.type ?? "").toLowerCase(), { wrap: "nowrap" }),
+          col("f", "Last load", (x: ColLineagePage["common"][number]) => x.fresh?.last ?? "none seen", { wrap: "nowrap" }),
+          ...d.graphs.map((p, i) => col(`l${i}`, `Level from ${short(p.name)}`, (x: ColLineagePage["common"][number]) => {
+            const v = x.levels[i]?.level;
+            return v == null ? "" : v > 0 ? `+${v}` : String(v);
+          }, { wrap: "nowrap" }))]} /> : <p className="ae-muted">Nothing in common: their lineages do not meet.</p>}
+      </Card>}
+      {d.graphs.length > 1 && !together && d.graphs.map((p) => <Card key={p.name} title={`Lineage of ${p.name}`} sub={`${p.graph.nodes.length} objects`}>
+        <Graph graph={foldLanes(p.graph)} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("collineage", n.action.params)} />
+        <LineageLegend graph={p.graph} theme={c.theme} />
+      </Card>)}
+      {(d.graphs.length < 2 || together) && (g ? <Card help={HELP["collineage.graph"]} title={d.picks.length ? (only != null ? `Column ${only}: where it comes from and where it goes` : "Where the ticked columns come from and go") : "Table lineage of the picked tables"}
         sub={`${g === folded && boxes ? "crowded levels in schema boxes · " : ""}last ${d.days} days · ${d.picks.length ? "a number per ticked column, on every table it flows through" : "tick columns above to follow them"}`}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         {typeN.length > 1 && <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
@@ -85,7 +102,7 @@ function Body({ d }: { d: ColLineagePage }) {
         <LineageLegend graph={g} theme={c.theme} />
         <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables. A line in one colour carries one ticked column; grey lines carry several.</p>
         <UsedOnly days={d.days} columns={d.picks.length > 0} />
-      </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>}
+      </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>)}
       {d.rows.length > 0 && <Card title="The ticked columns, hop by hop">
         <DataTable csv="column_lineage.csv" rows={d.rows.filter((r) => only == null || r.k === only)} limit={25} columns={[
           col("k", "#", (r: ColHopRow & { k: number }) => r.k, { wrap: "nowrap", render: (r: ColHopRow & { k: number }) => dot(r.k) }),

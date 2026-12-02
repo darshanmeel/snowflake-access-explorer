@@ -2640,7 +2640,7 @@ def collineage_page(p, view):
     picks = [x for x in picks if any(x.startswith(o + ".") for o in names)][:MAX_COL_PICKS]
     out |= dict(tables=tables, reason=None if ok else why)
     if not picks:
-        return out | dict(graph=tables_graph(names))
+        return out | dict(graph=tables_graph(names)) | split([(o, tables_graph([o])) for o in names])
     rows = []
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))
@@ -2648,7 +2648,26 @@ def collineage_page(p, view):
         rows += [dict(r, k=k, pick=x) for r in own[o] if r["start"] == c]
     owners = list(dict.fromkeys(next(o for o in names if x.startswith(o + ".")) for x in picks))
     return out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
-                      rows=rows, graph=columns_graph(owners, rows))
+                      rows=rows, graph=columns_graph(owners, rows)) | split(
+        [(o, columns_graph([o], [r for r in rows if r["pick"].startswith(o + ".")])) for o in owners])
+
+
+def split(parts):
+    """Several picked tables none of which is on another's chain: one graph each (graphs), and the objects their
+    lineages share with the level from each (common), since one graph would put them at clashing distances. One
+    table, or picks on each other's chain: nothing (the one graph shows them)."""
+    parts = [(o, g) for o, g in parts if g]
+    if len(parts) < 2 or any(o in g["levels"] for p, g in parts for o, _ in parts if o != p):
+        return dict(graphs=[], common=[])
+    seen = {}
+    for o, g in parts:
+        for n, v in g["levels"].items():
+            if n != o:
+                seen.setdefault(n, {})[o] = v
+    common = [dict(object=n, type=a.kinds.get(n), fresh=a.freshness(n), levels=[dict(pick=o, level=lv.get(o)) for o, _ in parts])
+              for n, lv in seen.items() if len(lv) > 1]
+    common.sort(key=lambda x: (min(abs(v["level"]) for v in x["levels"] if v["level"] is not None), x["object"]))
+    return dict(graphs=[dict(name=o, graph=g) for o, g in parts], common=common)
 
 
 def place(centre, links):
@@ -2683,7 +2702,7 @@ def multi_graph(title, centre, lane, links, edge, extra=None):
     picked = {lane[c] for c in centre if c in lane}
     lo, hi = min(picked), max(picked)
     label = lambda v: ("Picked" if v in picked else f"{lo - v} step{'s' if lo - v > 1 else ''} before" if v < lo  # noqa: E731
-                       else f"{v - hi} step{'s' if v - hi > 1 else ''} after" if v > hi else f"Between: {v - lo} after the first")
+                       else f"{v - hi} step{'s' if v - hi > 1 else ''} after" if v > hi else f"Between +{v - lo}")
     others = [o for o in centre]
 
     def node(n):
@@ -2694,7 +2713,7 @@ def multi_graph(title, centre, lane, links, edge, extra=None):
                     badge="", tip=n, marks=["sensitive"] if n in S["sens"] else [], rules=[], group=None, fresh=a.freshness(n), pick=n in centre,
                     action=None if n in centre else dict(kind="page", page="collineage", params=dict(names=",".join(others + [n])))) | (extra(n) if extra else {})
     nodes = [node(n) for n in sorted(lane, key=lambda n: (lane[n], n))]
-    return dict(title=title, header=f"{len(nodes)} objects, {len(lanes)} levels", level="lineage", note=None, full=True,
+    return dict(title=title, header=f"{len(nodes)} objects, {len(lanes)} levels", level="lineage", note=None, full=True, levels=lane,
                 selected=centre[0] if len(centre) == 1 else None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
                 nodes=nodes, edges=[edge(s_, d_, x) for (s_, d_), x in links.items() if s_ in lane and d_ in lane],
                 groups={}, src=None, focus=None,

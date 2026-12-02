@@ -1660,4 +1660,7 @@ export interface ColLineagePage {
   rows: (ColHopRow & { k: number; pick: string })[];
   graph: Graph | null;
   check_sql: string; // GET_LINEAGE text for the picked tables: run before dropping or changing them
+  /** Picked tables none of which is on another's chain: a graph each, and what their lineages share (level from each). */
+  graphs: { name: string; graph: Graph }[];
+  common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
 }

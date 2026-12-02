@@ -178,9 +178,14 @@ def test_paged():
     lane = {x["label"]: i for i, x in enumerate(g["lanes"])}
     at = {n["id"]: n["lane"] for n in g["nodes"]}
     assert at["SALES.CORE.TBL_CUSTOMER"] == lane["Picked"] and at["SALES.PIPELINE.STG_LANDING"] == lane["3 steps before"]
+    two = js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER,FINANCE.REPORT.TBL_REVENUE")  # apart, sharing their sources
+    assert [x["name"] for x in two["graphs"]] == ["SALES.CORE.TBL_CUSTOMER", "FINANCE.REPORT.TBL_REVENUE"]  # a graph each
+    shared = {x["object"]: [v["level"] for v in x["levels"]] for x in two["common"]}
+    assert shared["SALES.CLEAN.TBL_ORDER"] == [-1, -1] and shared["SALES.PIPELINE.STG_LANDING"] == [-3, -3], shared
+    assert not js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")["graphs"]  # on one chain: one graph
     far = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")["graph"]  # picks 4 levels apart
     lab = [x["label"] for x in far["lanes"]]
-    assert lab[0] == lab[-1] == "Picked" and lab[1:-1] == [f"Between: {i} after the first" for i in (1, 2, 3)]
+    assert lab[0] == lab[-1] == "Picked" and lab[1:-1] == [f"Between +{i}" for i in (1, 2, 3)]
     two = "SALES.CORE.TBL_CUSTOMER.EMAIL,SALES.CORE.TBL_CUSTOMER.PHONE"
     cc = js(f"/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER&cols={two}")
     assert [x["k"] for x in cc["picks"]] == [1, 2] and {r["k"] for r in cc["rows"]} == {1, 2}
