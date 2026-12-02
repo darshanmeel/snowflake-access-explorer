@@ -205,7 +205,7 @@ function Hops({ rows, colName, page }: { rows: Hop[]; colName: (id: string) => s
         col("t", "Path (data flows left to right)", (r: Hop) => (r.path ?? []).join(" > "), { wrap: "wrap", render: (r: Hop) => (
           <span className="ae-pathchips">{(r.path ?? []).map((x, i) => <span key={x + i}>{i > 0 && <span className="ae-sep" aria-hidden>›</span>}{chip(x, x === r.pick)}</span>)}
             {r.how === "READ" && <span className="ae-muted ae-small"> (the view reads it)</span>}</span>) }),
-        col("h", "How", (r: Hop) => (r.how === "COPY" ? "copied by a write" : "read through a view"), { wrap: "nowrap" }),
+        col("h", "How", (r: Hop) => (r.how === "COPY" ? "copied by a write" : r.how === "DEFINED" ? "view built on it (column not recorded)" : "read through a view"), { wrap: "nowrap" }),
         col("l", "Last", (r: Hop) => r.last, { wrap: "nowrap" })]} />
     </Card>
   );

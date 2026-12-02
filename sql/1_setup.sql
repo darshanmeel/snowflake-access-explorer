@@ -153,6 +153,13 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_LINEAGE (   -- column lineage 
     LAST_USED TIMESTAMP_LTZ          -- last query that did it
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
+-- name: TABLE_COLUMN
+CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_COLUMN (   -- every table's and view's columns, ACCOUNT_USAGE.COLUMNS
+    RUN_ID VARCHAR(36),              -- (empty when not readable), one row per object
+    OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT
+    COLUMN_LIST VARCHAR              -- its column names in their order, joined by CHR(31)
+) DATA_RETENTION_TIME_IN_DAYS = 0;
+
 -- name: TABLE_DEPENDENCY
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY (   -- what each view, dynamic table, stream, ... is built
     RUN_ID VARCHAR(36),              -- from, from ACCOUNT_USAGE.OBJECT_DEPENDENCIES (empty when not readable)
@@ -198,6 +205,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_APP SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_LINEAGE (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_LINEAGE SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: RETENTION_COLUMN (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_COLUMN SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_DEPENDENCY (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY SET DATA_RETENTION_TIME_IN_DAYS = 0;
@@ -246,9 +256,10 @@ OBJECT_USE = "&DB.&SCHEMA.TBL_ACCESS_OBJECT_USE"
 ACTIVITY = "&DB.&SCHEMA.TBL_ACCESS_ACTIVITY"
 APP = "&DB.&SCHEMA.TBL_ACCESS_APP"
 DEPENDENCY = "&DB.&SCHEMA.TBL_ACCESS_DEPENDENCY"
+COLUMN = "&DB.&SCHEMA.TBL_ACCESS_COLUMN"
 LINEAGE = "&DB.&SCHEMA.TBL_ACCESS_LINEAGE"
 LIN_COLS = "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"
-DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, LINEAGE, OBJECT_USE, ACTIVITY]
+DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, COLUMN, LINEAGE, OBJECT_USE, ACTIVITY]
 GRANT_COLS = ["RUN_ID", "GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME", "IS_FUTURE", "GRANT_OPTION", "GRANTED_BY"]
 TAG_COLS = ["RUN_ID", "OBJECT_NAME", "DOMAIN", "COLUMN_NAME", "TAG_NAME", "TAG_VALUE", "APPLY_METHOD"]
 APP_COLS = ["RUN_ID", "APP_NAME", "QUERY_WAREHOUSE", "COMPUTE_POOL", "RUNTIME_NAME", "SOURCE_LOCATION", "MAIN_FILE"]
@@ -772,11 +783,31 @@ STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM
     FROM {AU}.STREAMS WHERE DELETED IS NULL"""
 # what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
 # access.py
+# every table's and view's columns, one row per object, the names in their order joined by CHR(31) (no name holds it):
+# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT
+COLS_SQL = f"""SELECT TABLE_CATALOG || '.' || TABLE_SCHEMA || '.' || TABLE_NAME AS OBJECT_NAME,
+    LISTAGG(COLUMN_NAME, CHR(31)) WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
+    FROM {AU}.COLUMNS WHERE DELETED IS NULL GROUP BY 1"""
 DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
     REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
     REFERENCED_DATABASE || '.' || REFERENCED_SCHEMA || '.' || REFERENCED_OBJECT_NAME AS REFERENCED_NAME,
     REFERENCED_OBJECT_DOMAIN AS REFERENCED_TYPE, DEPENDENCY_TYPE
     FROM {AU}.OBJECT_DEPENDENCIES"""
+
+
+def columns(session, run_id, mode):
+    """Every table's and view's columns, ACCOUNT_USAGE.COLUMNS (as access.live) in one INSERT ... SELECT, one row per
+    object; P_SOURCE=SHOW or an error: UNAVAILABLE, the run stays OK (the Column lineage page then lists only the
+    columns with a hop)."""
+    try:
+        if mode == "SHOW":
+            raise LookupError("ACCOUNT_USAGE not read; the column list has no SHOW")
+        session.sql(f"""INSERT INTO {COLUMN} (RUN_ID, OBJECT_NAME, COLUMN_LIST)
+                        SELECT '{run_id}', C.* FROM ({COLS_SQL}) C""").collect(**TIMED)
+        return "ACCOUNT_USAGE", None
+    except Exception as e:
+        session.sql(f"DELETE FROM {COLUMN} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
+        return "UNAVAILABLE", first_line(e)
 
 
 def dependencies(session, run_id, mode):
@@ -1211,9 +1242,13 @@ def activity_sql(since, client=True):
             UNION ALL
             SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
             FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
-            UNION ALL  -- one row per object written and object read by the same query: the copy hops of the lineage
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            UNION ALL  -- the copy hops of the lineage: each object written and an object one of its written columns
+            -- came from (directSources), so a lookup or filter table is no source; a write that names no column source:
+            -- every object it read
+            SELECT DISTINCT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
+                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
+                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
@@ -1231,6 +1266,7 @@ def activity_sql(since, client=True):
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
+
 
 def activity(session, run_id, why, plan=False):
     """Table activity per day, user, role, client, object and statement (access.activity_sql has the same text). To
@@ -1278,14 +1314,18 @@ def lineage_cols_sql(since):
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns") K,
                  LATERAL FLATTEN(K.VALUE:"directSources") S
             UNION ALL
-            SELECT D.VALUE:"objectName"::STRING, NULL, B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
+            SELECT D.VALUE:"objectName"::STRING,  -- a query that read one column of it: the base columns are that column's
+                   IFF(ARRAY_SIZE(D.VALUE:"columns") = 1, D.VALUE:"columns"[0]:"columnName"::STRING, NULL),
+                   B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
                  LATERAL FLATTEN(B.VALUE:"columns") K
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
               AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
             UNION ALL
-            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            SELECT DISTINCT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
+                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
+                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
         FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
@@ -1434,6 +1474,7 @@ def run(session, p_source):
         keep("apps", *apps(session, run_id))
         step = "dependencies"
         keep("dependencies", *dependencies(session, run_id, mode))
+        keep("columns", *columns(session, run_id, mode))
         step = "usage"
         keep("usage", *waits[2]())
         step = "object_use"
@@ -1453,7 +1494,7 @@ def run(session, p_source):
                 pass
     for name, t in [("grants", GRANT), ("user_roles", USER_ROLE), ("users", USER), ("usage", USAGE), ("tags", TAG),
                     ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY),
-                    ("apps", APP), ("dependencies", DEPENDENCY),
+                    ("apps", APP), ("dependencies", DEPENDENCY), ("columns", COLUMN),
                     ("lineage", LINEAGE)]:
         result["row_counts"][name] = count(session, t, run_id)
     if result["status"] == "FAILED":  # drop this run's partial rows
@@ -1797,6 +1838,9 @@ GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_APP TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_LINEAGE_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_LINEAGE TO ROLE &APP_ROLE;
+
+-- name: GRANT_TABLE_COLUMN_APP (may fail)
+GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_COLUMN TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_DEPENDENCY_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY TO ROLE &APP_ROLE;

@@ -477,7 +477,8 @@ def fake_snowflake(d, au, info=False):
                 return [{k: v for k, v in x.items() if k != "USER_NAME"} for x in d["USER"] if x["USER_NAME"] == me[1]]
             for view, rows in (("GRANTS_TO_USERS", d["USER_ROLE"]), ("USERS", d["USER"]),
                                ("QUERY_HISTORY", d["USAGE"]), ("TAG_REFERENCES", d["TAG"]), ("POLICY_REFERENCES", d["POLICY"]),
-                               ("ACCESS_HISTORY", d["OBJECT_USE"]), ("OBJECT_DEPENDENCIES", d["DEPENDENCY"])):
+                               ("ACCESS_HISTORY", d["OBJECT_USE"]), ("OBJECT_DEPENDENCIES", d["DEPENDENCY"]),
+                               ("COLUMNS", d["COLUMN"])):
                 if f"ACCOUNT_USAGE.{view} " in s + " ":
                     return [dict(x) for x in rows]
             raise AssertionError(s)
@@ -753,6 +754,7 @@ def test_live():
         else:
             assert s["TAG"] == d["TAG"] and s["POLICY"] == d["POLICY"] and s["USAGE"] == d["USAGE"]
             assert s["DEPENDENCY"] == d["DEPENDENCY"] and src["dependencies"] == "ACCOUNT_USAGE"
+            assert s["COLUMN"] == d["COLUMN"] and src["columns"] == "ACCOUNT_USAGE"
             assert sorted(map(str, s["LINEAGE"])) == sorted(map(str, d["LINEAGE"])) and src["lineage"] == "ACCOUNT_USAGE"
             assert s["OBJECT_USE"] == d["OBJECT_USE"] and src["object_use"] == "ACCOUNT_USAGE"
             assert s["ACTIVITY"] == d["ACTIVITY"] and src["activity"] == "ACCOUNT_USAGE"

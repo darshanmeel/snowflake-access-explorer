@@ -2638,6 +2638,8 @@ def collineage_page(p, view):
                 c["up" if r["way"] == "in" else "down"] += 1
         for c in a.sensitive_cols(o):
             cols.setdefault(c, dict(name=c, up=0, down=0, mark="sensitive"))
+        for c in a.cols_of.get(o, []):  # every column it has (TBL_ACCESS_COLUMN), with a hop or not
+            cols.setdefault(c, dict(name=c, up=0, down=0, mark=a.sens_mark(o, c)))
         tables.append(dict(name=o, type=a.kinds.get(o), columns=sorted(cols.values(), key=lambda c: (not (c["up"] or c["down"]), c["name"])),
                            fresh=a.freshness(o)))
         own[o] = rows
@@ -2652,7 +2654,13 @@ def collineage_page(p, view):
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))
         c = x[len(o) + 1:]
-        rows += [dict(r, k=k, pick=x) for r in own[o] if r["start"] == c]
+        mine = [dict(r, k=k, pick=x) for r in own[o] if r["start"] == c]
+        if (a.kinds.get(o) or "").endswith("VIEW") and not any(r["way"] == "in" for r in mine):
+            # a view's column with no recorded source: one level always, to the objects its definition reads
+            mine += [dict(way="in", level=1, start=c, at=o, column=c, other=b, other_column=None, how="DEFINED", last="",
+                          sensitive=False, marks=dict(start=a.sens_mark(o, c), column=a.sens_mark(o, c), other=None),
+                          path=[b, x], k=k, pick=x) for b in sorted(a.deps.get(o, {}))]
+        rows += mine
     owners = list(dict.fromkeys(next(o for o in names if x.startswith(o + ".")) for x in picks))
     return out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
                       rows=rows) | between_of(columns_graph(owners, rows, between)) | split(

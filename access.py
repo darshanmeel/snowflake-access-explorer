@@ -81,7 +81,7 @@ FUNC, TECH = os.environ.get("ROLE_PREFIXES", "F_,T_").split(",")
 BUILD = os.environ.get("BUILD_ROLES", FUNC + "DEPLOY").split(",")
 TABLES = ["GRANT", "USER_ROLE", "USER", "USAGE", "TAG", "POLICY", "STREAM"]
 HISTORY = ["OBJECT_USE", "ACTIVITY", "LINEAGE"]  # from ACCESS_HISTORY: not read with ACTIVITY=0
-OPTIONAL = HISTORY + ["APP", "DEPENDENCY"]  # snapshot tables an older setup may lack: read when there, else empty
+OPTIONAL = HISTORY + ["APP", "DEPENDENCY", "COLUMN"]  # snapshot tables an older setup may lack: read when there, else empty
 # the TBL_ACCESS_ tables of sql/1_setup.sql, same names and columns (test_duckdb checks them against that file)
 COLUMNS = {
     "RUN": "RUN_ID VARCHAR, STARTED_AT TIMESTAMPTZ, FINISHED_AT TIMESTAMPTZ, STATUS VARCHAR, SOURCES JSON, "
@@ -107,6 +107,7 @@ COLUMNS = {
            "SOURCE_LOCATION VARCHAR, MAIN_FILE VARCHAR",
     "DEPENDENCY": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, OBJECT_TYPE VARCHAR, REFERENCED_NAME VARCHAR, "
                   "REFERENCED_TYPE VARCHAR, DEPENDENCY_TYPE VARCHAR",
+    "COLUMN": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, COLUMN_LIST VARCHAR",
     "LINEAGE": "RUN_ID VARCHAR, OBJECT_NAME VARCHAR, COLUMN_NAME VARCHAR, SOURCE_NAME VARCHAR, SOURCE_COLUMN VARCHAR, "
                "HOW VARCHAR, LAST_USED TIMESTAMPTZ",
 }
@@ -460,7 +461,17 @@ def fake():
                  RUNTIME_NAME=None, MAIN_FILE="app.py", SOURCE_LOCATION="@SALES.PIPELINE.STG_APPS/order_board")]
     return dict(run=run, GRANT=grants, USER_ROLE=[dict(USER_NAME=u, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN") for r, u in ur],
                 USER=users, USAGE=usage, TAG=tags, POLICY=policies, STREAM=streams, OBJECT_USE=fake_use(run["FINISHED_AT"]),
-                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps(), LINEAGE=fake_lineage())
+                ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps(), LINEAGE=fake_lineage(),
+                COLUMN=fake_columns())
+
+
+def fake_columns():
+    """The fake pipeline's columns (ACCOUNT_USAGE.COLUMNS), more than its column lineage names."""
+    return [dict(OBJECT_NAME=o, COLUMN_LIST=chr(31).join(cs)) for o, cs in [
+        ("SALES.RAW.TBL_ORDER_RAW", ["ORDER_ID", "EMAIL", "PHONE", "AMOUNT", "LOADED_AT"]),
+        ("SALES.CLEAN.TBL_ORDER", ["ORDER_ID", "CUSTOMER_EMAIL", "PHONE", "AMOUNT", "ORDER_DATE"]),
+        ("SALES.CORE.TBL_CUSTOMER", ["CUSTOMER_ID", "NAME", "EMAIL", "PHONE", "BIRTH_DATE", "CITY", "CREATED_AT"]),
+        ("SALES.MART.VW_CUSTOMER", ["CUSTOMER_ID", "NAME", "EMAIL", "CITY"])]]
 
 
 def fake_lineage():
@@ -1071,6 +1082,11 @@ STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM
     FROM {AU}.STREAMS WHERE DELETED IS NULL"""
 # what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
 # SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
+# every table's and view's columns, one row per object, the names in their order joined by CHR(31) (no name holds it):
+# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT
+COLS_SQL = f"""SELECT TABLE_CATALOG || '.' || TABLE_SCHEMA || '.' || TABLE_NAME AS OBJECT_NAME,
+    LISTAGG(COLUMN_NAME, CHR(31)) WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
+    FROM {AU}.COLUMNS WHERE DELETED IS NULL GROUP BY 1"""
 DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
     REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
     REFERENCED_DATABASE || '.' || REFERENCED_SCHEMA || '.' || REFERENCED_OBJECT_NAME AS REFERENCED_NAME,
@@ -1810,6 +1826,14 @@ def live(query, old=None, old_use=None, old_lin=None):
         note("dependencies", "ACCOUNT_USAGE", None)
     except Exception as e:
         note("dependencies", "UNAVAILABLE", line(e))
+    try:  # every table's and view's columns: ACCOUNT_USAGE.COLUMNS only (the Column lineage page's lists)
+        if src.get("grants") != "ACCOUNT_USAGE":
+            raise RuntimeError("ACCOUNT_USAGE not read; the column list has no SHOW")
+        d["COLUMN"] = [{k.upper(): v for k, v in x.items()} for x in say("ACCOUNT_USAGE.COLUMNS…") or rows(COLS_SQL)]
+        note("columns", "ACCOUNT_USAGE", None)
+    except Exception as e:
+        d["COLUMN"] = []
+        note("columns", "UNAVAILABLE", line(e))
 
     # every object the account lists, an OWNERSHIP row for each the grants lack (as SP_ACCESS_SNAPSHOT's objects())
     seen, added = inventory_seen((g.get("OBJECT_NAME"), g.get("GRANTED_ON"), g.get("PRIVILEGE"))
@@ -1895,9 +1919,13 @@ def activity_sql(since, client=True):
             UNION ALL
             SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
             FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
-            UNION ALL  -- one row per object written and object read by the same query: the copy hops of the lineage
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            UNION ALL  -- the copy hops of the lineage: each object written and an object one of its written columns
+            -- came from (directSources), so a lookup or filter table is no source; a write that names no column source:
+            -- every object it read
+            SELECT DISTINCT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
+                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
+                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
@@ -1935,14 +1963,18 @@ def lineage_cols_sql(since):
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns") K,
                  LATERAL FLATTEN(K.VALUE:"directSources") S
             UNION ALL
-            SELECT D.VALUE:"objectName"::STRING, NULL, B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
+            SELECT D.VALUE:"objectName"::STRING,  -- a query that read one column of it: the base columns are that column's
+                   IFF(ARRAY_SIZE(D.VALUE:"columns") = 1, D.VALUE:"columns"[0]:"columnName"::STRING, NULL),
+                   B.VALUE:"objectName"::STRING, K.VALUE:"columnName"::STRING, 'READ', A.T
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) D, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) B,
                  LATERAL FLATTEN(B.VALUE:"columns") K
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
               AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
             UNION ALL
-            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
+            SELECT DISTINCT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
+                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
+                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
         FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
@@ -2052,6 +2084,7 @@ tags, policies, sens = [], [], {}  # TAG rows, POLICY rows, sensitive(): object 
 streams = {}  # stream -> source table (STREAM rows)
 app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool, source)
 deps, dep_of = {}, {}  # object -> {object it is built from: type}, object -> {object built on it: type} (DEPENDENCY rows)
+cols_of = {}  # object -> its column names in order (COLUMN rows)
 lin_in, lin_out = {}, {}  # object -> LINEAGE rows naming it as the object, as the source (column lineage)
 moved_from, moved_to = {}, {}  # target -> {source: copy}, source -> {target: copy}: ACTIVITY MOVE rows, the same copy
 # dict(queries, last, types {QUERY_TYPE}, roles) both ways
@@ -2100,7 +2133,7 @@ def build(d, key=None, builtin=False):
     tidy(d)
     source.update(data=d, builtin=builtin)
     for x in (role_grants, user_grants, privs, holds, held_by, users_of, roles_of, profile, used, kinds, granted, on,
-              capped, tags, policies, sens, streams, app_runs, deps, dep_of, moved_from, moved_to, lin_in, lin_out, db_roles, hidden, obj_use,
+              capped, tags, policies, sens, streams, app_runs, deps, dep_of, cols_of, moved_from, moved_to, lin_in, lin_out, db_roles, hidden, obj_use,
               acts, admin_links):
         x.clear()
     for g in d["GRANT"]:
@@ -2147,6 +2180,8 @@ def build(d, key=None, builtin=False):
     policies.extend(d["POLICY"])
     streams.update({x["STREAM_NAME"]: x["SOURCE_NAME"] for x in d["STREAM"]})
     app_runs.update({x["APP_NAME"]: x for x in d["APP"] or []})
+    for x in d["COLUMN"] or []:
+        cols_of[x["OBJECT_NAME"]] = [c for c in str(x.get("COLUMN_LIST") or "").split(chr(31)) if c]
     for x in d["DEPENDENCY"] or []:  # OBJECT_DEPENDENCIES keeps rows of dropped objects: one not in the grants is left out
         o, r = x["OBJECT_NAME"], x["REFERENCED_NAME"]
         if o in kinds and o != r:
@@ -2197,14 +2232,14 @@ NEED = dict(GRANT=("GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME"), US
             USER=("USER_NAME",), USAGE=("USER_NAME", "KIND", "NAME"), TAG=("OBJECT_NAME", "TAG_NAME"),
             POLICY=("POLICY_NAME",), STREAM=("STREAM_NAME",), OBJECT_USE=("USER_NAME", "OBJECT_NAME", "WEEK"),
             ACTIVITY=("DAY", "USER_NAME", "OBJECT_NAME", "ACTION"), APP=("APP_NAME",),
-            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"), LINEAGE=("OBJECT_NAME", "SOURCE_NAME", "HOW"))  # a row without one of them is left out
+            DEPENDENCY=("OBJECT_NAME", "REFERENCED_NAME"), LINEAGE=("OBJECT_NAME", "SOURCE_NAME", "HOW"), COLUMN=("OBJECT_NAME",))  # a row without one of them is left out
 SRC = dict(GRANT="grants", USER_ROLE="user_roles", USER="users", USAGE="usage", TAG="tags", POLICY="policies",
            STREAM="streams", OBJECT_USE="object_use", ACTIVITY="activity", APP="apps", DEPENDENCY="dependencies",
-           LINEAGE="lineage")  # each table's SOURCES / NOTES key
+           LINEAGE="lineage", COLUMN="columns")  # each table's SOURCES / NOTES key
 LONG = {"POLICY_BODY", "HOURS"}  # left out of the missing_names examples: a note stays short
 ROW = dict(GRANT="grant", USER_ROLE="grant", USER="user", USAGE="usage", TAG="tag", POLICY="policy", STREAM="stream",
            OBJECT_USE="object use", ACTIVITY="activity", APP="app", DEPENDENCY="dependency",
-           LINEAGE="column lineage")  # each table's rows in the missing_names note
+           LINEAGE="column lineage", COLUMN="column list")  # each table's rows in the missing_names note
 
 
 def hours(v):
@@ -6174,7 +6209,7 @@ def search(q, names):
 WHAT_IF_OPS = ("revoke_role_from_user", "revoke_role_from_role", "revoke_priv", "drop_role", "empty_public")
 REBOUND = ("roles", "users", "objects", "run")  # build() binds these anew; it refills the other lookups in place
 STATE = REBOUND + ("role_grants", "user_grants", "privs", "holds", "held_by", "users_of", "roles_of", "profile", "used",
-                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "moved_from", "moved_to", "lin_in", "lin_out", "capped", "db_roles", "memo",
+                   "granted", "on", "kinds", "tags", "policies", "sens", "streams", "app_runs", "deps", "dep_of", "cols_of", "moved_from", "moved_to", "lin_in", "lin_out", "capped", "db_roles", "memo",
                    "hidden", "source", "obj_use", "acts", "admin_links")
 
 
@@ -7118,9 +7153,11 @@ FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES WHERE {name("REFERENCED")} = $O
 
 -- 3. Copies into or out of it: writes (COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE) that read one object and wrote another
 WITH M AS (
-    SELECT H.QUERY_ID, H.QUERY_START_TIME, S.VALUE:"objectName"::STRING AS COPIED_FROM, T.VALUE:"objectName"::STRING AS COPIED_TO
-    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) T,
-         LATERAL FLATTEN(H.DIRECT_OBJECTS_ACCESSED) S
+    -- the source: an object a written column came from (directSources); a write naming no column source: every object read
+    SELECT DISTINCT H.QUERY_ID, H.QUERY_START_TIME, S.VALUE:"objectName"::STRING AS COPIED_FROM, T.VALUE:"objectName"::STRING AS COPIED_TO
+    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) T, LATERAL FLATTEN(T.VALUE:"columns", OUTER => TRUE) K,
+         LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(T.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
+                             TO_VARIANT(H.DIRECT_OBJECTS_ACCESSED))) S
     WHERE H.QUERY_START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
       AND S.VALUE:"objectName"::STRING <> T.VALUE:"objectName"::STRING)
 SELECT M.COPIED_FROM, M.COPIED_TO, Q.QUERY_TYPE, Q.ROLE_NAME, COUNT(DISTINCT M.QUERY_ID) AS QUERIES,
@@ -7139,7 +7176,7 @@ WHERE $OBJ IN (OBJECT_NAME, SOURCE_NAME) ORDER BY LAST_USED DESC;
 
 def lineage_columns():
     """Every column with a hop in the column lineage, "DB.SCHEMA.OBJECT.COLUMN" -> (hops in, hops out), plus the
-    columns tagged sensitive (0, 0): what the Column lineage page's column search finds."""
+    columns tagged sensitive and every column of TBL_ACCESS_COLUMN (0, 0): what the Column lineage page's search finds."""
     def make():
         out = {}
         for xs in lin_in.values():
@@ -7151,6 +7188,9 @@ def lineage_columns():
                 out[k] = (out.get(k, (0, 0))[0], out.get(k, (0, 0))[1] + 1)
         for o in sens:
             for c in sensitive_cols(o):
+                out.setdefault(f"{o}.{c}", (0, 0))
+        for o, cs in cols_of.items():  # every column the account lists (TBL_ACCESS_COLUMN), no hop: (0, 0)
+            for c in cs:
                 out.setdefault(f"{o}.{c}", (0, 0))
         return out
     return cached("lineage_columns", make)

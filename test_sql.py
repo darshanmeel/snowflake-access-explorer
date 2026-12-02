@@ -28,6 +28,7 @@ COLS = {
     "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE",
     "APP": "APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE",
     "DEPENDENCY": "OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE, DEPENDENCY_TYPE",
+    "COLUMN": "OBJECT_NAME, COLUMN_LIST",
     "LINEAGE": "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, LAST_USED",
 }
 
@@ -609,6 +610,16 @@ def test_dependencies():
     assert got == [("run-9", "D.S.V", "VIEW", "D.S.T", "TABLE", "BY_NAME")], got
 
 
+def test_columns():
+    """SP_ACCESS_SNAPSHOT's column list step: the same ACCOUNT_USAGE.COLUMNS SELECT as access.COLS_SQL;
+    P_SOURCE=SHOW or not readable -> UNAVAILABLE, no rows."""
+    ns = snapshot_proc()
+    assert ns["COLS_SQL"] == a.COLS_SQL and ns["COLUMN"] in ns["DATA"]
+    session = fake_session(load(a.fake(), build=False))
+    assert ns["columns"](session, "run-9", "AUTO")[0] == "UNAVAILABLE"  # no ACCOUNT_USAGE here
+    assert ns["columns"](session, "run-9", "SHOW") == ("UNAVAILABLE", "ACCOUNT_USAGE not read; the column list has no SHOW")
+
+
 def test_column_lineage():
     """SP_ACCESS_SNAPSHOT's column lineage step: the same SELECT as access.lineage_cols_sql; keeps the last OK run's
     rows in the window and reads from the day before their newest; skipped with ACTIVITY=0, not readable (DuckDB has
@@ -913,7 +924,7 @@ def test_history_shared():
 
 
 if __name__ == "__main__":
-    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback, test_dependencies, test_column_lineage,
+    for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback, test_dependencies, test_columns, test_column_lineage,
               test_run_overlap, test_usage_extra, test_object_use_weeks, test_same_queries, test_proc_settings, test_history_shared):
         t()
         print("ok", t.__name__)

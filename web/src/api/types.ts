@@ -1274,7 +1274,7 @@ export interface Lineage {
    * other.other_column comes from at.column. level 1 is the object's own hop (at = the object), 2 the next, ...; start:
    * the object's column the chain hangs off. how COPY: a write filled it; READ: a query read the column through other
    * (other_column null). null: the data has no column lineage. */
-  columns: { way: "in" | "out"; level: number; path?: string[]; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ"; last: string; sensitive: boolean;
+  columns: { way: "in" | "out"; level: number; path?: string[]; start: string | null; at: string; column: string | null; other: string; other_column: string | null; how: "COPY" | "READ" | "DEFINED"; last: string; sensitive: boolean;
     marks: { start: SensMark; column: SensMark; other: SensMark } }[] | null;
   /** The object's untagged columns copied from a sensitive column or into one (any step): maybe sensitive. */
   maybe: (MaybeFrom & { name: string })[];
