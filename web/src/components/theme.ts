@@ -30,10 +30,10 @@ export type Tokens = typeof TOKENS.light;
 
 /** Object boxes coloured by type (the lineage graph), [background, border, text] per theme; as ui.OTYPE. */
 export const OTYPE: Record<ThemeName, Record<string, [string, string, string]>> = {
-  light: { TABLE: ["#EDF3F7", "#4C6473", "#0B1F2C"], VIEW: ["#E7F4EA", "#2F7D46", "#123B20"], "MATERIALIZED VIEW": ["#E7F4EA", "#2F7D46", "#123B20"],
+  light: { TABLE: ["#E3EEFA", "#2F67A8", "#0B2747"], VIEW: ["#E7F4EA", "#2F7D46", "#123B20"], "MATERIALIZED VIEW": ["#E7F4EA", "#2F7D46", "#123B20"],
     "DYNAMIC TABLE": ["#FBF6DC", "#8F7A12", "#3F3606"], "EXTERNAL TABLE": ["#FBEAF1", "#A3416B", "#4A1730"],
     STAGE: ["#F1ECFA", "#6B4FA3", "#2A1D45"], STREAM: ["#E3F6F4", "#1F7A70", "#0D3A35"] },
-  dark: { TABLE: ["#18303F", "#7B93A3", "#E6F1F7"], VIEW: ["#16301E", "#5FB079", "#DDF2E3"], "MATERIALIZED VIEW": ["#16301E", "#5FB079", "#DDF2E3"],
+  dark: { TABLE: ["#13263D", "#6FA2DE", "#DCEAF9"], VIEW: ["#16301E", "#5FB079", "#DDF2E3"], "MATERIALIZED VIEW": ["#16301E", "#5FB079", "#DDF2E3"],
     "DYNAMIC TABLE": ["#2B2A14", "#C9B54A", "#F3EBC2"], "EXTERNAL TABLE": ["#3A1B2A", "#D7779F", "#F6D0E0"],
     STAGE: ["#261D3A", "#9F85D6", "#E7DEF7"], STREAM: ["#11302D", "#4FB8AC", "#D6F2EE"] },
 };

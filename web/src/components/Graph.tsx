@@ -270,7 +270,8 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
   flow: boolean): { nodes: Node[]; edges: Edge[] } {
   if (!lay) return { nodes: [], edges: [] };
   const nodes: Node[] = lay.lanes.map((l) => ({
-    id: `lane:${l.index}:label`, type: "lane", position: { x: l.x, y: 0 }, data: { label: l.label, w: l.w, t },
+    id: `lane:${l.index}:label`, type: "lane", position: { x: l.x, y: 0 },
+    data: { label: l.label, w: l.w, t, way: g.level !== "lineage" ? null : /before/.test(l.label) ? "up" : /after/.test(l.label) ? "down" : null },
     selectable: false, draggable: false, style: { width: l.w },
   }));
   for (const n of g.nodes) {
@@ -290,8 +291,9 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
 }
 
 function LaneLabel({ data }: NodeProps) {
-  const d = data as { label: string; w: number; t: Tokens };
-  return <div className="ae-lane" style={{ width: d.w, color: d.t.muted, borderColor: d.t.line }}>{d.label}</div>;
+  const d = data as { label: string; w: number; t: Tokens; way?: "up" | "down" | null };
+  const [ink, line] = d.way === "up" ? [d.t.warn_ink, d.t.warn_ink] : d.way === "down" ? [d.t.accent, d.t.accent] : [d.t.muted, d.t.line];
+  return <div className="ae-lane" style={{ width: d.w, color: ink, borderColor: line }}>{d.label}</div>;
 }
 
 function AeNode({ data }: NodeProps) {
