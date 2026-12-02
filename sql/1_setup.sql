@@ -113,13 +113,13 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_ACTIVITY (   -- table use per 
     ROLE_NAME VARCHAR(255),          -- the query's primary role
     CLIENT VARCHAR(255),             -- SESSIONS.CLIENT_APPLICATION_ID without its version; NULL when SESSIONS is not readable
     OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT as ACCESS_HISTORY names it
-    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified), DDL (created, altered, dropped), MOVE
+    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified), DDL (created, altered, dropped), MOVE, JOIN
     QUERY_TYPE VARCHAR(100),         -- QUERY_HISTORY.QUERY_TYPE: SELECT, INSERT, MERGE, DELETE, ALTER_TABLE_..., ...
     QUERIES NUMBER,
     LAST_USED TIMESTAMP_LTZ,
     HOURS VARIANT,                   -- {UTC hour of day: queries}; DAY is the UTC day too
     APP VARCHAR(2000),               -- the Streamlit app the queries ran for (QUERY_TAG StreamlitName), else NULL
-    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME
+    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME; JOIN: only joined or filtered on
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_ACTIVITY_HOURS (may fail)
@@ -1242,13 +1242,13 @@ def activity_sql(since, client=True):
             UNION ALL
             SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
             FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
-            UNION ALL  -- the copy hops of the lineage: each object written and an object one of its written columns
-            -- came from (directSources), so a lookup or filter table is no source; a write that names no column source:
-            -- every object it read
-            SELECT DISTINCT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
-                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
-                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
+            UNION ALL  -- the hops of the lineage: each object written and each object read by the same write; MOVE when a
+            -- written column came from it (directSources) or the write names no column source, JOIN when it was only
+            -- joined or filtered on
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING,
+                   IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(O.VALUE:"columns"), ''), 'directSources')
+                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
@@ -1267,7 +1267,6 @@ def activity_sql(since, client=True):
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
-
 def activity(session, run_id, why, plan=False):
     """Table activity per day, user, role, client, object and statement (access.activity_sql has the same text). To
     keep the cost down only the days the last OK run lacks are read: its rows are copied up to the day before its last
@@ -1279,7 +1278,7 @@ def activity(session, run_id, why, plan=False):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
-        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION = 'MOVE') > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
+        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION IN ('MOVE', 'JOIN')) > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
                                          WHERE RUN_ID = '{prev}'""").collect(**TIMED)[0]["D"]  # no MOVE rows: read whole
         since = max(first, last - timedelta(days=1)) if last else first
         cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
@@ -1301,7 +1300,8 @@ def lineage_cols_sql(since):
     column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
     directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
     read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL); MOVE: a
-    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too). since:
+    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too); JOIN: the
+    same, but no written column came from SOURCE_NAME (joined or filtered on). since:
     first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
     access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     return f"""WITH A AS (
@@ -1322,16 +1322,15 @@ def lineage_cols_sql(since):
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
               AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
             UNION ALL
-            SELECT DISTINCT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
-                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
-                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
+            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL,
+                   IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(O.VALUE:"columns"), ''), 'directSources')
+                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
-        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW IN ('MOVE', 'JOIN'))
           AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
         GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
-
 
 def column_lineage(session, run_id, why):
     """Column lineage (lineage_cols_sql, as access.lineage_cols_sql). A row keeps only its last time seen, so the last
@@ -1344,7 +1343,7 @@ def column_lineage(session, run_id, why):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=LINEAGE_DAYS)
-        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW = 'MOVE') > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
+        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW IN ('MOVE', 'JOIN')) > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
                                          WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "

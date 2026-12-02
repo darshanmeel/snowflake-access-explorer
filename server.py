@@ -2802,12 +2802,17 @@ def tables_graph(names, between=None):
         c = x["copy"]
         slow = bool(c) and a.late(s_, d_)
         tip = (f"{d_} is defined on {s_}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
-            f"copied {s_} into {d_}, last {c['last']}" + (f", runs {c['freq']}" if c["freq"] != "older" else "") if c else "") + (
+            f"{'joined or filtered on' if c['joined'] else 'copied'} {s_} {'while writing' if c['joined'] else 'into'} {d_}, last {c['last']}" + (f", runs {c['freq']}" if c["freq"] != "older" else "") if c else "") + (
             f"; {s_} was loaded after {d_}" if slow else "")
-        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="late" if slow else "write" if c else "use",
-                    privs=["defined"] * x["defined"] + (["copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip,
+        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls=hop_cls(c, slow),
+                    privs=["defined"] * x["defined"] + (["joined" if c["joined"] else "copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip,
                     age=c["age"] if c else None, freq=c["freq"] if c else None)
     return multi_graph("Table lineage", names, place(names, list(links)), links, edge, between=between)
+
+
+def hop_cls(c, slow):
+    """A lineage line's class: late copy, joined (only joined or filtered on), copied, or defined."""
+    return "late" if slow else "join" if c and c["joined"] else "write" if c else "use"
 
 
 def columns_graph(names, rows, between=None):  # names: the tables owning the ticked columns
@@ -2900,13 +2905,13 @@ def lineage_graph(o, up, down):
         c = x["copy"]
         how = ["defined"] * x["defined"] + (c["types"] if c else [])
         tip = (f"{dst} is defined on {src}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
-            "" if not c else f"a write copied {src} into {dst}, last {c['last']} (older than the last {a.ACTIVITY_DAYS} "
+            "" if not c else f"a write {'joined or filtered on' if c['joined'] else 'copied'} {src} {'while writing' if c['joined'] else 'into'} {dst}, last {c['last']} (older than the last {a.ACTIVITY_DAYS} "
             "days: no statement type or role)" if c.get("older") else
-            f"{', '.join(c['types'])} copied {src} into {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
+            f"{', '.join(c['types'])} {'joined or filtered on' if c['joined'] else 'copied'} {src} {'while writing' if c['joined'] else 'into'} {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
         slow = bool(c) and a.late(src, dst)
         tip += f"; {src} was loaded after {dst} last was: {dst} may have missed a refresh" if slow else ""
         tip += f"; runs {c['freq']}" if c and c["freq"] not in ("older",) else ""
-        return dict(id=f"{src}>{dst}", source=src, target=dst, cls="late" if slow else "write" if c else "use", privs=how,
+        return dict(id=f"{src}>{dst}", source=src, target=dst, cls=hop_cls(c, slow), privs=how,
                     count=None, back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:],
                     age=c["age"] if c else None, freq=c["freq"] if c else None)
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"

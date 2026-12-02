@@ -206,7 +206,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const [way, setWay] = useState(""); // "", upstream, downstream
   const [db, setDb] = useState("");
   const [sc, setSc] = useState(""); // DB.SCHEMA
-  const [how, setHow] = useState(""); // "", defined, copied: only hops of that kind are followed
+  const [how, setHow] = useState(""); // "", defined, copied, joined: only hops of that kind are followed
   const [types, setTypes] = useState<string[]>([]); // object types to show (lower case), none: every type
   const [lines, setLines] = useState<LineMode>("");
   const [pat, setPat] = useState(""); // name patterns, comma-separated
@@ -222,7 +222,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const kept = useMemo(() => {
     const hit = (n: string, ty: string | null | undefined) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc)
       && (!types.length || types.includes(ty ? ty.toLowerCase() : "unknown")) && nameMatch(n, pat, patMode);
-    const kind = (x: LineageNode) => !how || (how === "defined" ? x.defined : !!x.copy);
+    const kind = (x: LineageNode) => !how || (how === "defined" ? x.defined : how === "joined" ? !!x.copy?.joined : !!x.copy && !x.copy.joined);
     const keep = (p: LineageNode, into: Set<string>): boolean => {
       let any = false;
       for (const x of p.children) {
@@ -248,7 +248,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
     const at = new Map(lanes.map((l, i) => [l.index, i]));
     return { ...g0, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes: nodes.map((n) => ({ ...n, lane: at.get(n.lane) ?? 0 })),
       edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)
-        && (!how || (how === "defined" ? e.privs.includes("defined") : e.cls === "write"))) };
+        && (!how || e.privs.includes(how))) };
   }, [ln.graph, kept, filtered, how]);
   const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
@@ -263,7 +263,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const walk = (p: LineageNode, back: boolean, level: number, chain: string[] = [ln.up.name]) => p.children.forEach((x) => {
     const path = [...chain, x.name];
     hops.push({ object: x.name, type: (x.type ?? "").toLowerCase(), scope: x.name.split(".").slice(0, -1).join("."),
-      way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.older ? ["copied"] : x.copy?.types ?? [])].join(" + "),
+      way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.joined ? ["joined"] : []), ...(x.copy?.older ? [x.copy.joined ? "" : "copied"] : x.copy?.types ?? [])].filter(Boolean).join(" + "),
       via: p.name, queries: x.copy && !x.copy.older ? String(x.copy.queries) : "", last: x.copy?.last ?? "", roles: x.copy?.roles.join(", ") ?? "", sensitive: x.sensitive,
       path: back ? [...path].reverse() : path });
     if (!x.cycle && !x.seen) walk(x, back, level + 1, path);
@@ -277,7 +277,8 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const flip = (ty: string) => setTypes(types.includes(ty) ? types.filter((x) => x !== ty) : [...types, ty]);
   const scs = [...new Set(names.filter((n) => !db || n.split(".")[0] === db).map((n) => n.split(".").slice(0, 2).join(".")))].sort();
   const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object, h.type) && (h.way === "upstream" ? kept.up : kept.down).has(h.object)
-    && (!how || (how === "defined" ? h.how.includes("defined") : h.how.replace("defined", "").replace(" + ", "") !== ""))) : hops; // the table: matches only
+    && (!how || (how === "defined" ? h.how.includes("defined") : how === "joined" ? h.how.includes("joined")
+      : !h.how.includes("joined") && h.how.replace("defined", "").replace(" + ", "") !== ""))) : hops; // the table: matches only
   const name = ln.up.name.split(".").pop();
   const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>;
   return (
@@ -294,7 +295,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
       <Tabs nav={2} active={tab} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "levels", label: "Levels" }, { key: "table", label: "Table", count: rows.length }]} />
       <Controls>
         <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
-        <Sel label="How" value={how} onPick={setHow} options={[["", "Defined and copied"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"]]} />
+        <Sel label="How" value={how} onPick={setHow} options={[["", "Defined, copied and joined"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"], ["joined", "Joined or filtered only (dotted)"]]} />
         <LineModePick value={lines} onPick={setLines} />
         <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
         <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />

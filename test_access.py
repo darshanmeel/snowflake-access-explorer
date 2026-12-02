@@ -655,8 +655,11 @@ def test_lineage():
         chain.append((n["name"], n["defined"], (n["copy"] or {}).get("types")))
     assert chain == [("SALES.CORE.TBL_CUSTOMER", True, None), ("SALES.CLEAN.TBL_ORDER", False, ["MERGE"]),
                      ("SALES.RAW.TBL_ORDER_RAW", False, ["INSERT"]), ("SALES.PIPELINE.STG_LANDING", False, ["COPY"])], chain
-    assert not [x for x in a.acts if x["ACTION"] == "MOVE"]  # copy hops are no activity: the Activity tabs never see them
-    old = [x for x in d["ACTIVITY"] if x["ACTION"] != "MOVE"]  # a read from before MOVE rows is read again whole
+    assert not [x for x in a.acts if x["ACTION"] in a.HOPS]  # copy and join hops are no activity: the Activity tabs never see them
+    into = a.moved_from["SALES.CORE.TBL_CUSTOMER"]  # the merge copied from orders, only joined the changes table
+    assert not into["SALES.CLEAN.TBL_ORDER"]["joined"] and into["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["joined"]
+    assert not a.late("SALES.PIPELINE.TBL_CUSTOMER_CHANGES", "SALES.CORE.TBL_CUSTOMER")  # a joined table feeds no rows
+    old = [x for x in d["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # a read from before MOVE rows is read again whole
     assert a.activity_start(old, "2026-11-02") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
     cols = a.lineage("SALES.CORE.TBL_CUSTOMER")["columns"]  # column lineage: copied in, read through the view
     assert [(r["way"], r["level"], r["start"], r["at"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"])

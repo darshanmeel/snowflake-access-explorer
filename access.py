@@ -572,11 +572,12 @@ def fake_activity(end):
     # the pipeline's copy hops (MOVE): stage -> raw orders -> clean orders -> customers, which VW_CUSTOMER reads
     for src, o, qt in [("SALES.PIPELINE.STG_LANDING", "SALES.RAW.TBL_ORDER_RAW", "COPY"),
                        ("SALES.RAW.TBL_ORDER_RAW", "SALES.CLEAN.TBL_ORDER", "INSERT"),
-                       ("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER", "MERGE")]:
+                       ("SALES.CLEAN.TBL_ORDER", "SALES.CORE.TBL_CUSTOMER", "MERGE"),
+                       ("SALES.PIPELINE.TBL_CUSTOMER_CHANGES", "SALES.CORE.TBL_CUSTOMER", "MERGE")]:
         for i in range(0, n, 7):
             dd = e - timedelta(days=i)
             out.append(dict(DAY=dd.isoformat(), USER_NAME="SVC_DEPLOY", ROLE_NAME=F + "DEPLOY", CLIENT="PythonConnector",
-                            OBJECT_NAME=o, ACTION="MOVE", QUERY_TYPE=qt, QUERIES=24, LAST_USED=f"{dd.isoformat()} 06:15",
+                            OBJECT_NAME=o, ACTION="JOIN" if src.endswith("_CHANGES") else "MOVE", QUERY_TYPE=qt, QUERIES=24, LAST_USED=f"{dd.isoformat()} 06:15",
                             HOURS={"6": 24}, APP=None, SOURCE=src))
     return out
 
@@ -1919,13 +1920,13 @@ def activity_sql(since, client=True):
             UNION ALL
             SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
             FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
-            UNION ALL  -- the copy hops of the lineage: each object written and an object one of its written columns
-            -- came from (directSources), so a lookup or filter table is no source; a write that names no column source:
-            -- every object it read
-            SELECT DISTINCT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'MOVE', S.VALUE:"objectName"::STRING
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
-                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
-                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
+            UNION ALL  -- the hops of the lineage: each object written and each object read by the same write; MOVE when a
+            -- written column came from it (directSources) or the write names no column source, JOIN when it was only
+            -- joined or filtered on
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING,
+                   IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(O.VALUE:"columns"), ''), 'directSources')
+                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), S.VALUE:"objectName"::STRING
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
         Q AS (
             SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
@@ -1950,7 +1951,8 @@ def lineage_cols_sql(since):
     column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
     directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
     read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL); MOVE: a
-    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too). since:
+    write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too); JOIN: the
+    same, but no written column came from SOURCE_NAME (joined or filtered on). since:
     first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
     access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     return f"""WITH A AS (
@@ -1971,13 +1973,13 @@ def lineage_cols_sql(since):
             WHERE ARRAY_SIZE(A.DIRECT_OBJECTS_ACCESSED) = 1 AND ARRAY_SIZE(A.OBJECTS_MODIFIED) = 0
               AND B.VALUE:"objectName"::STRING <> D.VALUE:"objectName"::STRING
             UNION ALL
-            SELECT DISTINCT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL, 'MOVE', A.T
-            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(O.VALUE:"columns", OUTER => TRUE) K,
-                 LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(O.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
-                                     TO_VARIANT(A.DIRECT_OBJECTS_ACCESSED))) S
+            SELECT O.VALUE:"objectName"::STRING, NULL, S.VALUE:"objectName"::STRING, NULL,
+                   IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(O.VALUE:"columns"), ''), 'directSources')
+                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), A.T
+            FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING)
         SELECT OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, MAX(T) AS LAST_USED
-        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW = 'MOVE')
+        FROM C WHERE OBJECT_NAME IS NOT NULL AND SOURCE_NAME IS NOT NULL AND (SOURCE_COLUMN IS NOT NULL OR HOW IN ('MOVE', 'JOIN'))
           AND NOT STARTSWITH(SPLIT_PART(OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
         GROUP BY OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"""
 
@@ -2086,6 +2088,7 @@ app_runs = {}  # Streamlit app -> its APP row (app_info: warehouse, compute pool
 deps, dep_of = {}, {}  # object -> {object it is built from: type}, object -> {object built on it: type} (DEPENDENCY rows)
 cols_of = {}  # object -> its column names in order (COLUMN rows)
 lin_in, lin_out = {}, {}  # object -> LINEAGE rows naming it as the object, as the source (column lineage)
+HOPS = ("MOVE", "JOIN")  # a write's hops: MOVE copied from the source, JOIN only joined or filtered on it
 moved_from, moved_to = {}, {}  # target -> {source: copy}, source -> {target: copy}: ACTIVITY MOVE rows, the same copy
 # dict(queries, last, types {QUERY_TYPE}, roles) both ways
 obj_use = {}  # user -> OBJECT_USE rows (ACCESS_HISTORY per object, week and READ / WRITE)
@@ -2194,7 +2197,7 @@ def build(d, key=None, builtin=False):
     for x in d["LINEAGE"] or []:
         if not INFO_SCHEMA and (info_schema(x["OBJECT_NAME"]) or info_schema(x["SOURCE_NAME"])):
             continue
-        if x["HOW"] == "MOVE":
+        if x["HOW"] in HOPS:
             olds.append(x)
             continue
         lin_in.setdefault(x["OBJECT_NAME"], []).append(x)
@@ -2203,10 +2206,11 @@ def build(d, key=None, builtin=False):
         o = x["OBJECT_NAME"]
         if not INFO_SCHEMA and info_schema(o):
             continue
-        if x["ACTION"] != "MOVE":
+        if x["ACTION"] not in HOPS:
             acts.append(x)
             continue
-        e = moved_from.setdefault(o, {}).get(x["SOURCE"]) or dict(queries=0, last="", types=set(), roles=set(), days=set())
+        e = moved_from.setdefault(o, {}).get(x["SOURCE"]) or dict(queries=0, last="", types=set(), roles=set(), days=set(), joined=True)
+        e["joined"] &= x["ACTION"] == "JOIN"  # joined: no written column ever came from it
         moved_from[o][x["SOURCE"]] = moved_to.setdefault(x["SOURCE"], {})[o] = e
         e["queries"] += int(x["QUERIES"] or 0)
         e["days"].add(str(x["DAY"])[:10])
@@ -2215,7 +2219,8 @@ def build(d, key=None, builtin=False):
         e["roles"].add(x["ROLE_NAME"] or "?")
     for x in olds:  # a copy older than the activity window: no statement type, role or count (older: True)
         o, s = x["OBJECT_NAME"], x["SOURCE_NAME"]
-        e = moved_from.setdefault(o, {}).get(s) or dict(queries=0, last="", types=set(), roles=set(), days=set(), older=True)
+        e = moved_from.setdefault(o, {}).get(s) or dict(queries=0, last="", types=set(), roles=set(), days=set(), older=True, joined=True)
+        e["joined"] &= x["HOW"] == "JOIN"
         moved_from[o][s] = moved_to.setdefault(s, {})[o] = e
         e["last"] = max(e["last"], str(x["LAST_USED"] or "")[:16])
     rules = tag_rules()
@@ -2264,11 +2269,11 @@ def usable(t, r):
     if not all(r[c] for c in NEED[t]):
         return False
     if t == "LINEAGE":  # a column hop names its source column; a MOVE row (an object copy) has none
-        return r["HOW"] == "MOVE" or bool(r["SOURCE_COLUMN"])
+        return r["HOW"] in HOPS or bool(r["SOURCE_COLUMN"])
     if t not in ("OBJECT_USE", "ACTIVITY"):
         return True
     return dated(r["DAY" if t == "ACTIVITY" else "WEEK"]) and (t == "OBJECT_USE" or r["ACTION"] in ("READ", "WRITE", "DDL")
-                                                              or r["ACTION"] == "MOVE" and bool(r["SOURCE"]))
+                                                              or r["ACTION"] in HOPS and bool(r["SOURCE"]))
 
 
 def spell(kind):
@@ -7078,7 +7083,8 @@ def dep_state():
 def lineage_tree(obj, up=True):
     """obj and what it is built from (up) or what is built on it, every level: defined hops (OBJECT_DEPENDENCIES: a
     view, dynamic table or stream reads it) and copied hops (ACTIVITY MOVE rows: a write copied it, from a stage too).
-    Node: dict(name, type, known (in this data), sensitive, defined, copy (dict(queries, last, types, roles) or None),
+    Node: dict(name, type, known (in this data), sensitive, defined, copy (dict(queries, last, types, roles, joined (only
+    joined or filtered on, no column copied)) or None),
     cycle (back to an object on its own chain), seen (drawn above already: no children again), children, more
     (children past LINEAGE_MAX))."""
     links, moves, done, left = deps if up else dep_of, moved_from if up else moved_to, set(), [LINEAGE_MAX]
@@ -7153,19 +7159,19 @@ FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES WHERE {name("REFERENCED")} = $O
 
 -- 3. Copies into or out of it: writes (COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE) that read one object and wrote another
 WITH M AS (
-    -- the source: an object a written column came from (directSources); a write naming no column source: every object read
-    SELECT DISTINCT H.QUERY_ID, H.QUERY_START_TIME, S.VALUE:"objectName"::STRING AS COPIED_FROM, T.VALUE:"objectName"::STRING AS COPIED_TO
-    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) T, LATERAL FLATTEN(T.VALUE:"columns", OUTER => TRUE) K,
-         LATERAL FLATTEN(IFF(CONTAINS(TO_VARCHAR(T.VALUE:"columns"), 'directSources'), K.VALUE:"directSources",
-                             TO_VARIANT(H.DIRECT_OBJECTS_ACCESSED))) S
+    -- HOW: COPIED when a written column came from it (or the write names no column source), JOINED when only joined or filtered on
+    SELECT H.QUERY_ID, H.QUERY_START_TIME, S.VALUE:"objectName"::STRING AS COPIED_FROM, T.VALUE:"objectName"::STRING AS COPIED_TO,
+           IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(T.VALUE:"columns"), ''), 'directSources')
+               OR CONTAINS(TO_VARCHAR(T.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'COPIED', 'JOINED') AS HOW
+    FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY H, LATERAL FLATTEN(H.OBJECTS_MODIFIED) T, LATERAL FLATTEN(H.DIRECT_OBJECTS_ACCESSED) S
     WHERE H.QUERY_START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
       AND S.VALUE:"objectName"::STRING <> T.VALUE:"objectName"::STRING)
-SELECT M.COPIED_FROM, M.COPIED_TO, Q.QUERY_TYPE, Q.ROLE_NAME, COUNT(DISTINCT M.QUERY_ID) AS QUERIES,
+SELECT M.COPIED_FROM, M.COPIED_TO, M.HOW, Q.QUERY_TYPE, Q.ROLE_NAME, COUNT(DISTINCT M.QUERY_ID) AS QUERIES,
        MAX(M.QUERY_START_TIME) AS LAST_RUN
 FROM M JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY Q ON Q.QUERY_ID = M.QUERY_ID
      AND Q.START_TIME >= DATEADD(DAY, -$DAYS, CURRENT_TIMESTAMP())
 WHERE $OBJ IN (M.COPIED_FROM, M.COPIED_TO)
-GROUP BY 1, 2, 3, 4 ORDER BY LAST_RUN DESC;
+GROUP BY 1, 2, 3, 4, 5 ORDER BY LAST_RUN DESC;
 
 -- 4. Columns: which column came from which (HOW = COPY: a write filled it; READ: a query read the base column through it)
 SELECT * FROM ({lineage_cols_sql((date.today() - timedelta(days=LINEAGE_DAYS)).isoformat())})
@@ -7353,6 +7359,8 @@ def freshness(obj):
 
 def late(src, dst):
     """Whether src was loaded on a later day than dst, which copies from it: dst may have missed a refresh."""
+    if (moved_from.get(dst, {}).get(src) or {}).get("joined"):
+        return False
     a, b = last_loads().get(src), last_loads().get(dst)
     return bool(a and b) and day(a) > day(b)
 

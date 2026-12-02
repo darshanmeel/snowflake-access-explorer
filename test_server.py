@@ -189,8 +189,8 @@ def test_paged():
     found = js("/api/list?what=columns&q=email&limit=10")["items"]  # the column search, every table
     assert "SALES.CORE.TBL_CUSTOMER.EMAIL" in [i["id"] for i in found] and all("email" in i["id"].lower() for i in found)
     assert "ACCESS_HISTORY" in two["log_sql"] and "('SALES.CORE.TBL_CUSTOMER')" in two["log_sql"]  # the query log text
-    fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default
-    assert fold["between"] == dict(n=4, shown=False) and [x["label"] for x in fold["graph"]["lanes"]] == ["Picked", "Between +2", "Picked"]
+    fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default; 5 in between with the joined lookup
+    assert fold["between"] == dict(n=5, shown=False) and [x["label"] for x in fold["graph"]["lanes"]] == ["Picked", "Between +2", "Picked"]
     assert fold["relations"] == [dict(src="SALES.PIPELINE.STG_LANDING", dst="SALES.MART.VW_CUSTOMER", steps=4)]
     two = "SALES.CORE.TBL_CUSTOMER.EMAIL,SALES.CORE.TBL_CUSTOMER.PHONE"
     cc = js(f"/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER&cols={two}")
@@ -1384,7 +1384,7 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     assert not js("/api/activity?name=SALES.CORE&as=HR_01")["rows"]  # a schema: only that person's use too
     assert {r["area"] for r in js("/api/meta")["rules"] if 24 <= int(r["num"]) <= 28} == {"Activity"}
     al = js("/api/activity?days=60", ["total", "dims", "n", "cross", "who", "who_total"])  # the whole account
-    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] != "MOVE"]  # copy hops are lineage, not activity
+    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # copy hops are lineage, not activity
     assert al["total"] == sum(x["QUERIES"] for x in acts) == al["reads"] + al["writes"] + al["ddl"]
     assert al["n"]["user"] == len({x["USER_NAME"] for x in acts}) and sum(x["n"] for x in al["dims"]["client"]) == al["total"]
     for r_, c_ in (("user", "client"), ("role", "object"), ("client", "user")):

@@ -13,7 +13,7 @@ export type NodeKind =
 
 /** Privilege class (a.priv_class), used for arrows and badges. */
 export type PrivClass = "read" | "write" | "own" | "use" | "manage" | "admin";
-export type EdgeCls = "inherit" | "inherit_db" | "late" | PrivClass; // late: a lineage copy whose source was loaded after its target
+export type EdgeCls = "inherit" | "inherit_db" | "late" | "join" | PrivClass; // join: a table a write only joined or filtered on // late: a lineage copy whose source was loaded after its target
 export type Mark = "disabled" | "sensitive" | "bad" | "stack"; // stack: people with the same lines in one box
 
 /** Privileges tabs, in this order. */
@@ -1257,7 +1257,7 @@ export interface WhoPage {
  * back to an object on its own chain; seen = drawn above already, so no children again; more = children past the cap. */
 export interface LineageNode {
   name: string; type: string | null; known: boolean; sensitive: boolean; defined: boolean;
-  copy: { queries: number; last: string; types: string[]; roles: string[]; older?: boolean } | null; // older: before the activity window, no type or role
+  copy: { queries: number; last: string; types: string[]; roles: string[]; older?: boolean; joined?: boolean } | null; // joined: only joined or filtered on // older: before the activity window, no type or role
   cycle: boolean; seen: boolean; children: LineageNode[]; more: number;
 }
 
