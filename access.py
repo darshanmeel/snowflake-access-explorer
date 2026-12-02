@@ -7015,7 +7015,7 @@ def app_run(app, owner):
                 missing=[x for x in (r["QUERY_WAREHOUSE"], r["COMPUTE_POOL"]) if x and x not in usable and not is_builtin(x)])
 
 
-LINEAGE_MAX = 300  # objects drawn in one lineage tree; the rest are counted
+LINEAGE_MAX = int(os.environ.get("LINEAGE_MAX", "1000"))  # objects in one lineage tree (each way); the rest are counted
 
 
 def dep_state():
