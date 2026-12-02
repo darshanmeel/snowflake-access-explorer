@@ -35,16 +35,16 @@ DEMO_USER = os.environ.get("DEMO_USER", "ENGINEER_01")
 TTL = cache.TTL  # the My access session cookie (seconds); the data itself stays until read again
 DIST = pathlib.Path(__file__).with_name("web") / "dist"
 
-PAGES = {"home": "Home", "access": "A person or role", "object": "An object", "check": "Can they?",
+PAGES = {"home": "Home", "access": "A person or role", "object": "An object", "collineage": "Column lineage", "check": "Can they?",
          "graph": "Access graph", "see": "What they see", "compare": "Compare", "request": "Request access",
          "rules": "Risks", "whatif": "Change plan", "review": "Review & sign-off", "sensitive": "Sensitive data",
          "flow": "Sensitive data flow", "usage": "Grants to trim", "objuse": "Used or not", "activity": "Activity", "changes": "What changed",
          "user": "User paths", "role": "Role paths"}
-GROUP = {"home": "home", "access": "access", "object": "access", "see": "access", "user": "access", "role": "access",
+GROUP = {"home": "home", "access": "access", "object": "access", "collineage": "access", "see": "access", "user": "access", "role": "access",
          "check": "ask", "compare": "ask", "request": "ask", "graph": "ask", "whatif": "ask",
          "rules": "risk", "sensitive": "risk", "flow": "risk", "usage": "risk", "objuse": "risk", "activity": "risk",
          "review": "govern", "changes": "govern"}  # side nav groups
-SHARED_ONLY = {"review", "flow", "changes", "objuse", "activity"}
+SHARED_ONLY = {"review", "flow", "changes", "objuse", "activity", "collineage"}
 KIND = {"functional": "Functional role", "technical": "Technical role", "group": "Group role",
         "database": "Database role", "admin": "Admin role", "object": "Object"}
 KNOWN = {"user", "functional", "technical", "group", "admin", "object"}
@@ -2606,6 +2606,74 @@ def lineage_of(o):
     return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]), sql=a.lineage_sql(o))
 
 
+def collineage_page(p, view):
+    """Column lineage of one table or view (name=) as a diagram: each column followed to its first source and its last
+    use (a.column_lineage), col= keeps one of its columns. columns: its columns with a hop, to pick from."""
+    o, col = p.get("name", "").strip(), p.get("col") or None
+    out = dict(view=view, name=o, col=col, type=a.kinds.get(o), days=a.LINEAGE_DAYS, columns=[], rows=[], graph=None,
+               reason=None, origins={})
+    if view == "mine":
+        return out | dict(reason="Column lineage is read for the shared data only: open it on the shared data.")
+    if not o:
+        return out
+    rows = a.column_lineage(o)
+    ok, why = a.col_state()
+    if rows is None:
+        return out | dict(reason=why)
+    cols = sorted({r["start"] for r in rows if r["start"]})
+    rows = [r for r in rows if not col or r["start"] == col]
+    origins = {f"{k[0]}.{k[1]}": v for k, v in a.maybe_sens().items()}
+    return out | dict(columns=cols, rows=rows, graph=column_graph(o, rows), reason=None if ok else why, origins=origins)
+
+
+def column_graph(o, rows):
+    """Column lineage rows (a.column_lineage) as a lineage graph: a box per column (DB.SCHEMA.OBJECT.COLUMN; a view
+    read through: the view itself), o's columns in the middle lane, each step before or after a lane out; a copy is a
+    write line, a read through a view a dashed one. None when there is no hop."""
+    if not rows:
+        return None
+    at, hops, cols = {}, {}, {}  # node -> lane value, (from, to) -> row, node -> (object, column)
+
+    def put(obj, c, lane):
+        n = f"{obj}.{c}" if c else obj
+        cols[n] = (obj, c)
+        if obj == o:
+            at[n] = 0
+        elif n not in at or abs(lane) > abs(at[n]):
+            at[n] = lane
+        return n
+    for r in rows:
+        sign = -1 if r["way"] == "in" else 1
+        here = put(r["at"], r["column"], sign * (r["level"] - 1))
+        there = put(r["other"], r["other_column"], sign * r["level"])
+        hops[(there, here) if r["way"] == "in" else (here, there)] = r
+    lanes = sorted(set(at.values()))
+    idx = {v: i for i, v in enumerate(lanes)}
+
+    def node(n):
+        obj, c = cols[n]
+        db, sc, nm = a.split_name(obj, a.kinds.get(obj))
+        mark = a.sens_mark(obj, c) if c else None
+        return dict(id=n, name=n, label=c or nm or obj, sub=" · ".join(filter(None, [f"{sc}.{nm}" if c else f"{db}.{sc}",
+                    "maybe sensitive" if mark == "maybe" else "" if c else "read through it"])),
+                    kind="object", raw_kind=None, type=a.kinds.get(obj), db=db or None, schema=f"{sc}.{nm}" if sc else nm,
+                    lane=idx[at[n]], depth=None, badge="", tip=n, marks=["sensitive"] if mark == "sensitive" else [],
+                    rules=[], group=None, action=dict(kind="page", page="collineage", params=dict(name=obj, **({"col": c} if c else {})))
+                    if obj != o else None)
+
+    def edge(s_, d_, r):
+        copy = r["how"] == "COPY"
+        return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls="write" if copy else "use", privs=["copied" if copy else "read"],
+                    count=None, back=False, rules=[], has=None, lacks=None,
+                    tip=(f"A write copied {s_} into {d_}" if copy else f"{d_} reads {s_} through the view") + f", last {r['last']}")
+    label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"  # noqa: E731
+    nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
+    return dict(title="Column lineage", header=f"{len(nodes)} columns, {len(lanes)} levels", level="lineage", note=None,
+                full=True, selected=None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
+                nodes=nodes, edges=[edge(s_, d_, r) for (s_, d_), r in hops.items()], groups={}, src=None, focus=None,
+                legend=dict(kinds=["object"], edges=[], marks=sorted({m for n in nodes for m in n["marks"]}), rules=False))
+
+
 def lineage_graph(o, up, down):
     """An object's lineage as a graph: one lane per level, stages and base tables on the left, o in the middle, what is
     built on it on the right; a line per hop from the object read to the object made, defined (a view, dynamic table
@@ -4554,7 +4622,7 @@ ROUTES = {"home": home_page, "access": access_page, "user": user_page, "privs": 
           "rules": rules_page, "review": review_page, "find": find_page, "list": list_page, "graph": graph_page,
           "whatif": whatif_page, "who": who_page, "request": request_page, "map": map_page, "see": see_page,
           "compare": compare_page, "grid": grid_page, "flow": flow_page, "usage": usage_page, "objuse": objuse_page, "changes": changes_page,
-          "activity": activity_page, "sql": sql_page, "finding": finding_page}
+          "activity": activity_page, "collineage": collineage_page, "sql": sql_page, "finding": finding_page}
 WITH_REFS = {"request", "who", "access", "user", "role", "object", "check", "sensitive", "rules", "review",
              "whatif", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "finding"}
 CSV = {"rules": rules_csv, "review": review_csv, "whatif": whatif_csv, "privs": privs_csv, "access": access_csv,
@@ -4781,7 +4849,7 @@ def make_app():
         return h
 
     for n in ("home", "access", "user", "privs", "held", "grantees", "role", "object", "check", "sensitive", "rules", "review", "find", "list", "graph",
-              "whatif", "who", "request", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "sql", "finding"):
+              "whatif", "who", "request", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "sql", "finding", "collineage"):
         app.get(f"/api/{n}")(route(n))
         app.post(f"/api/{n}")(post_route(n))
 

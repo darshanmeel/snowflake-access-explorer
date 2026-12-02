@@ -30,6 +30,7 @@ export interface GraphProps {
   focus?: string | null; // a picked box: everything not on a path through it fades (as on hover)
   hi?: Set<string>; // node and edge ids drawn red (risky paths)
   flow?: boolean; // line width grows with edge.count (people flowing through it)
+  fade?: Set<string>; // node ids drawn faded: kept only to join what a filter matched
   // a click (or Enter) picks a box instead of opening it: a bar offers Show only this (onOnly(id): the page asks the
   // server again with focus=<id>), Open for a combined box, Open its page (onNodeClick); onOnly(null): the whole graph
   onOnly?: (id: string | null) => void;
@@ -64,7 +65,7 @@ export function startView(lay: { width: number; height: number; lanes: unknown[]
   return { view: { x, y, zoom }, height };
 }
 
-export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = true, maxHeight = 640, minZoom = 0.8, focus = null, hi, flow = false, onOnly, onPick }: GraphProps) {
+export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = true, maxHeight = 640, minZoom = 0.8, focus = null, hi, flow = false, onOnly, onPick, fade }: GraphProps) {
   const t = TOKENS[theme];
   const [open, setOpen] = useState<Map<string, string>>(new Map()); // opened box -> its label (for the chips)
   const [got, setGot] = useState<Record<string, GraphGroup>>({}); // lazy boxes fetched: graph.src + group=<box>
@@ -105,7 +106,7 @@ export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = t
   // a box gone from the drawing (opened, narrowed) never sends its mouse-leave: its hover must not fade the rest
   const lit = (hover && (byId.has(hover) || shown.edges.some((e) => e.id === hover)) ? hover : null) ?? (mark && shown.nodes.some((n) => n.id === mark) ? mark : null);
   const hot = useMemo(() => (lit ? related(shown, lit) : null), [shown, lit]);
-  const { nodes, edges } = useMemo(() => toFlow(shown, lay, t, hot, mark, hi, flow), [shown, lay, t, hot, mark, hi, flow]);
+  const { nodes, edges } = useMemo(() => toFlow(shown, lay, t, hot, mark, hi, flow, fade), [shown, lay, t, hot, mark, hi, flow, fade]);
 
   // the panel is as tall as the drawing; a resize keeps the reader's pan and zoom once they moved it
   const sel = useMemo(() => { // the picked box, else the start of the walk (the one box of the first lane)
@@ -270,7 +271,7 @@ function mergeLegend(g: G): G["legend"] {
 }
 
 function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, focus: string | null, hi: Set<string> | undefined,
-  flow: boolean): { nodes: Node[]; edges: Edge[] } {
+  flow: boolean, fade?: Set<string>): { nodes: Node[]; edges: Edge[] } {
   if (!lay) return { nodes: [], edges: [] };
   const nodes: Node[] = lay.lanes.map((l) => ({
     id: `lane:${l.index}:label`, type: "lane", position: { x: l.x, y: 0 },
@@ -283,7 +284,7 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
     nodes.push({
       id: n.id, type: "ae", position: { x: p.x, y: p.y }, width: p.w, height: p.h,
       ariaLabel: `${n.name === n.label ? n.label : n.name}, ${KIND_LABEL[n.kind] ?? n.kind}${n.action || g.groups[n.id] ? ": Enter opens it" : ""}`,
-      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: !!hot && !hot.has(n.id), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
+      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: (!!hot && !hot.has(n.id)) || (!hot && !!fade?.has(n.id)), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
         side: g.level === "lineage" ? (n.id === g.selected ? "main" : sideOf(g.lanes[n.lane]?.label)) : null } satisfies NData,
     });
   }

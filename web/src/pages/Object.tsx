@@ -207,6 +207,12 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const [sc, setSc] = useState(""); // DB.SCHEMA
   const [how, setHow] = useState(""); // "", defined, copied: only hops of that kind are followed
   const [types, setTypes] = useState<string[]>([]); // object types to show (lower case), none: every type
+  const info = useMemo(() => { // object -> its type, from the trees
+    const m = new Map<string, string | null>();
+    const walk = (p: LineageNode) => p.children.forEach((x) => { m.set(x.name, x.type); walk(x); });
+    walk(ln.up); walk(ln.down);
+    return m;
+  }, [ln]);
   // kept: per way, the objects that match the filters, plus those on the way to one (the chain stays whole)
   const kept = useMemo(() => {
     const hit = (n: string, ty: string | null | undefined) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc)
@@ -223,8 +229,10 @@ function LineageTab({ ln }: { ln: Lineage }) {
     const up = new Set<string>(), down = new Set<string>();
     if (way !== "downstream") keep(ln.up, up);
     if (way !== "upstream") keep(ln.down, down);
-    return { up, down, hit };
-  }, [ln, way, db, sc, how, types]);
+    // kept only to join a match to this object: drawn faded
+    const path = new Set([...up, ...down].filter((n) => { const x = info.get(n); return !hit(n, x); }));
+    return { up, down, hit, path };
+  }, [ln, way, db, sc, how, types, info]);
   const filtered = !!(way || db || sc || how || types.length);
   const shownGraph = useMemo(() => {
     const g0 = ln.graph;
@@ -282,16 +290,16 @@ function LineageTab({ ln }: { ln: Lineage }) {
         <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
         {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); setHow(""); setTypes([]); }}>Clear ×</button>}
       </Controls>
-      <div className="ae-seg2" role="group" aria-label="Object types, pick one or more">
-        <button type="button" aria-pressed={!types.length} className={types.length ? "" : "on"} onClick={() => setTypes([])}>Every type</button>
+      <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
         {[...tyN].sort((a, b) => b[1] - a[1]).map(([ty, n]) => (
-          <button key={ty} type="button" aria-pressed={types.includes(ty)} className={types.includes(ty) ? "on" : ""} onClick={() => flip(ty)}>{ty}<span className="ae-seg2-n">{n}</span></button>
+          <label key={ty}><input type="checkbox" checked={types.includes(ty)} onChange={() => flip(ty)} />{ty} <span className="ae-muted">{n}</span></label>
         ))}
-      </div>
-      {filtered && view === "graph" && <p className="ae-muted">Objects outside the filter stay when a match lies beyond them, so each chain stays whole.</p>}
+        {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
+      </fieldset>
+      {filtered && view === "graph" && <p className="ae-muted">Faded boxes are outside the filter: they stay only to join a match to this object.</p>}
       {view === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
-        <Graph graph={g} theme={c.theme} legend={false} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <Graph graph={g} theme={c.theme} legend={false} fade={filtered ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
         <LineageLegend graph={g} theme={c.theme} />
         <details className="ae-muted"><summary>Where this comes from</summary>
           <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days (statement type and roles for the last {ln.act_days}){ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
@@ -317,7 +325,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
 }
 
 /** Lineage from ACCESS_HISTORY shows only what queries did in the window: missing is not proof of no dependency. */
-function UsedOnly({ days, columns = false }: { days: number; columns?: boolean }) {
+export function UsedOnly({ days, columns = false }: { days: number; columns?: boolean }) {
   return (
     <p className="ae-note ae-small">
       {columns ? "Column lineage comes" : "Copies come"} from ACCESS_HISTORY: only what queries did in the last {days} days.
@@ -352,7 +360,8 @@ function ColumnLineage({ ln }: { ln: Lineage }) {
     : obj(r.at, r.column, r.marks.column));
   const name = ln.up.name;
   return (
-    <Card help={HELP["obj.columns"]} title="Columns" sql={ln.sql} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
+    <Card help={HELP["obj.columns"]} title="Columns" sql={ln.sql}
+      right={ln.columns && rows.length > 0 ? <button type="button" className="ae-btn" onClick={() => c.nav("collineage", { name: ln.up.name })}>Open as diagram →</button> : undefined} sub={rows.length ? `${plural(rows.length, "column hop")} in the last ${ln.days} days · each column followed to its first source and its last use` : undefined}>
       <UsedOnly days={ln.days} columns />
       {ln.col_reason && <p className="ae-warn-word">Column lineage not read: {ln.col_reason}{!ln.columns
         && " Fix: Direct mode: Read Snowflake again (↻ at the bottom left). Snapshot tables: run sql/1_setup.sql, CALL SP_ACCESS_SNAPSHOT(), then Read Snowflake again."}</p>}

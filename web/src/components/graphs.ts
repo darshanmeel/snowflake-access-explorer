@@ -202,7 +202,7 @@ export function combine(g: Graph, max = MAX_BOXES): Graph {
 
 /** Lineage: a lane over `max` objects folds per schema (a box for two or more of one schema), or per database when
  * that still leaves over `max` boxes. The selected object stays out. Boxes open on a click like the role graphs'. */
-export function foldLanes(g: Graph, max = MAX_BOXES): Graph {
+export function foldLanes(g: Graph, max = MAX_BOXES, noun = "object"): Graph {
   let out = g;
   const scope = (n: GraphNode) => [dbOf(n), n.schema].filter(Boolean).join(".");
   const by = (ms: GraphNode[], key: (n: GraphNode) => string) => {
@@ -217,10 +217,10 @@ export function foldLanes(g: Graph, max = MAX_BOXES): Graph {
     for (const [k, xs] of by(ms, dbs ? dbOf : scope)) {
       if (xs.length < 2) continue;
       const box = makeNode(`lane${lane.index}:${k}`, dbs ? "database_group" : "schema_group", lane.index, {
-        label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema, sub: plural(xs.length, "object"),
+        label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema, sub: plural(xs.length, noun),
         marks: xs.some((n) => n.marks.includes("sensitive")) ? ["sensitive"] : [],
       });
-      out = fold(out, box, xs, "objects");
+      out = fold(out, box, xs, `${noun}s`);
     }
   }
   return out;

@@ -22,7 +22,7 @@ export type TabKey =
   | "execute" | "read" | "write" | "own" | "manage" | "all";
 
 export type UserStatus = "active" | "dormant" | "never" | "disabled";
-export type Page = "home" | "access" | "user" | "role" | "object" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "activity" | "changes";
+export type Page = "home" | "access" | "user" | "role" | "object" | "collineage" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "activity" | "changes";
 
 /** Node ids from start to end: user/role ... grant holder, then the object when there is one. */
 export type Path = string[];
@@ -1639,3 +1639,14 @@ export interface ActivityPage {
 /** A column's mark: tagged sensitive, maybe sensitive (copied from or into a tagged column, not tagged), or none. */
 export type SensMark = "sensitive" | "maybe" | null;
 export type MaybeFrom = { way: "from" | "into"; column: string };
+
+/** One column hop (access.column_lineage): see Lineage["columns"]. */
+export type ColHopRow = NonNullable<Lineage["columns"]>[number];
+
+/** Column lineage page (server.collineage_page): one table or view's columns as a diagram. */
+export interface ColLineagePage {
+  view: View; name: string; col: string | null; type: string | null; days: number;
+  columns: string[]; // its columns with a hop, to pick from
+  rows: ColHopRow[]; graph: Graph | null; reason: string | null;
+  origins: Record<string, MaybeFrom>;
+}

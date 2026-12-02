@@ -172,6 +172,17 @@ def test_paged():
     assert "OBJECT_DEPENDENCIES" in w["lineage"]["sql"] and "'COPY' AS HOW" in w["lineage"]["sql"]
     assert [r["start"] for r in w["lineage"]["columns"] if r["way"] == "in"] == ["EMAIL", "EMAIL", "PHONE"]  # column lineage sent, EMAIL to its first source
     assert "COLUMN', 'DOWNSTREAM', 5));" in w["lineage"]["sql"] and w["lineage"]["origins"]  # GET_LINEAGE text, maybe sensitive
+    cl = js("/api/collineage?name=SALES.CORE.TBL_CUSTOMER", ["name", "columns", "rows", "graph", "days", "origins"])
+    assert cl["columns"] == ["CUSTOMER_ID", "EMAIL", "PHONE"] and cl["days"] == a.LINEAGE_DAYS  # its columns with a hop
+    g = cl["graph"]  # a box per column: the raw email two steps before, the view reading it one step after
+    lane = {x["label"]: i for i, x in enumerate(g["lanes"])}
+    at = {n["id"]: n["lane"] for n in g["nodes"]}
+    assert at["SALES.RAW.TBL_ORDER_RAW.EMAIL"] == lane["2 steps before"] and at["SALES.CORE.TBL_CUSTOMER.EMAIL"] == lane["This object"]
+    assert at["SALES.MART.VW_CUSTOMER"] == lane["1 step after"]
+    assert {e["cls"] for e in g["edges"]} == {"write", "use"}  # copies and reads through the view
+    one = js("/api/collineage?name=SALES.CORE.TBL_CUSTOMER&col=PHONE")
+    assert {r["start"] for r in one["rows"]} == {"PHONE"} and one["columns"] == cl["columns"]
+    assert server.collineage_page(dict(name="SALES.CORE.TBL_CUSTOMER"), "mine")["reason"]  # shared data only
     kid = lambda i: dict(name=f"DB.S.V{i:03}", type="VIEW", known=True, sensitive=i == 50, defined=True, copy=None,  # noqa: E731
                          cycle=False, seen=False, children=[])
     o = "SALES.CORE.TBL_CUSTOMER"

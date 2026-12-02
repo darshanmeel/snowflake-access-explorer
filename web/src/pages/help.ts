@@ -3,6 +3,10 @@
 import type { CardHelp } from "../components";
 
 export const HELP: Record<string, CardHelp> = {
+  "collineage.graph": {
+    shows: ["Each column of the table or view, back to its first source and on to its last use", "Fill: the object's type; border: before or after it"],
+    use: ["See where a column's data comes from before trusting or changing it", "Follow sensitive data column by column; click a box to move to that table"],
+  },
   "activity.ddl": {
     shows: ["Every CREATE, ALTER and DROP in the window", "Who ran it, with which role, and when"],
     use: ["Spot changes made by hand instead of by deployment", "Find who changed an object before an incident"],
