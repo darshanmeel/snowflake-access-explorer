@@ -1,10 +1,11 @@
 // Screen 2: who has access to a table (or any object), or to the admin roles (preset=admin). Overview (the object page's
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
+import { LevelPick } from "./ColLineage";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
 import type { Fresh, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { bridge, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { bridge, levelsOf, withinLevels, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { FRESH, TOKENS } from "../components/theme";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
@@ -207,6 +208,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const [db, setDb] = useState("");
   const [sc, setSc] = useState(""); // DB.SCHEMA
   const [how, setHow] = useState(""); // "", defined, copied, joined: only hops of that kind are followed
+  const [levels, setLevels] = useState<number | null | undefined>(undefined); // graph: steps each way; null: all
   const [types, setTypes] = useState<string[]>([]); // object types to show (lower case), none: every type
   const [lines, setLines] = useState<LineMode>("");
   const [pat, setPat] = useState(""); // name patterns, comma-separated
@@ -239,8 +241,10 @@ function LineageTab({ ln }: { ln: Lineage }) {
     return { up, down, hit, path };
   }, [ln, way, db, sc, how, types, info, pat, patMode]);
   const filtered = !!(way || db || sc || how || types.length || pat.trim());
+  const most = levelsOf(ln.graph);
+  const lv = levels === undefined ? 1 : levels; // 1 level each way unless picked
   const shownGraph = useMemo(() => {
-    const g0 = ln.graph;
+    const g0 = ln.graph && withinLevels(ln.graph, lv);
     if (!g0 || !filtered) return g0;
     const ids = new Set([g0.selected ?? "", ...kept.up, ...kept.down]);
     const nodes = g0.nodes.filter((n) => ids.has(n.id));
@@ -249,7 +253,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
     return { ...g0, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes: nodes.map((n) => ({ ...n, lane: at.get(n.lane) ?? 0 })),
       edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)
         && (!how || e.privs.includes(how))) };
-  }, [ln.graph, kept, filtered, how]);
+  }, [ln.graph, kept, filtered, how, lv]);
   const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
   const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
   const up = count(ln.up), down = count(ln.down);
@@ -296,6 +300,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
       <Controls>
         <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
         <Sel label="How" value={how} onPick={setHow} options={[["", "Defined, copied and joined"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"], ["joined", "Joined or filtered only (dotted)"]]} />
+        {most > 1 && <LevelPick value={lv} most={most} onPick={setLevels} />}
         <LineModePick value={lines} onPick={setLines} />
         <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
         <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
@@ -345,7 +350,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
 }
 
 /** A lineage path kept short: first … last · n steps; a click shows every step. */
-function PathCell2({ path }: { path: string[] }) {
+export function PathCell2({ path }: { path: string[] }) {
   const [open, setOpen] = useState(false);
   const s = (n: string) => n.split(".").pop();
   if (path.length <= 2 || open) return <span className="ae-mono ae-small ae-wrap">{path.map(s).join(" → ")}</span>;

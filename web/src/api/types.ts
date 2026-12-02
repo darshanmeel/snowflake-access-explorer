@@ -1658,6 +1658,9 @@ export type MaybeFrom = { way: "from" | "into"; column: string };
 export type ColHopRow = NonNullable<Lineage["columns"]>[number];
 
 /** Column lineage page (server.collineage_page): picked tables, ticked columns (k = 1, 2, ...), a table-level graph. */
+export type LinObject = { object: string; type: string | null; way: "upstream" | "downstream"; steps: number; pick: string;
+  how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null };
+
 export interface ColLineagePage {
   view: View; names: string[]; days: number; max_tables: number; max_cols: number; reason: string | null;
   tables: { name: string; type: string | null; fresh: Fresh | null; columns: { name: string; up: number; down: number; mark: SensMark }[] }[];
@@ -1672,5 +1675,6 @@ export interface ColLineagePage {
   relations: { src: string; dst: string; steps: number }[]; // dst is downstream of src, steps apart
   between: { n: number; shown: boolean } | null; // the objects between the picked tables: shown or folded into one box
   whole?: Graph | null; // columns ticked: the tables' whole lineage, with the ticked columns' dots and lines on it
+  objects?: LinObject[]; // every object in the lineage, once, at its fewest steps from a picked one
   common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
 }

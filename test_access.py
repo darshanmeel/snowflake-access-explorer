@@ -478,7 +478,8 @@ def fake_snowflake(d, au, info=False):
             for view, rows in (("GRANTS_TO_USERS", d["USER_ROLE"]), ("USERS", d["USER"]),
                                ("QUERY_HISTORY", d["USAGE"]), ("TAG_REFERENCES", d["TAG"]), ("POLICY_REFERENCES", d["POLICY"]),
                                ("ACCESS_HISTORY", d["OBJECT_USE"]), ("OBJECT_DEPENDENCIES", d["DEPENDENCY"]),
-                               ("COLUMNS", d["COLUMN"])):
+                               ("COLUMNS", d["COLUMN"]), ("STREAMS", [dict(STREAM=x["STREAM_NAME"], TABLE_NAME=x["SOURCE_NAME"],
+                                                                            SOURCE_TYPE=x["SOURCE_TYPE"]) for x in d["STREAM"]])):
                 if f"ACCOUNT_USAGE.{view} " in s + " ":
                     return [dict(x) for x in rows]
             raise AssertionError(s)
@@ -526,8 +527,6 @@ def fake_snowflake(d, au, info=False):
         if s in ("SHOW STREAMLITS IN ACCOUNT", "SHOW NOTEBOOKS IN ACCOUNT"):
             return [dict(zip(("database_name", "schema_name", "name"), g["OBJECT_NAME"].split(".")), owner=g["GRANTEE_ROLE"],
                          owner_role_type="ROLE") for g in d["GRANT"] if apps(g) and s.split()[1].startswith(g["GRANTED_ON"])]
-        if "ACCOUNT_USAGE.STREAMS " in s + " " and au:
-            return [dict(STREAM=x["STREAM_NAME"], TABLE_NAME=x["SOURCE_NAME"], SOURCE_TYPE=x["SOURCE_TYPE"]) for x in d["STREAM"]]
         if s == "SHOW STREAMS IN ACCOUNT":
             return [dict(zip(("database_name", "schema_name", "name"), x["STREAM_NAME"].split(".")),
                          table_name=x["SOURCE_NAME"], source_type=x["SOURCE_TYPE"]) for x in d["STREAM"]]
@@ -692,10 +691,10 @@ def test_lineage():
     a.build(a.fake())
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
-    old.append(dict(OBJECT_NAME="X", COLUMN_NAME=None, SOURCE_NAME="Y", SOURCE_COLUMN=None, HOW="MOVE", LAST_USED="2025-10-01 08:00"))
+    old.append(dict(OBJECT_NAME="X", COLUMN_NAME=None, SOURCE_NAME="Y", SOURCE_COLUMN=None, HOW="JOIN", LAST_USED="2025-10-01 08:00"))
     keep, since = a.lineage_start(old, "2026-11-02 07:00")  # LINEAGE_DAYS: out of the year dropped, its newest day read again
     assert keep == old[:2] and since.isoformat() == "2026-10-29", (keep, since)
-    assert a.lineage_start(old[:2], "2026-11-02 07:00") == ([], a.day("2025-11-02"))  # no MOVE rows: read the year again
+    assert a.lineage_start(old[:2], "2026-11-02 07:00") == ([], a.day("2025-11-02"))  # no JOIN rows: read the year again
     new = [dict(old[0], LAST_USED="2026-11-01 09:00")]
     assert a.lineage_merge(keep[:1], new) == new  # one row per hop, the latest time
     older = a.moved_from["FINANCE.REPORT.TBL_REVENUE"]["SALES.CLEAN.TBL_ORDER"]  # a copy before the activity window
@@ -758,6 +757,7 @@ def test_live():
             assert s["TAG"] == d["TAG"] and s["POLICY"] == d["POLICY"] and s["USAGE"] == d["USAGE"]
             assert s["DEPENDENCY"] == d["DEPENDENCY"] and src["dependencies"] == "ACCOUNT_USAGE"
             assert s["COLUMN"] == d["COLUMN"] and src["columns"] == "ACCOUNT_USAGE"
+            assert s["STREAM"] == d["STREAM"] and src["streams"] == "ACCOUNT_USAGE", s["run"]["NOTES"].get("streams")
             assert sorted(map(str, s["LINEAGE"])) == sorted(map(str, d["LINEAGE"])) and src["lineage"] == "ACCOUNT_USAGE"
             assert s["OBJECT_USE"] == d["OBJECT_USE"] and src["object_use"] == "ACCOUNT_USAGE"
             assert s["ACTIVITY"] == d["ACTIVITY"] and src["activity"] == "ACCOUNT_USAGE"
@@ -842,7 +842,8 @@ def test_live_inside():
     s = a.live(query)
     src, notes = s["run"]["SOURCES"], s["run"]["NOTES"]
     assert src["grants"] == src["users"] == src["tags"] == src["policies"] == "ACCOUNT_USAGE"
-    assert src["future_grants"] == src["streams"] == "UNAVAILABLE" and "SHOW FUTURE GRANTS" in notes["future_grants"]
+    assert src["future_grants"] == "UNAVAILABLE" and "SHOW FUTURE GRANTS" in notes["future_grants"]
+    assert src["streams"] == "ACCOUNT_USAGE"  # no SHOW needed for streams either
     assert src["schemas"] == "ACCOUNT_USAGE" and not [c for c in calls if c.startswith("SHOW SCHEMAS")]  # no SHOW needed
     hidden = {'SHOW FUTURE GRANTS IN DATABASE "SALES"', 'SHOW FUTURE GRANTS IN SCHEMA "SALES"."CORE"'}
 
@@ -852,12 +853,12 @@ def test_live_inside():
         return show(sql)
     u = a.live(unseen)["run"]
     assert u["SOURCES"]["future_grants"] == "SHOW" and "future_grants" not in u["NOTES"], u["NOTES"]
-    assert "streams" in notes and not s["STREAM"] and not [g for g in s["GRANT"] if g["IS_FUTURE"]]
+    assert not [g for g in s["GRANT"] if g["IS_FUTURE"]]
     a.build(s)
     assert (sorted(a.role_grants), sorted(a.user_grants), a.users) == want  # every role link and user still there
     import server
     info = {k: server.note_info(k, src.get(k), "shared")[0] for k in notes}
-    assert info["future_grants"] == "Future grants unread" and info["streams"] == "Streams unread"
+    assert info["future_grants"] == "Future grants unread" and "streams" not in info
 
 
 def test_type_spelling():
@@ -2680,7 +2681,7 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     assert "24" not in {c[0] for c in a.checks()}
     a.build(dict(a.fake(), ACTIVITY=None))
     assert a.act_state()[0] is False and "TBL_ACCESS_ACTIVITY" in a.act_state()[1] and not a.rules_activity()
-    old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="MOVE")]
+    old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="JOIN")]
     keep, since = a.activity_start(old, "2026-11-02 07:00")  # kept up to the day before the last, older than 60 days dropped
     assert keep == old[1:2] and since.isoformat() == "2026-10-30"
     assert a.activity_start(None, "2026-11-02") == ([], a.day("2026-09-03"))

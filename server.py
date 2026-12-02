@@ -2648,6 +2648,7 @@ def collineage_page(p, view):
     rel = relations(names)
     between = {"1": True, "0": False}.get(p.get("between"))  # None: fold when FOLD_AT steps or more
     out |= dict(relations=rel)
+    out["objects"] = lineage_objects(names)
     if not picks:
         return shared(names, out | between_of(tables_graph(names, between)) | split([(o, tables_graph([o])) for o in names]))
     rows = []
@@ -2667,6 +2668,35 @@ def collineage_page(p, view):
     return shared(names, out | dict(picks=[dict(k=k, id=x, mark=a.sens_mark(x.rsplit(".", 1)[0], x.rsplit(".", 1)[1])) for k, x in enumerate(picks, 1)],
                       rows=rows) | between_of(cg) | split(
         [(o, columns_graph([o], [r for r in rows if r["pick"].startswith(o + ".")])) for o in owners]))
+
+
+def lineage_objects(names):
+    """Every object in the picked tables' lineage, once, at its fewest steps from one of them: dict(object, type, way
+    (upstream | downstream), steps, pick, how (defined / copied / joined, the last hop), path (data-flow order, the
+    pick at one end), fresh (a.freshness), last (its last load), freq (how often a write loads it))."""
+    out = {}
+    for o in names:
+        for way, links, moves in (("upstream", a.deps, a.moved_from), ("downstream", a.dep_of, a.moved_to)):
+            prev, todo = {o: None}, [o]
+            for x in todo:
+                for y in sorted(set(links.get(x, {})) | set(moves.get(x, {}))):
+                    if y in prev or y in names:
+                        continue
+                    prev[y] = x
+                    todo.append(y)
+                    chain = [y]
+                    while prev[chain[-1]] is not None:
+                        chain.append(prev[chain[-1]])
+                    if y in out and out[y]["steps"] <= len(chain) - 1:
+                        continue
+                    c = moves.get(x, {}).get(y)
+                    loads = list(a.moved_from.get(y, {}).values())
+                    last = max(loads, key=lambda e: e["last"]) if loads else None
+                    out[y] = dict(object=y, type=a.kinds.get(y), way=way, steps=len(chain) - 1, pick=o,
+                                  how="joined" if c and c.get("joined") else "copied" if c else "defined",
+                                  path=chain if way == "upstream" else chain[::-1], fresh=a.freshness(y),
+                                  last=a.last_loads().get(y), freq=a.how_often(last) if last else None)
+    return sorted(out.values(), key=lambda r: (r["way"] != "upstream", r["steps"], r["object"]))
 
 
 def with_columns(g, cg):
@@ -2751,26 +2781,40 @@ def split(parts):
 
 
 def place(centre, links):
-    """Lane per object, in the real order of the chain: each object one step right of the furthest object that feeds
-    it (longest path; a loop stops after a fixed number of passes), numbered so the first picked object (centre) is 0.
-    Picked objects on each other's chain stay apart, with the objects between them in the lanes between."""
-    nodes = {n for k in links for n in k} | set(centre)
-    lane = dict.fromkeys(nodes, 0)
-    for _ in range(len(nodes)):
-        moved = False
-        for s_, d_ in links:
-            if lane[d_] < lane[s_] + 1:
-                lane[d_], moved = lane[s_] + 1, True
-        if not moved:
-            break
-    for _ in range(len(nodes)):  # pull each source right, next to what it feeds, so a short branch does not sit far left
-        moved = False
-        for s_, d_ in links:
-            if s_ not in centre and lane[d_] - lane[s_] > 1 and all(lane[t] - lane[s_] > 1 for a, t in links if a == s_):
-                lane[s_], moved = min(lane[t] for a, t in links if a == s_) - 1, True
-        if not moved:
-            break
-    first = min(lane[c] for c in centre)
+    """Lane per object, numbered so the first picked object (centre) is 0: three sections, each object at its fewest
+    steps from the picked ones. Upstream: what a pick comes from, left of the picks; downstream: what is built on one,
+    right of them; picks on each other's chain keep their distance, with the objects that link them between."""
+    fwd, back = {}, {}
+    for s_, d_ in links:
+        fwd.setdefault(s_, []).append(d_)
+        back.setdefault(d_, []).append(s_)
+
+    def steps(x, nxt):  # fewest steps from x to each object it reaches
+        out, todo = {x: 0}, [x]
+        for y in todo:
+            for z in nxt.get(y, []):
+                if z not in out:
+                    out[z] = out[y] + 1
+                    todo.append(z)
+        return out
+    down, up = {c: steps(c, fwd) for c in centre}, {c: steps(c, back) for c in centre}
+    lane = dict.fromkeys(centre, 0)
+    for _ in centre:  # a pick downstream of another: as many steps right of it
+        for c in centre:
+            for e in centre:
+                if e != c and e in down[c] and lane[e] < lane[c] + down[c][e] <= len(links) + 1:
+                    lane[e] = lane[c] + down[c][e]
+    lo, hi = min(lane.values()), max(lane.values())
+    for n in {n for k in links for n in k} - set(centre):
+        ds = [lane[c] + down[c][n] for c in centre if n in down[c]]
+        us = [lane[c] - up[c][n] for c in centre if n in up[c]]
+        if ds and us and lo < min(ds) < hi:
+            lane[n] = min(ds)  # it links two picks
+        elif ds:
+            lane[n] = hi + min(down[c][n] for c in centre if n in down[c])
+        else:
+            lane[n] = lo - min(up[c][n] for c in centre if n in up[c])
+    first = lane[centre[0]] if centre else 0
     return {n: v - first for n, v in lane.items()}
 
 
@@ -4576,6 +4620,8 @@ def list_items(p, what):
     elif what == "objects":
         t = p.get("type", "")
         items = [dict(id=o, name=o, kind="object", type=a.kinds[o], status=None) for o in a.objects if not t or a.kinds[o] == t]
+        if p.get("lineage") == "1":  # the lineage pickers: objects in a schema only, never a user, role or warehouse
+            items = [i for i in items if i["id"].count(".") >= 2 and a.kinds[i["id"]] not in ("USER", "ROLE", "DATABASE", "SCHEMA")]
     elif what in ("role_holders", "user_holders"):  # who reaches role=X, directly or further down (What if)
         r = p.get("role", "")
         rs, us = a.ups(r) if r in a.roles else (set(), set())

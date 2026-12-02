@@ -485,7 +485,8 @@ def fake_lineage():
             ("SALES.MART.VW_CUSTOMER", None, "SALES.CORE.TBL_CUSTOMER", "EMAIL", "READ"),
             ("SALES.RAW.TBL_ORDER_RAW", None, "SALES.PIPELINE.STG_LANDING", None, "MOVE"),
             ("SALES.CLEAN.TBL_ORDER", None, "SALES.RAW.TBL_ORDER_RAW", None, "MOVE"),
-            ("SALES.CORE.TBL_CUSTOMER", None, "SALES.CLEAN.TBL_ORDER", None, "MOVE")]
+            ("SALES.CORE.TBL_CUSTOMER", None, "SALES.CLEAN.TBL_ORDER", None, "MOVE"),
+            ("SALES.CORE.TBL_CUSTOMER", None, "SALES.PIPELINE.TBL_CUSTOMER_CHANGES", None, "JOIN")]
     out = [dict(OBJECT_NAME=o, COLUMN_NAME=c, SOURCE_NAME=s, SOURCE_COLUMN=sc, HOW=h, LAST_USED="2026-11-02 06:15")
            for o, c, s, sc, h in rows]
     # a copy older than the activity window: in the lineage, with no statement type or role
@@ -1084,9 +1085,10 @@ STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM
 # what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
 # SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
 # every table's and view's columns, one row per object, the names in their order joined by CHR(31) (no name holds it):
-# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT
+# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT. The
+# separator is the character itself: Snowflake's LISTAGG takes only a constant, not CHR(31)
 COLS_SQL = f"""SELECT TABLE_CATALOG || '.' || TABLE_SCHEMA || '.' || TABLE_NAME AS OBJECT_NAME,
-    LISTAGG(COLUMN_NAME, CHR(31)) WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
+    LISTAGG(COLUMN_NAME, '\x1f') WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
     FROM {AU}.COLUMNS WHERE DELETED IS NULL GROUP BY 1"""
 DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
     REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
@@ -1809,7 +1811,7 @@ def live(query, old=None, old_use=None, old_lin=None):
     try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query, no SHOW fallback: a refused or slow
         # view is a note), else SHOW (what this role can see)
         if src.get("grants") == "ACCOUNT_USAGE":
-            d["STREAM"] = [dict(STREAM_NAME=x["STREAM"], SOURCE_NAME=clean(x.get("TABLE_NAME")), SOURCE_TYPE=blank(x.get("SOURCE_TYPE")))
+            d["STREAM"] = [dict(STREAM_NAME=x["stream"], SOURCE_NAME=clean(x.get("table_name")), SOURCE_TYPE=blank(x.get("source_type")))
                            for x in say("ACCOUNT_USAGE.STREAMS…") or rows(STREAMS_SQL)]
             how = "ACCOUNT_USAGE"
         else:
@@ -2033,10 +2035,10 @@ def lineage_start(old, now):
     """(LINEAGE rows of an earlier read to keep, first day to read): the window is LINEAGE_DAYS back from now; a row
     holds only its last time seen, so the earlier rows still in the window are kept whole and the days from the one
     before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together. A read
-    without MOVE rows (from before them, and its shorter window) is read again whole. SP_ACCESS_SNAPSHOT does the same
+    without JOIN rows (from before joined sources were told apart from copies) is read again whole. SP_ACCESS_SNAPSHOT does the same
     in SQL."""
     first = day(now) - timedelta(days=LINEAGE_DAYS)
-    old = old if any(x.get("HOW") == "MOVE" for x in old or []) else []
+    old = old if any(x.get("HOW") == "JOIN" for x in old or []) else []  # no JOIN row: from before joins were told apart
     old = [x for x in old if dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
     last = max((day(x["LAST_USED"]) for x in old), default=None)
     return old, max(first, last - timedelta(days=1)) if last else first
@@ -2055,10 +2057,10 @@ def lineage_merge(*parts):
 def activity_start(old, now):
     """(rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; an earlier read
     is kept up to the day before its last day, which is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh
-    reads only the days it lacks; a read without MOVE rows (from before them) is read again whole, so the copy hops
-    cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
+    reads only the days it lacks; a read without JOIN rows (from before joined sources were told apart from copies)
+    is read again whole, so the hops cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = day(now) - timedelta(days=ACTIVITY_DAYS)
-    old = [x for x in old or [] if dated(x.get("DAY"))] if any(x.get("ACTION") == "MOVE" for x in old or []) else []
+    old = [x for x in old or [] if dated(x.get("DAY"))] if any(x.get("ACTION") == "JOIN" for x in old or []) else []
     last = max((day(x["DAY"]) for x in old or []), default=None)
     since = max(first, last - timedelta(days=1)) if last else first
     return [x for x in old or [] if first <= day(x["DAY"]) < since], since

@@ -441,3 +441,21 @@ export function bridge(g: Graph, keep: Set<string>): Graph {
   }
   return { ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges };
 }
+
+const STEPS = /^(\d+) steps? (before|after)/;
+
+/** A lineage graph cut to the objects at most n steps from the picked ones (lane labels "n steps before/after"; the
+ * picked and between lanes stay); null: every level. */
+export function withinLevels(g: Graph, n: number | null): Graph {
+  if (n == null) return g;
+  const lanes = g.lanes.filter((l) => Number(STEPS.exec(l.label)?.[1] ?? 0) <= n);
+  const at = new Map(lanes.map((l, i) => [l.index, i]));
+  const nodes = g.nodes.filter((x) => at.has(x.lane)).map((x) => ({ ...x, lane: at.get(x.lane)! }));
+  const ids = new Set(nodes.map((x) => x.id));
+  return { ...g, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes, edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+}
+
+/** How many levels each way a lineage graph has: its furthest "n steps before/after" lane. */
+export function levelsOf(g: Graph | null | undefined): number {
+  return Math.max(0, ...(g?.lanes ?? []).map((l) => Number(STEPS.exec(l.label)?.[1] ?? 0)));
+}

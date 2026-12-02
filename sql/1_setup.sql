@@ -784,9 +784,10 @@ STREAMS_SQL = f"""SELECT STREAM_CATALOG || '.' || STREAM_SCHEMA || '.' || STREAM
 # what each view, dynamic table, stream, ... is built from (no SHOW for it; up to 3 hours behind); the same text in
 # access.py
 # every table's and view's columns, one row per object, the names in their order joined by CHR(31) (no name holds it):
-# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT
+# the Column lineage page lists every column, not only those with a hop; the same text in SP_ACCESS_SNAPSHOT. The
+# separator is the character itself: Snowflake's LISTAGG takes only a constant, not CHR(31)
 COLS_SQL = f"""SELECT TABLE_CATALOG || '.' || TABLE_SCHEMA || '.' || TABLE_NAME AS OBJECT_NAME,
-    LISTAGG(COLUMN_NAME, CHR(31)) WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
+    LISTAGG(COLUMN_NAME, '\x1f') WITHIN GROUP (ORDER BY ORDINAL_POSITION) AS COLUMN_LIST
     FROM {AU}.COLUMNS WHERE DELETED IS NULL GROUP BY 1"""
 DEPS_SQL = f"""SELECT DISTINCT REFERENCING_DATABASE || '.' || REFERENCING_SCHEMA || '.' || REFERENCING_OBJECT_NAME AS OBJECT_NAME,
     REFERENCING_OBJECT_DOMAIN AS OBJECT_TYPE,
@@ -1278,8 +1279,8 @@ def activity(session, run_id, why, plan=False):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
-        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION IN ('MOVE', 'JOIN')) > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
-                                         WHERE RUN_ID = '{prev}'""").collect(**TIMED)[0]["D"]  # no MOVE rows: read whole
+        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION = 'JOIN') > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
+                                         WHERE RUN_ID = '{prev}'""").collect(**TIMED)[0]["D"]  # no JOIN rows: read whole
         since = max(first, last - timedelta(days=1)) if last else first
         cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
         if last:
@@ -1343,7 +1344,7 @@ def column_lineage(session, run_id, why):
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
         prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=LINEAGE_DAYS)
-        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW IN ('MOVE', 'JOIN')) > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
+        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW = 'JOIN') > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
                                          WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "

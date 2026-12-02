@@ -56,25 +56,26 @@ export function LineageLegend({ graph, theme = "light" }: { graph: Graph; theme?
   const types = [...new Set(graph.nodes.filter((n) => n.kind === "object").map((n) => n.type ?? "OBJECT"))].sort();
   const has = (c: string) => graph.edges.some((e) => e.cls === c);
   return (
+    <details className="ae-key"><summary>Key: colours, borders and lines</summary>
     <div className="ae-legend" style={{ color: t.muted }}>
       {types.map((ty) => {
         const [bg, border] = OTYPE[theme][ty] ?? [kindStyle(t, "object").bg, kindStyle(t, "object").border];
-        return <span key={ty} className="ae-legend-item"><span className="ae-swatch" style={{ background: bg, borderColor: border, borderStyle: "solid", borderWidth: 1.5, borderRadius: "6px / 5px" }} />{ty.toLowerCase()} (fill)</span>;
+        return <span key={ty} className="ae-legend-item"><span className="ae-swatch" style={{ background: bg, borderColor: border, borderStyle: "solid", borderWidth: 1.5, borderRadius: "6px / 5px" }} />{ty.toLowerCase()}</span>;
       })}
-      <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.ink, borderStyle: "solid", borderWidth: 3, borderRadius: "6px / 5px" }} />this object (thick border)</span>
-      {graph.lanes.some((l) => /before/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.warn_ink, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />upstream border: where it comes from</span>}
-      {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />downstream border: what is built on it</span>}
-      {has("use") && <EdgeSample cls="use" label="defined: a view, dynamic table or stream reads it" theme={theme} />}
-      {has("write") && <EdgeSample cls="write" label="copied by a write (hover for the statement)" theme={theme} />}
-      {has("join") && <EdgeSample cls="join" label="joined or filtered on by a write: no column came from it" theme={theme} />}
-      {has("late") && <EdgeSample cls="late" label="copied, but its source was loaded later: may have missed a refresh" theme={theme} />}
+      <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.ink, borderStyle: "solid", borderWidth: 3, borderRadius: "6px / 5px" }} />picked (thick border)</span>
+      {graph.lanes.some((l) => /before/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.warn_ink, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />upstream</span>}
+      {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />downstream</span>}
+      {has("use") && <EdgeSample cls="use" label="defined (a view or stream on it)" theme={theme} />}
+      {has("write") && <EdgeSample cls="write" label="copied" theme={theme} />}
+      {has("join") && <EdgeSample cls="join" label="joined or filtered on" theme={theme} />}
+      {has("late") && <EdgeSample cls="late" label="late: source loaded after it" theme={theme} />}
       {graph.nodes.some((n) => n.fresh) && <span className="ae-legend-item">last load:{Object.entries(FRESH).map(([k, [tok, word]]) =>
         <span key={k} className="ae-legend-item" title={word}><span className="ae-fresh-key" style={{ background: k === "none" ? "transparent" : t[tok] as string, borderColor: t[tok] as string }} />{k === "none" ? "none seen" : k}</span>)}</span>}
       {graph.nodes.some((n) => n.kind === "schema_group" || n.kind === "database_group") && <span className="ae-legend-item">
-        <span className="ae-swatch" style={{ background: kindStyle(t, "schema_group").bg, borderColor: kindStyle(t, "schema_group").border, borderStyle: "solid", borderWidth: 1.5, borderRadius: 4 }} />schema or database box: click opens it</span>}
+        <span className="ae-swatch" style={{ background: kindStyle(t, "schema_group").bg, borderColor: kindStyle(t, "schema_group").border, borderStyle: "solid", borderWidth: 1.5, borderRadius: 4 }} />schema box: click opens it</span>}
       {graph.nodes.some((n) => n.marks.includes("sensitive")) && <span className="ae-legend-item">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={t.bad_ink} strokeWidth="2.4" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>{MARK_LABEL.sensitive ?? "sensitive"}</span>}
-    </div>
+    </div></details>
   );
 }
 

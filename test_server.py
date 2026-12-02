@@ -185,7 +185,14 @@ def test_paged():
     assert not js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")["graphs"]  # on one chain: one graph
     far = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER&between=1")["graph"]  # 4 apart
     lab = [x["label"] for x in far["lanes"]]
-    assert lab[0] == lab[-1] == "Picked" and lab[1:-1] == [f"Between +{i}" for i in (1, 2, 3)]
+    mid = [x for x in lab if not x.endswith(("before", "after"))]  # upstream left of the picks, downstream right
+    assert mid == ["Picked", "Between +1", "Between +2", "Between +3", "Picked"], lab
+    objs = {r["object"]: r for r in js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER")["objects"]}  # the objects table
+    raw = objs["SALES.RAW.TBL_ORDER_RAW"]
+    assert (raw["way"], raw["steps"], raw["how"]) == ("upstream", 2, "copied") and raw["path"][-1] == "SALES.CORE.TBL_CUSTOMER"
+    assert objs["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["how"] == "joined" and objs["SALES.MART.VW_CUSTOMER"]["way"] == "downstream"
+    lst = js("/api/list?what=objects&lineage=1&limit=500")["items"]  # the lineage picker: objects in a schema only
+    assert lst and all(i["id"].count(".") >= 2 for i in lst)
     pair = js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER")  # what both lineages hold: marked
     assert {n["id"]: n.get("shared") for n in pair["graph"]["nodes"]}["SALES.PIPELINE.STG_LANDING"] == 2
     assert not any(n.get("shared") for n in pair["graph"]["nodes"] if n.get("pick"))
@@ -195,8 +202,9 @@ def test_paged():
     found = js("/api/list?what=columns&q=email&limit=10")["items"]  # the column search, every table
     assert "SALES.CORE.TBL_CUSTOMER.EMAIL" in [i["id"] for i in found] and all("email" in i["id"].lower() for i in found)
     assert "ACCESS_HISTORY" in two["log_sql"] and "('SALES.CORE.TBL_CUSTOMER')" in two["log_sql"]  # the query log text
-    fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default; 5 in between with the joined lookup
-    assert fold["between"] == dict(n=5, shown=False) and [x["label"] for x in fold["graph"]["lanes"]] == ["Picked", "Between +2", "Picked"]
+    fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default; the joined lookup upstream, not between
+    assert fold["between"] == dict(n=3, shown=False)  # the 3 objects linking the picks, in one box
+    assert [x["label"] for x in fold["graph"]["lanes"] if not x["label"].endswith(("before", "after"))] == ["Picked", "Between +2", "Picked"]
     assert fold["relations"] == [dict(src="SALES.PIPELINE.STG_LANDING", dst="SALES.MART.VW_CUSTOMER", steps=4)]
     two = "SALES.CORE.TBL_CUSTOMER.EMAIL,SALES.CORE.TBL_CUSTOMER.PHONE"
     cc = js(f"/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER&cols={two}")

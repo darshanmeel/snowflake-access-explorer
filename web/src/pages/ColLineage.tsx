@@ -4,12 +4,12 @@
 // without the columns.
 import { useMemo, useState } from "react";
 import { get, useApi } from "../api/client";
-import type { ColHopRow, ColLineagePage, Graph as G, ListItem, Page } from "../api/types";
-import { bridge, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
+import type { ColHopRow, ColLineagePage, LinObject, Graph as G, ListItem, Page } from "../api/types";
+import { bridge, levelsOf, withinLevels, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
 import { useApp } from "../ctx";
 import { col, Load, Pick, PickFirst } from "./common";
 import { HELP } from "./help";
-import { BeforeDrop, UsedOnly } from "./Object";
+import { BeforeDrop, PathCell2, UsedOnly } from "./Object";
 
 const list = (v: string | undefined) => (v ?? "").split(",").filter(Boolean);
 const short = (id: string) => id.split(".").slice(-2).join(".");
@@ -74,12 +74,15 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const [patMode, setPatMode] = useState<NameMode>("contains");
   const [hide, setHide] = useState(false);
   const [common, setCommon] = useState(false);
-  const [onlyCols, setOnlyCols] = useState(false); // columns ticked: only the tables they flow through, else the whole lineage // only what 2 or more picked tables share, and the lines joining it to them
+  const [onlyCols, setOnlyCols] = useState(false);
+  const [levels, setLevels] = useState<number | null | undefined>(undefined); // steps each way; null: all; undefined: the default // columns ticked: only the tables they flow through, else the whole lineage // only what 2 or more picked tables share, and the lines joining it to them
   const setCols = (xs: string[]) => { setOnly(null); c.set({ cols: xs.length ? xs.join(",") : null }); };
   const drop = (o: string) => c.set({ names: d.names.filter((x) => x !== o).join(",") || null, cols: ticked.filter((x) => !x.startsWith(o + ".")).join(",") || null });
   const ty = (n: { type: string | null }) => (n.type ?? "unknown").toLowerCase();
   const scopeOf = (id: string) => id.split(".").slice(0, 2).join(".");
   const base = d.picks.length && !onlyCols && d.whole ? d.whole : d.graph;
+  const most = levelsOf(base);
+  const lv = levels === undefined ? (d.picks.length ? null : 1) : levels; // ticked columns: their whole path; else 1 level
   const objs = useMemo(() => (base?.nodes ?? []).filter((n) => n.kind === "object" && !n.pick), [base]);
   const typeN = useMemo(() => {
     const m = new Map<string, number>();
@@ -92,6 +95,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const [shown, path] = useMemo<[G | null, Set<string> | undefined]>(() => {
     let g = base;
     if (!g) return [g, undefined];
+    g = withinLevels(g, lv);
     if (only != null) {
       const nodes = g.nodes.filter((n) => n.dots?.includes(only));
       const ids = new Set(nodes.map((n) => n.id));
@@ -103,7 +107,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
       && nameMatch(n.id, pat, patMode) && (!db || n.id.split(".")[0] === db) && (!sc || scopeOf(n.id) === sc));
     if (hide) return [bridge(g, new Set([...keep].filter((x) => !p.has(x)))), undefined];
     return [{ ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) }, p];
-  }, [d.graph, only, types, pat, patMode, hide, db, sc, filtered, common, base]);
+  }, [d.graph, only, types, pat, patMode, hide, db, sc, filtered, common, base, lv]);
   const anyShared = [d.graph, ...d.graphs.map((x) => x.graph)].some((x) => x?.nodes.some((n) => n.shared));
   const folded = useMemo(() => (shown ? foldLanes(shown) : null), [shown]);
   if (d.reason && !d.tables.length) return <EmptyState title="No lineage">{d.reason}</EmptyState>;
@@ -164,6 +168,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
         <div className="ae-colfind">
           {d.picks.length > 0 && d.whole && <label className="ae-field"><span>Tables</span><select className="ae-input" value={onlyCols ? "cols" : ""} onChange={(e) => setOnlyCols(e.target.value === "cols")}>
             <option value="">every table in their lineage</option><option value="cols">only where the ticked columns go</option></select></label>}
+          {most > 1 && <LevelPick value={lv} most={most} onPick={setLevels} />}
           {anyShared && <ShowPick common={common} setCommon={setCommon} />}
           <LineModePick value={lines} onPick={setLines} />
           <label className="ae-field"><span>Database</span><select className="ae-input" value={db} onChange={(e) => { setDb(e.target.value); setSc(""); }}>
@@ -188,6 +193,20 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
         <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables.{d.picks.length ? " A line in one colour carries one ticked column; several colours side by side, several columns." : ""}</p>
         <UsedOnly days={d.days} columns={d.picks.length > 0} />
       </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>)}
+      {!apart && g && tables && (d.objects?.length ?? 0) > 0 && <Card title={`Objects in the lineage · ${d.objects!.length}`}
+        sub="Each object once, at its fewest steps from a picked table; the path runs the way the data flows">
+        <DataTable csv="lineage_objects.csv" rows={d.objects!} limit={25} columns={[
+          col("o", "Object", (r: LinObject) => r.object, { wrap: "wrap", render: (r: LinObject) => obj(r.object) }),
+          col("t", "Type", (r: LinObject) => (r.type ?? "").toLowerCase(), { wrap: "nowrap" }),
+          col("w", "Way", (r: LinObject) => r.way, { wrap: "nowrap", render: (r: LinObject) => <span className={r.way === "upstream" ? "ae-way-up" : "ae-way-down"}>{r.way === "upstream" ? "← upstream" : "downstream →"}</span> }),
+          col("s", "Steps", (r: LinObject) => r.steps, { wrap: "nowrap" }),
+          col("h", "How (last hop)", (r: LinObject) => r.how, { wrap: "nowrap" }),
+          col("l", "Last load", (r: LinObject) => r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen"), { wrap: "nowrap",
+            render: (r: LinObject) => <span title={r.fresh?.age}>{r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen")}{r.fresh && r.last ? <span className="ae-muted"> · {r.fresh.age}</span> : null}</span> }),
+          col("f", "Loaded", (r: LinObject) => r.freq ?? "", { wrap: "nowrap" }),
+          col("p", "Path", (r: LinObject) => r.path.join(" > "), { wrap: "wrap", render: (r: LinObject) => <PathCell2 path={r.path} /> }),
+        ]} />
+      </Card>}
       {!tables && d.rows.length > 0 && <Hops rows={d.rows.filter((r) => only == null || r.k === only)} colName={colName} page={page} />}
     </>
   );
@@ -267,4 +286,10 @@ function sharedOnly(g: G): G {
 function ShowPick({ common, setCommon }: { common: boolean; setCommon: (v: boolean) => void }) {
   return <label className="ae-field"><span>Show</span><select className="ae-input" value={common ? "shared" : ""} onChange={(e) => setCommon(e.target.value === "shared")}>
     <option value="">everything</option><option value="shared">only what they share</option></select></label>;
+}
+
+/** Steps each way from the picked objects: 1, 2, 3 or every level. */
+export function LevelPick({ value, most, onPick }: { value: number | null; most: number; onPick: (v: number | null) => void }) {
+  return <label className="ae-field"><span>Levels each way</span><select className="ae-input" value={value ?? "all"} onChange={(e) => onPick(e.target.value === "all" ? null : Number(e.target.value))}>
+    {[1, 2, 3].filter((n) => n < most).map((n) => <option key={n} value={n}>{n}</option>)}<option value="all">all ({most})</option></select></label>;
 }
