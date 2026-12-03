@@ -71,6 +71,7 @@ S = dict(sens={}, rows=[], breaks={}, view="shared", known=None)  # per request,
 PROGRESS = {}  # cache key -> its last read from Snowflake: view, running, start, lines (what /api/progress shows)
 PLOCK = threading.Lock()  # lines come from each()'s threads too
 LOG_LINES = False  # python server.py: progress lines also on the terminal
+SLOW_API = 0.5  # seconds: an /api/ answer this slow prints a [timing] line on the terminal (with LOG_LINES)
 JOB = {}  # the last refresh (Rebuild snapshot / Read Snowflake again): id, what, state running|done|failed, ok, message
 BACKGROUND = not a.INSIDE  # refresh in a thread; inside Snowflake on the script's own thread, with the app's session
 MAX_LINES = 200
@@ -5088,8 +5089,13 @@ def make_app():
         if cross:
             return JSONResponse(dict(detail="cross_site", message="Requests from another site are refused."),
                                 status_code=403)
+        t0 = time.perf_counter()
         try:
-            return await call_next(request)
+            got = await call_next(request)
+            took = time.perf_counter() - t0
+            if LOG_LINES and took >= SLOW_API and request.url.path.startswith("/api/"):  # the path only: no names
+                print(f"{time.strftime('%H:%M:%S')} [timing] {request.url.path} {took:.1f} s", flush=True)
+            return got
         except RuntimeError:  # the page was reloaded or closed while a long answer was made: nobody to answer
             if await request.is_disconnected():  # (Starlette says "No response returned"); the work is kept
                 return Response(status_code=204)
