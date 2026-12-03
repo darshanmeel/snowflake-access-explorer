@@ -100,13 +100,25 @@ export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = t
     return () => ro.disconnect();
   }, []);
 
-  const [tip, setTip] = useState<Tip | null>(null);
+  // the tooltip keeps its own state: following the mouse redraws only the tooltip, not every box and line
+  const tipSet = useRef<(x: Tip | null) => void>(() => {});
+  const setTip = (x: Tip | null) => tipSet.current(x);
+  // the highlight waits for the mouse to rest on a box or line: sweeping across the graph recomputes nothing
+  const hoverAt = useRef(0);
+  const hoverSoon = (id: string) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setHover(id), 120); };
+  const unhover = () => { window.clearTimeout(hoverAt.current); setHover(null); setTip(null); };
   const mark = focus ?? pick?.id ?? null;
   const byId = useMemo(() => new Map(shown.nodes.map((n) => [n.id, n])), [shown]);
   // a box gone from the drawing (opened, narrowed) never sends its mouse-leave: its hover must not fade the rest
   const lit = (hover && (byId.has(hover) || shown.edges.some((e) => e.id === hover)) ? hover : null) ?? (mark && shown.nodes.some((n) => n.id === mark) ? mark : null);
   const hot = useMemo(() => (lit ? related(shown, lit) : null), [shown, lit]);
-  const { nodes, edges } = useMemo(() => toFlow(shown, lay, t, hot, mark, hi, flow, fade), [shown, lay, t, hot, mark, hi, flow, fade]);
+  const last = useRef<Map<string, Node | Edge>>(new Map());
+  const { nodes, edges } = useMemo(() => {
+    const f = toFlow(shown, lay, t, hot, mark, hi, flow, fade);
+    const out = { nodes: f.nodes.map((x) => same(last.current.get(x.id), x)), edges: f.edges.map((x) => same(last.current.get(x.id), x)) };
+    last.current = new Map([...out.nodes, ...out.edges].map((x) => [x.id, x]));
+    return out;
+  }, [shown, lay, t, hot, mark, hi, flow, fade]);
 
   // the panel is as tall as the drawing; a resize keeps the reader's pan and zoom once they moved it
   const sel = useMemo(() => { // the picked box, else the start of the walk (the one box of the first lane)
@@ -212,7 +224,7 @@ export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = t
         </div>
       )}
       <div className="ae-graph" ref={box} style={{ height, background: t.panel }} aria-busy={busy}
-        onMouseLeave={() => { setHover(null); setTip(null); }}
+        onMouseLeave={unhover}
         onPointerDown={(e) => { touch.current = e.pointerType === "touch"; }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") keyNode(e, true); else if (e.key === "Escape") escape(); }}
         onFocus={(e) => keyNode(e, false)}>
@@ -228,23 +240,19 @@ export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = t
             onMoveStart={(ev) => { if (ev) moved.current = true; }}
             onNodeClick={(ev, node) => { if (node.type === "ae") tapOrClick(ev, (node.data as NData).n); }}
             onEdgeClick={(ev, edge) => { if (touch.current) { setHover(edge.id); place(ev, edgeTip((edge.data as EData).e, byId, shown.groups)); } }}
-            onNodeMouseEnter={(ev, node) => { if (node.type === "ae") { setHover(node.id); place(ev, nodeTip((node.data as NData).n)); } }}
+            onNodeMouseEnter={(ev, node) => { if (node.type === "ae") { hoverSoon(node.id); place(ev, nodeTip((node.data as NData).n)); } }}
             onNodeMouseMove={(ev, node) => node.type === "ae" && place(ev, nodeTip((node.data as NData).n))}
-            onNodeMouseLeave={() => { setHover(null); setTip(null); }}
-            onEdgeMouseEnter={(ev, edge) => { setHover(edge.id); place(ev, edgeTip((edge.data as EData).e, byId, shown.groups)); }}
+            onNodeMouseLeave={unhover}
+            onEdgeMouseEnter={(ev, edge) => { hoverSoon(edge.id); place(ev, edgeTip((edge.data as EData).e, byId, shown.groups)); }}
             onEdgeMouseMove={(ev, edge) => place(ev, edgeTip((edge.data as EData).e, byId, shown.groups))}
-            onEdgeMouseLeave={() => { setHover(null); setTip(null); }}
+            onEdgeMouseLeave={unhover}
           >
             <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
           </ReactFlow>
         )}
         {pans && <div className="ae-graph-hint" style={{ color: t.muted }}>Drag to see the rest</div>}
         {busy && <div className="ae-graph-busy" role="status"><span className="ae-spin" aria-hidden />{fetching ? `Opening ${fetching}…` : `Laying out ${shown.nodes.length} boxes…`}</div>}
-        {tip && (
-          <div className="ae-graph-tip" style={{ left: tip.x, top: tip.y, background: t.ink, color: t.panel }}>
-            {tip.text.split("\n").map((l, i) => <div key={i} className={i ? "" : "ae-graph-tip-head"}>{l}</div>)}
-          </div>
-        )}
+        <TipBox bind={tipSet} ink={t.ink} panel={t.panel} />
       </div>
       {open.size > 0 && (
         <div className="ae-graph-open">
@@ -268,6 +276,29 @@ function mergeLegend(g: G): G["legend"] {
   const edges = [...new Set([...g.legend.edges, ...g.edges.map((e) => e.cls)])];
   const marks = [...new Set([...g.legend.marks, ...g.nodes.flatMap((n) => n.marks)])];
   return { ...g.legend, kinds, edges, marks, rules: g.legend.rules || g.nodes.some((n) => n.rules.length > 0), back: g.edges.some((e) => e.back) };
+}
+
+/** The tooltip, with its own state (bind gets its setter). */
+function TipBox({ bind, ink, panel }: { bind: { current: (x: Tip | null) => void }; ink: string; panel: string }) {
+  const [tip, set] = useState<Tip | null>(null);
+  bind.current = set;
+  if (!tip) return null;
+  return (
+    <div className="ae-graph-tip" style={{ left: tip.x, top: tip.y, background: ink, color: panel }}>
+      {tip.text.split("\n").map((l, i) => <div key={i} className={i ? "" : "ae-graph-tip-head"}>{l}</div>)}
+    </div>
+  );
+}
+
+/** The previous box or line when nothing in it changed (its fields and its data's fields), so React Flow redraws only
+ * what a hover or filter really changed. */
+function same<T extends Node | Edge>(old: Node | Edge | undefined, x: T): T {
+  if (!old) return x;
+  const eq = (a: object | undefined, b: object | undefined) => !!a && !!b && Object.keys(b).length === Object.keys(a).length
+    && Object.entries(b).every(([k, v]) => (a as Record<string, unknown>)[k] === v);
+  const { data: od, style: os, ...o } = old as Node;
+  const { data: nd, style: ns, ...n } = x as Node;
+  return eq(o, n) && eq(od, nd) && (os === ns || eq(os, ns)) ? (old as T) : x;
 }
 
 function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, focus: string | null, hi: Set<string> | undefined,
