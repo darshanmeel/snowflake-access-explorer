@@ -1,6 +1,6 @@
 // Screen 2: who has access to a table (or any object), or to the admin roles (preset=admin). Overview (the object page's
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
-import { LevelNote, LevelPick } from "./ColLineage";
+import { LevelNote, LevelPick, LoopNote } from "./ColLineage";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
@@ -267,7 +267,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const walk = (p: LineageNode, back: boolean, level: number, chain: string[] = [ln.up.name]) => p.children.forEach((x) => {
     const path = [...chain, x.name];
     hops.push({ object: x.name, type: (x.type ?? "").toLowerCase(), scope: x.name.split(".").slice(0, -1).join("."),
-      way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.joined ? ["joined"] : []), ...(x.copy?.older ? [x.copy.joined ? "" : "copied"] : x.copy?.types ?? [])].filter(Boolean).join(" + "),
+      way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.joined ? ["joined"] : []), ...(x.copy?.older ? [x.copy.joined ? "" : "copied"] : x.copy?.types ?? [])].filter(Boolean).join(" + ") + (x.cycle ? " · ↺ loops back" : ""),
       via: p.name, queries: x.copy && !x.copy.older ? String(x.copy.queries) : "", last: x.copy?.last ?? "", roles: x.copy?.roles.join(", ") ?? "", sensitive: x.sensitive,
       path: back ? [...path].reverse() : path });
     if (!x.cycle && !x.seen) walk(x, back, level + 1, path);
@@ -324,6 +324,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         <Graph graph={paint(hide && filtered ? bridge(g, new Set(g.nodes.filter((n) => !kept.path.has(n.id)).map((n) => n.id))) : g, lines)} theme={c.theme} legend={false} fade={filtered && !hide ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
         <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
+        <LoopNote loops={ln.loops ?? []} />
         <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
         <details className="ae-muted"><summary>Where this comes from</summary>

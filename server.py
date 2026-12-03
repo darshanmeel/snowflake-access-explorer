@@ -2601,9 +2601,39 @@ def who_data(o, view):
 
 
 def lineage_of(o):
-    """a.lineage(o) plus graph: its trees drawn like the role graphs (lineage_graph)."""
+    """a.lineage(o) plus graph: its trees drawn like the role graphs (lineage_graph); loops: the links that close a
+    cycle (loops())."""
     ln = a.lineage(o)
-    return ln | dict(graph=lineage_graph(o, ln["up"], ln["down"]), sql=a.lineage_sql(o), check_sql=a.drop_check_sql([o]))
+    lp = loops([o])
+    return ln | dict(graph=mark_loops(lineage_graph(o, ln["up"], ln["down"]), lp), sql=a.lineage_sql(o),
+                     check_sql=a.drop_check_sql([o]), loops=lp)
+
+
+def loops(names):
+    """The links in the lineage of names that close a cycle (A feeds B, which feeds A again, at any length):
+    [dict(src, dst)] in data-flow order, src fed by dst somewhere along the way. The walks stop at them (a.lineage_tree's
+    cycle), so nothing loops forever; these name them."""
+    out = set()
+    for o in names:
+        for up in (True, False):
+            def walk(n):
+                for x in n["children"]:
+                    if x["cycle"]:
+                        out.add((x["name"], n["name"]) if up else (n["name"], x["name"]))
+                    elif not x["seen"]:
+                        walk(x)
+            walk(a.lineage_tree(o, up))
+    return [dict(src=s_, dst=d_) for s_, d_ in sorted(out)]
+
+
+def mark_loops(g, lp):
+    """g with each line in lp marked loop, its tip saying it closes a cycle."""
+    pairs = {(x["src"], x["dst"]) for x in lp}
+    for e in (g or {}).get("edges", []):
+        if (e["source"], e["target"]) in pairs:
+            e["loop"] = True
+            e["tip"] = f"Loops back: {e['target']} also feeds {e['source']}, so they form a cycle. " + (e.get("tip") or "")
+    return g
 
 
 MAX_COL_TABLES, MAX_COL_PICKS = 5, 10  # Column lineage page: tables picked, columns ticked
@@ -2649,8 +2679,12 @@ def collineage_page(p, view):
     between = {"1": True, "0": False}.get(p.get("between"))  # None: fold when FOLD_AT steps or more
     out |= dict(relations=rel)
     out["objects"] = lineage_objects(names)
+    out["loops"] = loops(names)
+    in_loop = {n for x in out["loops"] for n in (x["src"], x["dst"])}
+    for r in out["objects"]:
+        r["loop"] = r["object"] in in_loop
     if not picks:
-        return shared(names, out | between_of(tables_graph(names, between)) | split([(o, tables_graph([o])) for o in names]))
+        return shared(names, out | between_of(mark_loops(tables_graph(names, between), out["loops"])) | split([(o, tables_graph([o])) for o in names]))
     rows = []
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))

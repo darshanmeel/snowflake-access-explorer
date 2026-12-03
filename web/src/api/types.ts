@@ -128,6 +128,7 @@ export interface GraphEdge {
   age?: string | null; // lineage: when the hop last ran (current, recent, stale, old)
   freq?: string | null; // lineage copy: how often it runs (several an hour, hourly, daily, weekly, rarely, once, older)
   color?: string | null; // a token the page colours this line with (colour by last seen / how often)
+  loop?: boolean; // lineage: this line closes a cycle
 }
 
 export interface GraphGroup {
@@ -1271,6 +1272,7 @@ export interface Lineage {
   check_sql: string; // GET_LINEAGE text for this object: run before dropping or changing it
   graph: Graph | null; // the trees drawn like the role graphs; null: no hop
   sql: string; // the worksheet SQL behind it (the card's </> mark)
+  loops: Loop[]; // the links that close a cycle (src is fed by dst somewhere along the way)
   /** Column lineage (ACCESS_HISTORY), followed to both ends: in = at.column comes from other.other_column; out =
    * other.other_column comes from at.column. level 1 is the object's own hop (at = the object), 2 the next, ...; start:
    * the object's column the chain hangs off. how COPY: a write filled it; READ: a query read the column through other
@@ -1659,7 +1661,8 @@ export type ColHopRow = NonNullable<Lineage["columns"]>[number];
 
 /** Column lineage page (server.collineage_page): picked tables, ticked columns (k = 1, 2, ...), a table-level graph. */
 export type LinObject = { object: string; type: string | null; way: "upstream" | "downstream"; steps: number; pick: string;
-  how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null };
+  how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null; loop?: boolean };
+export type Loop = { src: string; dst: string };
 
 export interface ColLineagePage {
   view: View; names: string[]; days: number; max_tables: number; max_cols: number; reason: string | null;
@@ -1676,5 +1679,6 @@ export interface ColLineagePage {
   between: { n: number; shown: boolean } | null; // the objects between the picked tables: shown or folded into one box
   whole?: Graph | null; // columns ticked: the tables' whole lineage, with the ticked columns' dots and lines on it
   objects?: LinObject[]; // every object in the lineage, once, at its fewest steps from a picked one
+  loops?: Loop[]; // the links that close a cycle
   common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
 }

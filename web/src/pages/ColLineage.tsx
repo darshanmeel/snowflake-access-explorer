@@ -4,7 +4,7 @@
 // without the columns.
 import { useMemo, useState } from "react";
 import { get, useApi } from "../api/client";
-import type { ColHopRow, ColLineagePage, LinObject, Graph as G, ListItem, Page } from "../api/types";
+import type { ColHopRow, ColLineagePage, LinObject, Loop, Graph as G, ListItem, Page } from "../api/types";
 import { bridge, levelsOf, withinLevels, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
 import { useApp } from "../ctx";
 import { col, Load, Pick, PickFirst } from "./common";
@@ -189,6 +189,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
         </fieldset>}
         <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : open(n.action.params as Record<string, string>))} />
         <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
+        <LoopNote loops={d.loops ?? []} />
         <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
         <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables.{d.picks.length ? " A line in one colour carries one ticked column; several colours side by side, several columns." : ""}</p>
@@ -201,7 +202,8 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           col("t", "Type", (r: LinObject) => (r.type ?? "").toLowerCase(), { wrap: "nowrap" }),
           col("w", "Way", (r: LinObject) => r.way, { wrap: "nowrap", render: (r: LinObject) => <span className={r.way === "upstream" ? "ae-way-up" : "ae-way-down"}>{r.way === "upstream" ? "← upstream" : "downstream →"}</span> }),
           col("s", "Steps", (r: LinObject) => r.steps, { wrap: "nowrap" }),
-          col("h", "How (last hop)", (r: LinObject) => r.how, { wrap: "nowrap" }),
+          col("h", "How (last hop)", (r: LinObject) => r.how + (r.loop ? " · in a loop" : ""), { wrap: "nowrap",
+            render: (r: LinObject) => <>{r.how}{r.loop && <span className="ae-loop" title="It is part of a cycle: it feeds something that feeds it back"> ↺ in a loop</span>}</> }),
           col("l", "Last load", (r: LinObject) => r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen"), { wrap: "nowrap",
             render: (r: LinObject) => <span title={r.fresh?.age}>{r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen")}{r.fresh && r.last ? <span className="ae-muted"> · {r.fresh.age}</span> : null}</span> }),
           col("f", "Loaded", (r: LinObject) => r.freq ?? "", { wrap: "nowrap" }),
@@ -300,4 +302,14 @@ export function LevelNote({ value, most, onAll }: { value: number | null; most: 
   if (value == null || value >= most) return null;
   return <p className="ae-muted ae-small">Showing {value} of {most} levels each way: objects further away are hidden.{" "}
     <button type="button" className="ae-link" onClick={onAll}>Show all {most} levels</button></p>;
+}
+
+/** Under a lineage graph: the links that close a cycle, if any. The walks stop at them, so the graph stays finite. */
+export function LoopNote({ loops }: { loops: Loop[] }) {
+  if (!loops.length) return null;
+  const s = (n: string) => n.split(".").slice(-2).join(".");
+  return <p className="ae-small"><span className="ae-loop">↺ {loops.length} {loops.length === 1 ? "line closes" : "lines close"} a loop</span>{" "}
+    <span className="ae-muted">(data comes back to an object it came from; each walk stops there):</span>{" "}
+    {loops.slice(0, 6).map((x, i) => <span key={i} className="ae-mono">{i > 0 && " · "}{s(x.src)} → {s(x.dst)}</span>)}
+    {loops.length > 6 && <span className="ae-muted"> · +{loops.length - 6} more</span>}</p>;
 }

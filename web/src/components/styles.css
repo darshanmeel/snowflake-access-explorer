@@ -456,3 +456,4 @@ button.ae-pchip:hover { border-color: var(--ae-accent); }
 .ae-way-up { color: var(--ae-warn_ink); white-space: nowrap; } .ae-way-down { color: var(--ae-accent); white-space: nowrap; }
 .ae-node-shared { position: absolute; top: -9px; right: 8px; padding: 0 6px; border-radius: 999px; background: var(--ae-accent); color: var(--ae-panel); font: 700 10px/14px var(--ae-sans, sans-serif); white-space: nowrap; }
 .ae-key { margin-top: 6px; } .ae-key > summary { cursor: pointer; color: var(--ae-muted); font-size: 13px; }
+.ae-loop { color: var(--ae-warn_ink); font-weight: 600; white-space: nowrap; }

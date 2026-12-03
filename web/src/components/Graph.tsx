@@ -453,11 +453,11 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
       ) : (
         <BaseEdge id={id} path={path} style={{ stroke: color, strokeWidth: w, strokeDasharray: dash }} />
       )}
-      {(e.count ?? 0) > 1 && (
+      {((e.count ?? 0) > 1 || e.loop) && (
         <EdgeLabelRenderer>
           <div className="ae-edge-label"
-            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, color, background: t.panel, borderColor: color, opacity: op }}>
-            {e.count}
+            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, color: e.loop ? t.warn_ink : color, background: t.panel, borderColor: e.loop ? t.warn_ink : color, opacity: op }}>
+            {e.loop ? "↺" : e.count}{e.loop && (e.count ?? 0) > 1 ? ` ${e.count}` : ""}
           </div>
         </EdgeLabelRenderer>
       )}

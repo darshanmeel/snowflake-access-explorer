@@ -187,6 +187,18 @@ def test_paged():
     lab = [x["label"] for x in far["lanes"]]
     mid = [x for x in lab if not x.endswith(("before", "after"))]  # upstream left of the picks, downstream right
     assert mid == ["Picked", "Between +1", "Between +2", "Between +3", "Picked"], lab
+    assert server.loops(["SALES.CORE.TBL_CUSTOMER"]) == []  # the demo lineage has no cycle
+    e = dict(queries=1, last="2026-11-01 06:00", types={"INSERT"}, roles={"X"}, days={"2026-11-01"}, joined=False)
+    a.moved_from.setdefault("SALES.CLEAN.TBL_ORDER", {})["SALES.CORE.TBL_CUSTOMER"] = e  # customers copied back into orders
+    a.moved_to.setdefault("SALES.CORE.TBL_CUSTOMER", {})["SALES.CLEAN.TBL_ORDER"] = e
+    try:
+        lp = server.loops(["SALES.CORE.TBL_CUSTOMER"])
+        assert {(x["src"], x["dst"]) for x in lp} >= {("SALES.CORE.TBL_CUSTOMER", "SALES.CLEAN.TBL_ORDER")}, lp
+        g = server.mark_loops(server.lineage_graph("SALES.CORE.TBL_CUSTOMER", a.lineage_tree("SALES.CORE.TBL_CUSTOMER"),
+                                                   a.lineage_tree("SALES.CORE.TBL_CUSTOMER", False)), lp)
+        assert any(x.get("loop") and x["tip"].startswith("Loops back") for x in g["edges"])
+    finally:
+        del a.moved_from["SALES.CLEAN.TBL_ORDER"]["SALES.CORE.TBL_CUSTOMER"], a.moved_to["SALES.CORE.TBL_CUSTOMER"]["SALES.CLEAN.TBL_ORDER"]
     objs = {r["object"]: r for r in js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER")["objects"]}  # the objects table
     raw = objs["SALES.RAW.TBL_ORDER_RAW"]
     assert (raw["way"], raw["steps"], raw["how"]) == ("upstream", 2, "copied") and raw["path"][-1] == "SALES.CORE.TBL_CUSTOMER"
