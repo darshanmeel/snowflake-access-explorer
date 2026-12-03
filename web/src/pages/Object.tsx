@@ -1,6 +1,6 @@
 // Screen 2: who has access to a table (or any object), or to the admin roles (preset=admin). Overview (the object page's
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
-import { LevelPick } from "./ColLineage";
+import { LevelNote, LevelPick } from "./ColLineage";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
@@ -323,6 +323,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
       {tab === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
         right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
         <Graph graph={paint(hide && filtered ? bridge(g, new Set(g.nodes.filter((n) => !kept.path.has(n.id)).map((n) => n.id))) : g, lines)} theme={c.theme} legend={false} fade={filtered && !hide ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
         <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
         <details className="ae-muted"><summary>Where this comes from</summary>

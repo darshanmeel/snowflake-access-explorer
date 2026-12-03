@@ -188,6 +188,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
         </fieldset>}
         <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : open(n.action.params as Record<string, string>))} />
+        <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
         <LineModeLegend mode={lines} theme={c.theme} />
         <LineageLegend graph={g} theme={c.theme} />
         <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables.{d.picks.length ? " A line in one colour carries one ticked column; several colours side by side, several columns." : ""}</p>
@@ -292,4 +293,11 @@ function ShowPick({ common, setCommon }: { common: boolean; setCommon: (v: boole
 export function LevelPick({ value, most, onPick }: { value: number | null; most: number; onPick: (v: number | null) => void }) {
   return <label className="ae-field"><span>Levels each way</span><select className="ae-input" value={value ?? "all"} onChange={(e) => onPick(e.target.value === "all" ? null : Number(e.target.value))}>
     {[1, 2, 3].filter((n) => n < most).map((n) => <option key={n} value={n}>{n}</option>)}<option value="all">all ({most})</option></select></label>;
+}
+
+/** Under a lineage graph cut by Levels each way: how many levels show, and a click for every level. */
+export function LevelNote({ value, most, onAll }: { value: number | null; most: number; onAll: () => void }) {
+  if (value == null || value >= most) return null;
+  return <p className="ae-muted ae-small">Showing {value} of {most} levels each way: objects further away are hidden.{" "}
+    <button type="button" className="ae-link" onClick={onAll}>Show all {most} levels</button></p>;
 }
