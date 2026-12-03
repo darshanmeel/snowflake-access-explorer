@@ -3,6 +3,10 @@
 import type { CardHelp } from "../components";
 
 export const HELP: Record<string, CardHelp> = {
+  "collineage.loops": {
+    shows: ["Each line where data comes back to an object it came from", "The whole loop, how the closing line links and when it last ran"],
+    use: ["Find jobs that feed each other or a table loaded from a view built on itself", "Check a loop is meant before changing either end"],
+  },
   "collineage.graph": {
     shows: ["Each column of the table or view, back to its first source and on to its last use", "Fill: the object's type; border: before or after it"],
     use: ["See where a column's data comes from before trusting or changing it", "Follow sensitive data column by column; click a box to move to that table"],

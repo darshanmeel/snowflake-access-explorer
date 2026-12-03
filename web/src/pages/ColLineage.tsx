@@ -23,7 +23,7 @@ function Lineages({ tables = false }: { tables?: boolean }) {
   const c = useApp();
   const page: Page = tables ? "tablelineage" : "collineage";
   const names = list(c.params.names ?? c.params.name);
-  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: tables ? undefined : c.params.cols, between: c.params.between });
+  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: tables ? undefined : c.params.cols, between: c.params.between, tables: tables ? "1" : undefined });
   const add = (v: string) => !names.includes(v) && c.nav(page, { names: [...names, v].join(","), ...(c.params.cols && !tables ? { cols: c.params.cols } : {}) });
   // a column picked from the search: its table added (up to 5) and the column ticked (up to 10)
   const addCols = (ids: string[]) => {
@@ -202,6 +202,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
         <p className="ae-muted ae-small">A box is a table or view; click one to add it to the picked tables.{d.picks.length ? " A line in one colour carries one ticked column; several colours side by side, several columns." : ""}</p>
         <UsedOnly days={d.days} columns={d.picks.length > 0} />
       </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>)}
+      {!apart && <Loops loops={d.loops ?? []} />}
       {!apart && g && tables && (d.objects?.length ?? 0) > 0 && <Card title={`Objects in the lineage · ${d.objects!.length}`}
         sub="Each object once, at its fewest steps from a picked table; the path runs the way the data flows">
         <DataTable csv="lineage_objects.csv" rows={d.objects!} limit={25} columns={[
@@ -311,12 +312,24 @@ export function LevelNote({ value, most, onAll }: { value: number | null; most: 
     <button type="button" className="ae-link" onClick={onAll}>Show all {most} levels</button></p>;
 }
 
-/** Under a lineage graph: the links that close a cycle, if any. The walks stop at them, so the graph stays finite. */
+/** Under a lineage graph: one line saying loops exist; the Loops section below lists them. */
 export function LoopNote({ loops }: { loops: Loop[] }) {
   if (!loops.length) return null;
+  return <p className="ae-small"><span className="ae-loop">↺ {loops.length} {loops.length === 1 ? "line closes" : "lines close"} a loop</span>
+    <span className="ae-muted"> (marked ↺ on the graph): see Loops below.</span></p>;
+}
+
+/** The lines that close a cycle, each with the whole loop, in their own section. The walks stop at them. */
+export function Loops({ loops }: { loops: Loop[] }) {
   const s = (n: string) => n.split(".").slice(-2).join(".");
-  return <p className="ae-small"><span className="ae-loop">↺ {loops.length} {loops.length === 1 ? "line closes" : "lines close"} a loop</span>{" "}
-    <span className="ae-muted">(data comes back to an object it came from; each walk stops there):</span>{" "}
-    {loops.slice(0, 6).map((x, i) => <span key={i} className="ae-mono">{i > 0 && " · "}{s(x.src)} → {s(x.dst)}</span>)}
-    {loops.length > 6 && <span className="ae-muted"> · +{loops.length - 6} more</span>}</p>;
+  if (!loops.length) return null;
+  return <Card help={HELP["collineage.loops"]} title={`Loops · ${loops.length}`} sub="Data comes back to an object it came from. Each walk stops at the closing line, so nothing repeats forever">
+    <DataTable csv="lineage_loops.csv" rows={loops} limit={10} columns={[
+      col("l", "Closing line", (x: Loop) => `${x.src} > ${x.dst}`, { wrap: "wrap", render: (x: Loop) => <span className="ae-mono">{s(x.src)} → {s(x.dst)}</span> }),
+      col("h", "How", (x: Loop) => x.how, { wrap: "nowrap" }),
+      col("t", "Last", (x: Loop) => x.last ?? "", { wrap: "nowrap" }),
+      col("n", "Objects in the loop", (x: Loop) => x.path.length - 1, { wrap: "nowrap" }),
+      col("p", "The loop", (x: Loop) => x.path.join(" > "), { wrap: "wrap", render: (x: Loop) => <PathCell2 path={x.path} /> }),
+    ]} />
+  </Card>;
 }

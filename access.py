@@ -7410,14 +7410,36 @@ def column_lineage(obj):
     None when the data has no column lineage."""
     if (source.get("data") or {}).get("LINEAGE") is None:
         return None
-    out, seen = [], set()
+    return cached(("column_lineage", obj), lambda: col_walk(obj))
+
+
+def col_hops():
+    """{(way, object): {column: its hops, latest first}, plus ALL: every hop of the object}: the LINEAGE rows indexed
+    once per data set, so a walk reads one column's hops instead of sorting the object's every hop at each step."""
+    def make():
+        idx = {}
+        for way, by in (("in", lin_in), ("out", lin_out)):
+            for at, xs in by.items():
+                d = idx[(way, at)] = {ALL: sorted(xs, key=lambda x: str(x["LAST_USED"] or ""), reverse=True)}
+                for x in d[ALL]:
+                    d.setdefault(x["COLUMN_NAME"] if way == "in" else x["SOURCE_COLUMN"], []).append(x)
+        return idx
+    return cached("col_hops", make)
+
+
+ALL = object()  # col_hops' key for every hop of an object
+
+
+def col_walk(obj):
+    """column_lineage's walk (no cache)."""
+    out, seen, idx = [], set(), col_hops()
 
     def walk(way, at, col, start, level, chain=()):  # col None: every hop of at (level 1), else only that column's hops
-        hops = lin_in.get(at, []) if way == "in" else lin_out.get(at, [])
-        for x in sorted(hops, key=lambda x: str(x["LAST_USED"] or ""), reverse=True):
+        hops = idx.get((way, at), {}).get(ALL if col is None else col, [])
+        for x in hops:
             mine, them = ((x["COLUMN_NAME"], x["SOURCE_COLUMN"]) if way == "in" else (x["SOURCE_COLUMN"], x["COLUMN_NAME"]))
             other = x["SOURCE_NAME"] if way == "in" else x["OBJECT_NAME"]
-            if (col is not None and mine != col) or (way, at, mine, other, them) in seen:  # seen: cycles, shared hops
+            if (way, at, mine, other, them) in seen:  # seen: cycles, shared hops
                 continue
             seen.add((way, at, mine, other, them))
             s = mine if level == 1 else start

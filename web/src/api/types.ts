@@ -1662,7 +1662,7 @@ export type ColHopRow = NonNullable<Lineage["columns"]>[number];
 /** Column lineage page (server.collineage_page): picked tables, ticked columns (k = 1, 2, ...), a table-level graph. */
 export type LinObject = { object: string; type: string | null; way: "upstream" | "downstream"; steps: number; pick: string;
   how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null; loop?: boolean };
-export type Loop = { src: string; dst: string };
+export type Loop = { src: string; dst: string; how: string; last: string | null; path: string[] }; // path: the whole cycle, dst first and last
 
 export interface ColLineagePage {
   view: View; names: string[]; days: number; max_tables: number; max_cols: number; reason: string | null;

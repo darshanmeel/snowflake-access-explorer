@@ -1,6 +1,6 @@
 // Screen 2: who has access to a table (or any object), or to the admin roles (preset=admin). Overview (the object page's
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
-import { LevelNote, LevelPick, LoopNote } from "./ColLineage";
+import { LevelNote, LevelPick, LoopNote, Loops } from "./ColLineage";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
@@ -332,6 +332,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
         </details>
         <UsedOnly days={ln.days} />
       </Card>}
+      {tab === "graph" && g && <Loops loops={ln.loops ?? []} />}
       {tab === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
         <DataTable csv={`${name}_lineage.csv`} rows={rows} limit={50} columns={[
           col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),

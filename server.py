@@ -2624,7 +2624,25 @@ def loops(names):
                     elif not x["seen"]:
                         walk(x)
             walk(a.lineage_tree(o, up))
-    return [dict(src=s_, dst=d_) for s_, d_ in sorted(out)]
+    def cycle(s_, d_):  # d_ ... s_ the fewest steps, then back to d_: the whole loop in data-flow order
+        prev, todo = {d_: None}, [d_]
+        for x in todo:
+            for y in sorted(set(a.dep_of.get(x, {})) | set(a.moved_to.get(x, {}))):
+                if y not in prev:
+                    prev[y], _ = x, todo.append(y)
+        if s_ not in prev:
+            return [s_, d_]
+        chain = [s_]
+        while prev[chain[-1]] is not None:
+            chain.append(prev[chain[-1]])
+        return chain[::-1] + [d_]
+
+    def how(s_, d_):
+        c = a.moved_from.get(d_, {}).get(s_)
+        return ("defined" if s_ in a.deps.get(d_, {}) else "") + (" + " if s_ in a.deps.get(d_, {}) and c else "") + (
+            ("joined" if c["joined"] else "copied") if c else "")
+    return [dict(src=s_, dst=d_, how=how(s_, d_), last=(a.moved_from.get(d_, {}).get(s_) or {}).get("last") or None,
+                 path=cycle(s_, d_)) for s_, d_ in sorted(out)]
 
 
 def mark_loops(g, lp):
@@ -2661,6 +2679,10 @@ def collineage_page(p, view):
     ok, why = a.col_state()
     tables, own = [], {}
     for o in names:
+        if p.get("tables") == "1":  # the Table lineage page shows no columns: none read
+            tables.append(dict(name=o, type=a.kinds.get(o), columns=[], fresh=a.freshness(o)))
+            own[o] = []
+            continue
         rows = a.column_lineage(o) or []
         cols = {}
         for r in rows:
@@ -4638,6 +4660,12 @@ def list_page(p, view):
     return dict(items=items, total=total)
 
 
+def lineage_kind(kind):
+    """Whether objects of this kind carry data through a lineage: tables and views of every sort, streams, stages."""
+    k = (kind or "").upper()
+    return "TABLE" in k or "VIEW" in k or k in ("STREAM", "STAGE")
+
+
 def lineage_note(o):
     """ "3 columns · 2 up · 5 down": o's columns with a hop, and the objects one step before and after it."""
     # straight from the column links (a lookup), not a.column_lineage's walk: the picker asks this for 50 names a keystroke
@@ -4657,8 +4685,8 @@ def list_items(p, what):
     elif what == "objects":
         t = p.get("type", "")
         items = [dict(id=o, name=o, kind="object", type=a.kinds[o], status=None) for o in a.objects if not t or a.kinds[o] == t]
-        if p.get("lineage") == "1":  # the lineage pickers: objects in a schema only, never a user, role or warehouse
-            items = [i for i in items if i["id"].count(".") >= 2 and a.kinds[i["id"]] not in ("USER", "ROLE", "DATABASE", "SCHEMA")]
+        if p.get("lineage") == "1":  # the lineage pickers: tables, views, streams and stages; no code, user or role
+            items = [i for i in items if i["id"].count(".") >= 2 and lineage_kind(a.kinds[i["id"]])]
     elif what in ("role_holders", "user_holders"):  # who reaches role=X, directly or further down (What if)
         r = p.get("role", "")
         rs, us = a.ups(r) if r in a.roles else (set(), set())
