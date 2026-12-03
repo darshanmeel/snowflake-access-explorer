@@ -4639,7 +4639,9 @@ def list_page(p, view):
 
 def lineage_note(o):
     """ "3 columns · 2 up · 5 down": o's columns with a hop, and the objects one step before and after it."""
-    cols = {r["start"] for r in a.column_lineage(o) or [] if r["start"] and r["level"] == 1}
+    # straight from the column links (a lookup), not a.column_lineage's walk: the picker asks this for 50 names a keystroke
+    cols = {x["COLUMN_NAME"] for x in a.lin_in.get(o, [])} | {x["SOURCE_COLUMN"] for x in a.lin_out.get(o, [])}
+    cols.discard(None)
     up = set(a.deps.get(o, {})) | set(a.moved_from.get(o, {}))
     down = set(a.dep_of.get(o, {})) | set(a.moved_to.get(o, {}))
     return f"{len(cols)} columns · {len(up)} up · {len(down)} down"

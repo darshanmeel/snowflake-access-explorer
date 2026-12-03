@@ -42,13 +42,14 @@ function Lineages({ tables = false }: { tables?: boolean }) {
     <>
       <div className="ae-headrow">
         <div className="ae-h1 ae-h1-pick">{tables ? "Table lineage" : "Column lineage"}
-          {names.length < 5 && <Pick label={names.length ? "Add a table or view" : "Table or view"} value="" width={340} what="objects" params={{ lineage: "1" }} onPick={add} />}
+          {!names.length && <Pick label="Table or view" value="" width={340} what="objects" params={{ lineage: "1" }} onPick={add} />}
         </div>
       </div>
       {!tables && <Fold label="Find a column in any table" on={!names.length}>
         <div className="ae-colfind">
           <Pick label="Only in a database, schema or table" value={scope} width={300} what="databases,objects" onPick={(v) => setScope(v)} />
           {scope && <button type="button" className="ae-chip ae-chip-plain" onClick={() => setScope("")} aria-label="Clear the scope">{scope} ×</button>}
+          {scope.split(".").length === 3 && !names.includes(scope) && names.length < 5 && <button type="button" className="ae-btn" onClick={() => add(scope)}>+ Add this table</button>}
           <Pick label="A column: its name, or table and name (it adds its table and ticks it)" value="" width={380} what="columns" params={{ scope: scope || undefined }} onPick={(v) => addCols([v])} />
           <label className="ae-field"><span>Tick every column named (up to 10)</span>
             <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. email" value={bulk} onChange={(e) => setBulk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && tickAll()} />
@@ -73,6 +74,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const [pat, setPat] = useState("");
   const [patMode, setPatMode] = useState<NameMode>("contains");
   const [hide, setHide] = useState(false);
+  const [adding, setAdding] = useState(false); // the Picked bar's table picker is open
   const [common, setCommon] = useState(false);
   const [onlyCols, setOnlyCols] = useState(false);
   const [levels, setLevels] = useState<number | null | undefined>(undefined); // steps each way; null: all; undefined: the default // columns ticked: only the tables they flow through, else the whole lineage // only what 2 or more picked tables share, and the lines joining it to them
@@ -128,11 +130,16 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
       <section className="ae-relbar" aria-label="The picked tables and how they depend on each other">
         <b>Picked · {d.names.length}</b>
         {d.names.map((n) => <span key={n} className="ae-pickchip ae-mono" title={n}>{short(n)}{d.names.length > 1 && <button type="button" className="ae-link" aria-label={`Remove ${n}`} onClick={() => drop(n)}>×</button>}</span>)}
+        {d.names.length < d.max_tables && (adding
+          ? <Pick label={`Add a table or view (${d.names.length} of ${d.max_tables})`} value="" width={340} what="objects" params={{ lineage: "1" }}
+              onPick={(v) => { setAdding(false); if (!d.names.includes(v)) c.nav(page, { names: [...d.names, v].join(","), ...(ticked.length ? { cols: ticked.join(",") } : {}) }); }} />
+          : <button type="button" className="ae-btn" onClick={() => setAdding(true)}>+ Add a table or view</button>)}
         {d.names.length > 1 && (d.relations.length ? d.relations.map((r) => <span key={`${r.src}>${r.dst}`} className="ae-mono">{short(r.src)} → {short(r.dst)} <span className="ae-muted">({r.steps === 1 ? "direct" : `through ${r.steps - 1} object${r.steps > 2 ? "s" : ""}`})</span></span>)
           : <span className="ae-muted">None feeds another: {d.common.length ? `their lineages share ${d.common.length} object${d.common.length > 1 ? "s" : ""}` : "their lineages do not meet"}.</span>)}
         {d.between && <button type="button" className="ae-btn" aria-pressed={d.between.shown} onClick={() => c.set({ between: d.between!.shown ? "0" : "1" })}>{d.between.shown ? `Fold the ${d.between.n} between` : `Show the ${d.between.n} between`}</button>}
       </section>
-      {!tables && <Fold label={`Columns to follow · ${ticked.length} of ${d.max_cols} ticked`} on={!ticked.length}>
+      {!tables && <Fold key={d.names.join(",")} label={`Columns to follow · ${ticked.length} of ${d.max_cols} ticked`}
+        on={d.names.some((n) => !ticked.some((x) => x.startsWith(n + ".")))}>
         <div className="ae-coltables">
           {d.tables.map((t) => <Columns key={t.name} t={t} ticked={ticked} max={d.max_cols} setCols={setCols} />)}
         </div>
