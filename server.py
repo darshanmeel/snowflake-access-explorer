@@ -2772,24 +2772,24 @@ def with_columns(g, cg):
 
 
 def shared(names, out):
-    """out with each box's shared: how many of the picked tables have it in their lineage, up or down at any level
-    (2 or more picks; 0 otherwise), so the page can mark and keep only what they share."""
-    def reach(o):
+    """out with each box's shared: how many of the picked tables have it on the same side (upstream of each, or
+    downstream of each), at any level (2 or more picks; 0 otherwise), so the page can mark and keep only what they
+    share. Upstream of one and downstream of another links them: that is between, not shared."""
+    def reach(o, up):
         seen = set()
         def walk(n):
             for x in n["children"]:
                 seen.add(x["name"])
                 if not (x["cycle"] or x["seen"]):
                     walk(x)
-        walk(a.lineage_tree(o))
-        walk(a.lineage_tree(o, False))
+        walk(a.lineage_tree(o, up))
         return seen - {o}
     if len(names) < 2:
         return out
-    seen = [reach(o) for o in names]
+    ups, downs = [reach(o, True) for o in names], [reach(o, False) for o in names]
     for g in [out["graph"], out.get("whole")] + [x["graph"] for x in out["graphs"]]:
         for n in (g or {}).get("nodes", []):
-            k = sum(n["id"] in s for s in seen)
+            k = max(sum(n["id"] in s for s in ups), sum(n["id"] in s for s in downs))
             if k >= 2 and not n.get("pick"):
                 n["shared"] = k
     return out

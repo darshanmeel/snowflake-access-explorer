@@ -2,7 +2,7 @@
 // OBJECT_DEPENDENCIES, server.collineage_page). Column lineage also ticks up to 10 columns: each a numbered colour, its
 // dots on every table it flows through, and its hops as a table with the whole path. Table lineage is the same page
 // without the columns.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { get, useApi } from "../api/client";
 import type { ColHopRow, ColLineagePage, LinObject, Loop, Graph as G, ListItem, Page } from "../api/types";
 import { bridge, levelsOf, withinLevels, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
@@ -76,7 +76,9 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
   const [hide, setHide] = useState(false);
   const [adding, setAdding] = useState(false); // the Picked bar's table picker is open
   const [common, setCommon] = useState(false);
-  const [onlyCols, setOnlyCols] = useState(false);
+  const [onlyCols, setOnlyCols] = useState(true); // columns ticked: only the tables they flow through (default), else the whole lineage
+  const [draft, setDraft] = useState<string[] | null>(null); // ticks not shown yet: the graph reloads only on Show
+  useEffect(() => setDraft(null), [c.params.cols]);
   const [levels, setLevels] = useState<number | null | undefined>(undefined); // steps each way; null: all; undefined: the default // columns ticked: only the tables they flow through, else the whole lineage // only what 2 or more picked tables share, and the lines joining it to them
   const setCols = (xs: string[]) => { setOnly(null); c.set({ cols: xs.length ? xs.join(",") : null }); };
   const drop = (o: string) => c.set({ names: d.names.filter((x) => x !== o).join(",") || null, cols: ticked.filter((x) => !x.startsWith(o + ".")).join(",") || null });
@@ -141,7 +143,13 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
       {!tables && <Fold key={d.names.join(",")} label={`Columns to follow · ${ticked.length} of ${d.max_cols} ticked`}
         on={d.names.some((n) => !ticked.some((x) => x.startsWith(n + ".")))}>
         <div className="ae-coltables">
-          {d.tables.map((t) => <Columns key={t.name} t={t} ticked={ticked} max={d.max_cols} setCols={setCols} />)}
+          {d.tables.map((t) => <Columns key={t.name} t={t} ticked={draft ?? ticked} max={d.max_cols} setCols={setDraft} />)}
+        </div>
+        <div className="ae-coltools">
+          <button type="button" className="ae-btn ae-btn-primary" disabled={!draft || draft.join(",") === ticked.join(",")} onClick={() => draft && setCols(draft)}>
+            Show these columns{draft ? ` (${draft.length})` : ""}</button>
+          {draft && draft.join(",") !== ticked.join(",") && <><button type="button" className="ae-btn" onClick={() => setDraft(null)}>Undo changes</button>
+            <span className="ae-muted ae-small">Tick as many as you need, then show them: the graph reloads once.</span></>}
         </div>
       </Fold>}
       {d.graphs.length > 1 && <Card title={`Shared by the picked tables: ${d.common.length}`}
