@@ -1867,6 +1867,12 @@ def test_perf():
     assert not got["no"]["paths"] and got["no"]["closest"] and got["near"]
     assert len(got["f"]["of"]) == len(a.users) and not a.moved(got["f"], got["f"])
     assert len(got["rv"]) > 100000
+    # rule 30 over views built on views: 300 objects each built from three others, chains to sensitive tables
+    dep = dict(d, DEPENDENCY=[dict(OBJECT_NAME=tabs[i], OBJECT_TYPE="VIEW", REFERENCED_NAME=tabs[j], REFERENCED_TYPE="TABLE",
+                                   DEPENDENCY_TYPE="BY_NAME") for i in range(1, 300) for j in {i - 1, i // 2, i // 3}])
+    a.build(dep)
+    timed(lambda: got.update(r30=a.rule30()), 2, lambda: a.build(dep), runs=3)  # under 0.5 s on a laptop
+    assert got["r30"]
 
 
 def test_group_graph():

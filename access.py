@@ -7123,8 +7123,7 @@ def bases(obj):
     """Every object obj is built from, at any depth: {object: the shortest chain obj->...->object}."""
     def make():
         out, todo = {}, [[obj]]
-        while todo:
-            p = todo.pop(0)
+        for p in todo:
             for y in sorted(deps.get(p[-1], {})):
                 if y != obj and y not in out:
                     out[y] = p + [y]
@@ -8747,9 +8746,10 @@ def rule22():
 def rule30():
     """Rule 30: a consumer role (functional or group, not BUILD) reads a view (any object built on others) whose chain
     reaches a sensitive object with data in clear (bare_cols) that the role cannot read itself."""
-    out, s = [], sensitive()
+    out, reads = [], {}  # reads: read_roles per sensitive object, once, not once per view and role
+    bare = {b: c for b in sensitive() if (c := bare_cols(b)) is not None}
     for v in sorted(o for o in deps if is_data(kinds.get(o, "")) and kinds[o] != "STREAM"):  # streams: rule 22
-        hit = {b: (chain, bare_cols(b)) for b, chain in bases(v).items() if b in s and bare_cols(b) is not None}
+        hit = {b: (chain, bare[b]) for b, chain in bases(v).items() if b in bare}
         if not hit:
             continue
         best = {}
@@ -8761,7 +8761,9 @@ def rule30():
                     best[x] = (pv, p)
         for x, (pv, p) in sorted(best.items()):
             for b, (chain, cols) in sorted(hit.items()):
-                if x not in read_roles(b):
+                if b not in reads:
+                    reads[b] = read_roles(b)
+                if x not in reads[b]:
                     via = f" through {', '.join(chain[1:-1])}" if len(chain) > 2 else ""
                     out.append(find("30", x, f"reads {v}, built on sensitive {b}{via}, but cannot read {b}"
                                     + (f" (in clear: {', '.join(cols)})" if cols else ""), p + [v], [holder_edge(p[-1], pv, v)]))
