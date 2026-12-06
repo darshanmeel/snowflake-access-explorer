@@ -1383,11 +1383,12 @@ def schema_list(many, dbl, au, text):
         why.append(f"{what}: {text(got[0])}")
     return "UNAVAILABLE", {}, "; ".join(why)
 
-def live(query, old=None, old_use=None, old_lin=None):
+def live(query, old=None, old_use=None, old_lin=None, old_at=None):
     """The whole account, read now with the caller's role, kept in memory: what SP_ACCESS_SNAPSHOT('AUTO') writes to the
     tables, for accounts where procedures can't be created. ACCOUNT_USAGE where readable, else INFORMATION_SCHEMA, else SHOW
     (keep in step with sql/1_setup.sql). Writes nothing. query(sql) -> list of dicts; same dict as snapshot().
-    old / old_use: ACTIVITY / OBJECT_USE rows of an earlier read, so only the days / weeks they lack are read."""
+    old / old_use / old_lin: ACTIVITY / OBJECT_USE / LINEAGE rows of an earlier read finished at old_at, so only the
+    days / weeks they lack are read."""
     def rows(sql):  # lower-case keys: SHOW columns are lower case, views upper case
         return [{k.lower(): v for k, v in r.items()} for r in query(sql)]
 
@@ -1509,12 +1510,12 @@ def live(query, old=None, old_use=None, old_lin=None):
         except Exception as e:
             use = e
         try:
-            lkeep, lstart = lineage_start(old_lin, now)
+            lkeep, lstart = lineage_start(old_lin, now, old_at)
             sqls["LINEAGE"] = lineage_cols_sql(lstart.isoformat())
         except Exception as e:
             lin = e
         try:
-            keep, start = activity_start(old, now)
+            keep, start = activity_start(old, now, old_at)
             sqls["ACTIVITY"] = activity_sql(start.isoformat(), unread["SESSIONS"] is None)
             say(f"ACCESS_HISTORY activity: copying {len({x['DAY'] for x in keep})} days, "
                 f"reading {(day(now) - start).days + 1}")
@@ -2029,17 +2030,26 @@ def use_start(old, now):
 
 
 LIN_KEY = ("OBJECT_NAME", "COLUMN_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW")
+HOPS_SINCE = "2026-12-03"  # reads finished before this day counted joined sources as copies: read again whole
 
 
-def lineage_start(old, now):
+def hops_ok(at):
+    """Whether a read that finished at `at` told joined sources apart from copies (by its time: an account without a
+    join-only hop has no JOIN row, so the rows can't say). SP_ACCESS_SNAPSHOT checks the same."""
+    try:
+        return day(at).isoformat() >= HOPS_SINCE
+    except ValueError:  # no time, or "now"
+        return False
+
+
+def lineage_start(old, now, at):
     """(LINEAGE rows of an earlier read to keep, first day to read): the window is LINEAGE_DAYS back from now; a row
     holds only its last time seen, so the earlier rows still in the window are kept whole and the days from the one
     before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together. A read
-    without JOIN rows (from before joined sources were told apart from copies) is read again whole. SP_ACCESS_SNAPSHOT does the same
-    in SQL."""
+    finished at `at` before joined sources were told apart from copies (hops_ok) is read again whole. SP_ACCESS_SNAPSHOT
+    does the same in SQL."""
     first = day(now) - timedelta(days=LINEAGE_DAYS)
-    old = old if any(x.get("HOW") == "JOIN" for x in old or []) else []  # no JOIN row: from before joins were told apart
-    old = [x for x in old if dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
+    old = [x for x in old or [] if hops_ok(at) and dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
     last = max((day(x["LAST_USED"]) for x in old), default=None)
     return old, max(first, last - timedelta(days=1)) if last else first
 
@@ -2054,13 +2064,13 @@ def lineage_merge(*parts):
     return list(out.values())
 
 
-def activity_start(old, now):
+def activity_start(old, now, at):
     """(rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; an earlier read
     is kept up to the day before its last day, which is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh
-    reads only the days it lacks; a read without JOIN rows (from before joined sources were told apart from copies)
+    reads only the days it lacks; a read finished at `at` before joined sources were told apart from copies (hops_ok)
     is read again whole, so the hops cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = day(now) - timedelta(days=ACTIVITY_DAYS)
-    old = [x for x in old or [] if dated(x.get("DAY"))] if any(x.get("ACTION") == "JOIN" for x in old or []) else []
+    old = [x for x in old or [] if hops_ok(at) and dated(x.get("DAY"))]
     last = max((day(x["DAY"]) for x in old or []), default=None)
     since = max(first, last - timedelta(days=1)) if last else first
     return [x for x in old or [] if first <= day(x["DAY"]) < since], since

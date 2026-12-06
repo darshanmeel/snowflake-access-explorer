@@ -638,7 +638,11 @@ def test_column_lineage():
     session.sql = sql
     assert ns["column_lineage"](session, "run-9", "skipped (ACTIVITY=0)")() == ("SKIPPED", "skipped (ACTIVITY=0)")
     con.execute("UPDATE TBL_ACCESS_LINEAGE SET LAST_USED = CAST(CURRENT_DATE AS VARCHAR) || ' 06:15'")
-    src, why = ns["column_lineage"](session, "run-9", None)()
+    ns["column_lineage"](session, "run-9", None)()  # the last run finished before HOPS_SINCE: read again whole
+    assert "WHERE RUN_ID = 'run-2'" not in next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
+    con.execute("UPDATE TBL_ACCESS_RUN SET FINISHED_AT = CURRENT_TIMESTAMP WHERE RUN_ID = 'run-2'")
+    sent.clear()
+    src, why = ns["column_lineage"](session, "run-9", None)()  # a newer run: its rows are kept, even without a JOIN row
     ins = next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
     assert src == "UNAVAILABLE" and "WHERE RUN_ID = 'run-2'" in ins and "GROUP BY OBJECT_NAME, COLUMN_NAME" in ins, (src, why)
     assert not con.execute("SELECT * FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-9'").fetchall()

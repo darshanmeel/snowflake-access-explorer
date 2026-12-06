@@ -269,6 +269,7 @@ TAG_FALLBACK_MAX = 300  # tables/views read one by one when the ACCOUNT_USAGE vi
 USE_DAYS = 180  # object usage kept from ACCESS_HISTORY
 ACTIVITY_DAYS = 60  # table activity kept (the app's ACTIVITY_DAYS)
 LINEAGE_DAYS = 365  # column lineage and copy hops kept (the app's LINEAGE_DAYS)
+HOPS_SINCE = "2026-12-03"  # runs finished before this day counted joined sources as copies: read again whole (access.HOPS_SINCE)
 QUERY_TAG = "&QUERY_TAG"  # the app's own queries, left out of the activity
 APP_ST = "&STREAMLIT_APP"  # the app inside Snowflake: its queries carry this StreamlitName
 TIMEOUT = int("&STATEMENT_TIMEOUT")  # seconds per statement (settings.sql), 0 = Snowflake's own
@@ -1268,19 +1269,24 @@ def activity_sql(since, client=True):
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
+def last_ok(session):
+    """The last OK run whose activity and lineage rows can be kept: None when it finished before HOPS_SINCE."""
+    r = session.sql(f"""SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R, MAX(FINISHED_AT) AS F FROM {RUN}
+                        WHERE STATUS = 'OK'""").collect(**TIMED)[0]
+    return r["R"] if r["F"] and r["F"].date().isoformat() >= HOPS_SINCE else None
+
 def activity(session, run_id, why, plan=False):
     """Table activity per day, user, role, client, object and statement (access.activity_sql has the same text). To
     keep the cost down only the days the last OK run lacks are read: its rows are copied up to the day before its last
-    day (none when it has no MOVE rows, from before them), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
+    day (none when it finished before HOPS_SINCE, when joined sources were counted as copies), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
     same). why: run()'s ACCESS_HISTORY probe. No fallback: UNAVAILABLE, the run stays OK and the Activity tabs explain it.
     plan: for history(), (first day read, this step's own INSERT, its (source, note), SESSIONS readable) instead."""
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
-        prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
+        prev = last_ok(session)
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
-        last = prev and session.sql(f"""SELECT IFF(COUNT_IF(ACTION = 'JOIN') > 0, MAX(DAY), NULL) AS D FROM {ACTIVITY}
-                                         WHERE RUN_ID = '{prev}'""").collect(**TIMED)[0]["D"]  # no JOIN rows: read whole
+        last = prev and session.sql(f"SELECT MAX(DAY) AS D FROM {ACTIVITY} WHERE RUN_ID = '{prev}'").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
         if last:
@@ -1336,15 +1342,15 @@ def lineage_cols_sql(since):
 def column_lineage(session, run_id, why):
     """Column lineage (lineage_cols_sql, as access.lineage_cols_sql). A row keeps only its last time seen, so the last
     OK run's rows still in the window are kept and the days from the one before their newest are read again, folded
-    per hop with the latest LAST_USED (access.lineage_start / lineage_merge); a last run without MOVE rows (from
-    before them) is read again whole. why: run()'s ACCESS_HISTORY probe. An async job (later); an error: UNAVAILABLE,
+    per hop with the latest LAST_USED (access.lineage_start / lineage_merge); a last run finished before HOPS_SINCE
+    is read again whole. why: run()'s ACCESS_HISTORY probe. An async job (later); an error: UNAVAILABLE,
     the run stays OK."""
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
-        prev = session.sql(f"SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R FROM {RUN} WHERE STATUS = 'OK'").collect(**TIMED)[0]["R"]
+        prev = last_ok(session)
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=LINEAGE_DAYS)
-        last = prev and session.sql(f"""SELECT CASE WHEN COUNT_IF(HOW = 'JOIN') > 0 THEN MAX(LAST_USED)::DATE END AS D FROM {LINEAGE}
+        last = prev and session.sql(f"""SELECT MAX(LAST_USED)::DATE AS D FROM {LINEAGE}
                                          WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'""").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "

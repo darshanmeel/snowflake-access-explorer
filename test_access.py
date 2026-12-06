@@ -658,8 +658,9 @@ def test_lineage():
     into = a.moved_from["SALES.CORE.TBL_CUSTOMER"]  # the merge copied from orders, only joined the changes table
     assert not into["SALES.CLEAN.TBL_ORDER"]["joined"] and into["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["joined"]
     assert not a.late("SALES.PIPELINE.TBL_CUSTOMER_CHANGES", "SALES.CORE.TBL_CUSTOMER")  # a joined table feeds no rows
-    old = [x for x in d["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # a read from before MOVE rows is read again whole
-    assert a.activity_start(old, "2026-11-02") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
+    old = [x for x in d["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # a read from before joins were told apart: read again whole
+    assert a.activity_start(old, "2026-11-02", "2026-12-02 21:00") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
+    assert a.activity_start(old, "2026-11-02", "now") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
     cols = a.lineage("SALES.CORE.TBL_CUSTOMER")["columns"]  # column lineage: copied in, read through the view
     assert [(r["way"], r["level"], r["start"], r["at"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"])
             for r in cols] == [  # followed to both ends: EMAIL back to the raw orders, PHONE ends at the clean ones
@@ -692,9 +693,10 @@ def test_lineage():
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
     old.append(dict(OBJECT_NAME="X", COLUMN_NAME=None, SOURCE_NAME="Y", SOURCE_COLUMN=None, HOW="JOIN", LAST_USED="2025-10-01 08:00"))
-    keep, since = a.lineage_start(old, "2026-11-02 07:00")  # LINEAGE_DAYS: out of the year dropped, its newest day read again
+    keep, since = a.lineage_start(old, "2026-11-02 07:00", "2026-12-03")  # LINEAGE_DAYS: out of the year dropped, its newest day read again
     assert keep == old[:2] and since.isoformat() == "2026-10-29", (keep, since)
-    assert a.lineage_start(old[:2], "2026-11-02 07:00") == ([], a.day("2025-11-02"))  # no JOIN rows: read the year again
+    assert a.lineage_start(old[:2], "2026-11-02 07:00", "2026-12-03")[0] == old[:2]  # no JOIN row of its own: still kept
+    assert a.lineage_start(old, "2026-11-02 07:00", None) == ([], a.day("2025-11-02"))  # before HOPS_SINCE: read the year again
     new = [dict(old[0], LAST_USED="2026-11-01 09:00")]
     assert a.lineage_merge(keep[:1], new) == new  # one row per hop, the latest time
     older = a.moved_from["FINANCE.REPORT.TBL_REVENUE"]["SALES.CLEAN.TBL_ORDER"]  # a copy before the activity window
@@ -788,9 +790,11 @@ def test_live():
             assert not [c for c in calls if "ACCESS_HISTORY" in c and "LIMIT 1" not in c and "'COPY' AS HOW" not in c], calls
             calls.clear()
             old = [x for x in d["ACTIVITY"] if x["DAY"] < "2026-10-20"]  # an earlier read: only the days it lacks
-            s = a.live(query, old)
+            lin = [x for x in d["LINEAGE"] if x["HOW"] != "JOIN"]  # an account without a join-only hop: still only new days
+            s = a.live(query, old, None, lin, "2026-12-04 07:00")
             sql = next(c for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)
             assert "'2026-10-18 00:00:00 +00:00'::TIMESTAMP_TZ" in sql and s["ACTIVITY"][:3] == [x for x in old if x["DAY"] < "2026-10-18"][:3]
+            assert "'2025-" not in next(c for c in calls if "'COPY' AS HOW" in c)
         assert au or (src["object_use"] == src["activity"] == "UNAVAILABLE" and s["OBJECT_USE"] == s["ACTIVITY"] == [])
     query, calls = fake_snowflake(d, True)
 
@@ -2114,6 +2118,8 @@ def cache_steps():
     cache.MEM.clear()  # a new process: the local file answers
     d2, at2 = cache.get("k", read)
     assert len(reads) == 1 and d2["USER"] == d["USER"] and abs(at2 - at) < 5
+    o = cache.old("k2", "k")  # a Direct load starts from the lineage too, and knows when that read finished
+    assert o["LINEAGE"] == d["LINEAGE"] and o["AT"] == d["run"]["FINISHED_AT"], o.keys()
     cache.drop("k")  # "read again": memory and file gone
     cache.get("k", read)
     assert len(reads) == 2
@@ -2682,10 +2688,10 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     a.build(dict(a.fake(), ACTIVITY=None))
     assert a.act_state()[0] is False and "TBL_ACCESS_ACTIVITY" in a.act_state()[1] and not a.rules_activity()
     old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="JOIN")]
-    keep, since = a.activity_start(old, "2026-11-02 07:00")  # kept up to the day before the last, older than 60 days dropped
+    keep, since = a.activity_start(old, "2026-11-02 07:00", "2026-12-03")  # kept up to the day before the last, older than 60 days dropped
     assert keep == old[1:2] and since.isoformat() == "2026-10-30"
-    assert a.activity_start(None, "2026-11-02") == ([], a.day("2026-09-03"))
-    assert a.activity_start(old[:1], "2026-11-02")[1] == a.day("2026-09-03")  # a read older than the window: all again
+    assert a.activity_start(None, "2026-11-02", None) == ([], a.day("2026-09-03"))
+    assert a.activity_start(old[:1], "2026-11-02", "2026-12-03")[1] == a.day("2026-09-03")  # a read older than the window: all again
 
 
 def test_review_fixes():  # service users are never dormant on the new screens, search answers, row policies, subjects
