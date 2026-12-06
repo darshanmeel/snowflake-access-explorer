@@ -7146,7 +7146,7 @@ def lineage_sql(obj):
     """Worksheet SQL behind An object > Lineage for obj: what it is built from (every level) and what is built on it
     (OBJECT_DEPENDENCIES), the copies into or out of it and its column lineage (ACCESS_HISTORY, LINEAGE_DAYS). Read-only; the
     app shows it and never runs it."""
-    o = obj.replace("'", "''")
+    o = quoted(obj)
     name = lambda p: f"{p}_DATABASE || '.' || {p}_SCHEMA || '.' || {p}_OBJECT_NAME"
     return f"""-- Lineage of one object. Read-only; needs SNOWFLAKE.ACCOUNT_USAGE (copies: Enterprise edition).
 SET OBJ = '{o}';
@@ -7217,7 +7217,7 @@ def query_log_sql(objs, cols=()):
     """Text: every query in the last LINEAGE_DAYS that read or wrote objs (or only cols, "DB.SCHEMA.OBJECT.COLUMN"),
     per object, column, user and read / write, with the count, first and last time and one query id to open in
     Snowsight. Read-only; the app never runs it."""
-    q = lambda s: s.replace("'", "''")  # noqa: E731
+    q = quoted
     if cols:
         vals = ", ".join(f"('{q(c.rsplit('.', 1)[0])}', '{q(c.rsplit('.', 1)[1])}')" for c in cols)
         picked, on = f"SELECT column1 AS OBJ, column2 AS COL FROM VALUES {vals}", "P.OBJ = U.OBJ AND P.COL = U.COL"
@@ -7251,7 +7251,7 @@ def drop_check_sql(objs):
     """Text to run before dropping or changing objs: Snowflake's own lineage (GET_LINEAGE, up to 5 levels) of each,
     one query per object and way, then all of them in one query; run it with a role that sees every object, since
     GET_LINEAGE leaves out (***) what the role can't see. Text only."""
-    q = lambda s: s.replace("'", "''")  # noqa: E731
+    q = quoted
     dom = lambda o: "STAGE" if kinds.get(o) == "STAGE" else "TABLE"  # noqa: E731
     cols = ("DISTANCE, SOURCE_OBJECT_DATABASE || '.' || SOURCE_OBJECT_SCHEMA || '.' || SOURCE_OBJECT_NAME AS SOURCE, "
             "SOURCE_OBJECT_DOMAIN, TARGET_OBJECT_DATABASE || '.' || TARGET_OBJECT_SCHEMA || '.' || TARGET_OBJECT_NAME AS TARGET, "
@@ -7273,7 +7273,7 @@ def drop_check_sql(objs):
 def get_lineage_sql(obj):
     """Section 5 of lineage_sql: Snowflake's own lineage (SNOWFLAKE.CORE.GET_LINEAGE) of obj and of its columns
     (sensitive and maybe sensitive first, then those in its column lineage), up and down. Text only."""
-    q = lambda s: s.replace("'", "''")  # noqa: E731
+    q = quoted
     call = lambda n, dom, way: f"SELECT * FROM TABLE(SNOWFLAKE.CORE.GET_LINEAGE('{q(n)}', '{dom}', '{way}', 5));"  # noqa: E731
     dom = "STAGE" if kinds.get(obj) == "STAGE" else "TABLE"
     maybe = {c for (o, c) in maybe_sens() if o == obj}
