@@ -1,4 +1,4 @@
--- 1 · setup (developer role): the 11 snapshot tables, the snapshot procedure, the findings table, stage and procedure,
+-- 1 · setup (developer role): the 13 snapshot tables and the run log, the snapshot procedure, the findings table, stage and procedure,
 -- the worksheet table functions TF_ACCESS_OF / TF_WHO_CAN / TF_CAN, read access for the app role. Safe to run again.
 -- run_sql.py runs each "-- name:" statement in order; "(may fail)" = skipped on error.
 -- Names marked with & come from settings.local.sql. Real set-up: schema, roles and grants via infrastructure as code.
@@ -149,7 +149,8 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_LINEAGE (   -- column lineage 
     COLUMN_NAME VARCHAR(2000),       -- its column; NULL for HOW = READ
     SOURCE_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT the data came from
     SOURCE_COLUMN VARCHAR(2000),
-    HOW VARCHAR(10),                 -- COPY (a write filled the column) or READ (a query read the base column through it)
+    HOW VARCHAR(10),                 -- COPY (a write filled the column), READ (a query read the base column through it),
+                                     -- MOVE (a write copied from SOURCE_NAME) or JOIN (a write only joined or filtered on it)
     LAST_USED TIMESTAMP_LTZ          -- last query that did it
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
