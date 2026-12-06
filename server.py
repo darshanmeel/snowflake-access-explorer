@@ -2730,7 +2730,8 @@ def collineage_page(p, view):
 def lineage_objects(names):
     """Every object in the picked tables' lineage, once, at its fewest steps from one of them: dict(object, type, way
     (upstream | downstream), steps, pick, how (defined / copied / joined, the last hop), path (data-flow order, the
-    pick at one end), fresh (a.freshness), last (its last load), freq (how often a write loads it))."""
+    pick at one end), fresh (a.freshness), last (its last load), freq (how often a write loads it)). Up to
+    a.LINEAGE_MAX objects each way per pick, as a.lineage_tree, so the table lists what the graph can show."""
     out = {}
     for o in names:
         for way, links, moves in (("upstream", a.deps, a.moved_from), ("downstream", a.dep_of, a.moved_to)):
@@ -2739,6 +2740,8 @@ def lineage_objects(names):
                 for y in sorted(set(links.get(x, {})) | set(moves.get(x, {}))):
                     if y in prev or y in names:
                         continue
+                    if len(prev) > a.LINEAGE_MAX:
+                        break
                     prev[y] = x
                     todo.append(y)
                     chain = [y]

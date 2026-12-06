@@ -203,6 +203,11 @@ def test_paged():
     raw = objs["SALES.RAW.TBL_ORDER_RAW"]
     assert (raw["way"], raw["steps"], raw["how"]) == ("upstream", 2, "copied") and raw["path"][-1] == "SALES.CORE.TBL_CUSTOMER"
     assert objs["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["how"] == "joined" and objs["SALES.MART.VW_CUSTOMER"]["way"] == "downstream"
+    keep, a.LINEAGE_MAX = a.LINEAGE_MAX, 1  # a big lineage: one object each way, as the tree
+    try:
+        assert len(server.lineage_objects(["SALES.CORE.TBL_CUSTOMER"])) == 2
+    finally:
+        a.LINEAGE_MAX = keep
     lst = js("/api/list?what=objects&lineage=1&limit=500")["items"]  # the lineage picker: objects in a schema only
     assert lst and all(i["id"].count(".") >= 2 for i in lst)
     pair = js("/api/collineage?names=SALES.CORE.TBL_CUSTOMER,SALES.CLEAN.TBL_ORDER")  # what both lineages hold: marked
