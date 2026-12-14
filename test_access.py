@@ -2312,6 +2312,52 @@ def test_nearest():  # screens 3, 12, 15: lanes and cuts, nearest ways in, sugge
     assert a.role_db(dr) == "DW" and a.role_db(F + "ENGINEER") is None
 
 
+def plan_on(d, changes):
+    """d with Compare's changes made, for a rebuild: revokes drop rows, grants add them."""
+    for c in changes:
+        r, to = c.get("role"), c["to"]
+        if c["toUser"]:
+            row = dict(USER_NAME=to, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN")
+            d["USER_ROLE"] = [x for x in d["USER_ROLE"] if (x["USER_NAME"], x["ROLE_NAME"]) != (to, r)]
+        else:
+            on = ("DATABASE_ROLE" if c["roleDb"] else "ROLE") if r else c["objectType"]
+            row = dict(GRANTEE_ROLE=to, PRIVILEGE="USAGE" if r else c["privilege"], GRANTED_ON=on, OBJECT_NAME=r or c["object"],
+                       IS_FUTURE=False, GRANTED_BY="SECURITYADMIN", GRANT_OPTION=None)
+            d["GRANT"] = [g for g in d["GRANT"] if (g["GRANTEE_ROLE"], g["PRIVILEGE"], g["OBJECT_NAME"]) != (to, row["PRIVILEGE"], row["OBJECT_NAME"])]
+        if c["op"] == "grant":
+            d["USER_ROLE" if c["toUser"] else "GRANT"].append(row)
+    return d
+
+
+def test_compare_equal():
+    """Make B equal to A (equal_match + trim) leaves no difference on data and runnable objects, also when a trimmed
+    first hop carried what both have and when a B extra is reached through two first-hop roles."""
+    def equal(x, xu, y, yu, d=None):
+        a.build(d or a.fake())
+        c = a.compare(x, xu, y, yu, "all")
+        key = lambda m: (m["op"], m.get("role"), m.get("privilege"), m.get("object"))
+        assert c["trim"] and set(map(key, c["match"])) <= set(map(key, c["equal_match"])), (x, y)
+        a.build(plan_on(d or a.fake(), c["trim"] + c["equal_match"]))
+        n = a.compare(x, xu, y, yu, "all")["counts"]
+        assert n["only_a"] == n["only_b"] == n["different"] == 0, (x, y, n)
+        return c
+    for x, xu, y, yu in (("ANALYST_01", True, "ENGINEER_01", True), ("DW_BI_01", True, "DW_DEV_01", True),
+                         ("DW.SC_R_CORE", False, "DW.SC_M_CORE", False), ("DW.SC_R_CORE", False, "GRP_DW_ENGINEERS", False),
+                         ("ANALYST_02", True, a.TECH + "SALES_PIPELINE_EXECUTE", False)):  # A's warehouse via PUBLIC
+        equal(x, xu, y, yu)
+    # the trim cuts B's admin role (F_SECURITY): what it covered of A's comes back
+    a.build(a.fake())
+    assert {m.get("role") for m in a.compare(a.FUNC + "EMEA", False, "ADMIN_01", True, "all")["equal_match"]} == {a.FUNC + "EMEA"}
+    # B's extra technical role held straight and through a bridge role that holds nothing else: both hops go
+    e = next(r for r in a.roles if a.kind_of(r) == "technical" and r not in a.below(a.FUNC + "ANALYST") and a.granted.get(r))
+    d, b, t = a.fake(), a.FUNC + "TWO", a.TECH + "BRIDGE"
+    link = lambda g, r: dict(GRANTEE_ROLE=g, PRIVILEGE="USAGE", GRANTED_ON="ROLE", OBJECT_NAME=r, IS_FUTURE=False,
+                             GRANTED_BY="SECURITYADMIN", GRANT_OPTION=None)
+    d["GRANT"] += [link(b, a.FUNC + "ANALYST"), link(b, e), link(b, t), link(t, e)]
+    c = equal(a.FUNC + "ANALYST", False, b, False, d)
+    assert {e, t} <= {m.get("role") for m in c["trim"]}, c["trim"]
+
+
 def test_graph_see_compare():  # screens 4, 7, 9: access graph, what they see, compare
     o = "SALES.CORE.TBL_CUSTOMER"
     g = a.access_graph("object", o)

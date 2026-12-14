@@ -6084,7 +6084,8 @@ def compare(x, xu, y, yu, scope="sensitive", db=None):
     extra_a / extra_b (privileges only that side has). counts per diff. match: the changes that give B what only A
     has (B a user: the role A starts the path with, or A itself; B a role: the grant holder role, or the privilege
     when A holds it itself); extras: the changes that take A's extras away (the first link of A's path, or A's own
-    grant); trim: the same for B's extras, so match + trim make B equal to A. A side holding an admin role reaches
+    grant); trim: every first link of B's paths to an extra (or B's own grant); equal_match: match's changes for all
+    that A has and B no longer reaches after trim, so equal_match + trim make B equal to A. A side holding an admin role reaches
     what that role's real links reach (admin_objects: level admin, no extras against it).
     A change: op, role | privilege + objectType + object, to, toUser. Text only: nothing runs."""
     def side(n, u):
@@ -6100,7 +6101,7 @@ def compare(x, xu, y, yu, scope="sensitive", db=None):
     boss = {n: set().union(*map(admin_objects, held_admin(n, u))) for n, u in ((x, xu), (y, yu))}
     god = lambda n, u: dict(level="admin", privileges=[], sees=f"through admin role {', '.join(held_admin(n, u))}")
     keep = {"sensitive": lambda o: o in sens, "db": lambda o: split_name(o, kinds.get(o))[0] == db}.get(scope, lambda o: True)
-    out = []
+    out, pa_of = [], {}  # pa_of: A's privileges per object
     for o in sorted(set(ax) | set(bx)):
         if not keep(o):
             continue
@@ -6109,6 +6110,8 @@ def compare(x, xu, y, yu, scope="sensitive", db=None):
         va = dict(level=ea["level"], privileges=ea["privileges"], sees=sees_text(x, o, xu) if data else "") if ea             else god(x, xu) if o in boss[x] else None
         vb = dict(level=eb["level"], privileges=eb["privileges"], sees=sees_text(y, o, yu) if data else "") if eb             else god(y, yu) if o in boss[y] else None
         pa, pb = set(ea["privileges"]) if ea else set(), set(eb["privileges"]) if eb else set()
+        if pa:
+            pa_of[o] = pa
         ea, eb = va, vb
         d = "only_a" if not eb else "only_b" if not ea else "same" if va == vb else "different"
         db_, sc, nm = split_name(o, kinds.get(o))
@@ -6118,27 +6121,48 @@ def compare(x, xu, y, yu, scope="sensitive", db=None):
     def cut(n, u, p, pv, r):  # the first link of the path, or the role's own grant
         return dict(op="revoke", privilege=pv, objectType=r["type"], object=r["object"], to=n, toUser=False) \
             if len(p) == 2 and not u else dict(op="revoke", role=p[1], to=n, toUser=u)
-    match, extras, trim = [], [], []
+
+    def give(pv, r):  # B a user: the role A starts the path with, or A; B a role: the holder, or the privilege
+        p = ap[(pv, r["object"])]  # (when A holds it itself or through PUBLIC, which no role can be granted)
+        if yu:
+            return dict(op="grant", role=p[1] if xu else x, to=y, toUser=True)
+        if p[-2] in (x, "PUBLIC"):
+            return dict(op="grant", privilege=pv, objectType=r["type"], object=r["object"], to=y, toUser=False)
+        return dict(op="grant", role=p[-2], to=y, toUser=False)
+    hold = lambda pv, o: {h for h, p2, _ in on.get(o, []) if p2 == pv}
+    # trim cuts every first hop that reaches a holder of a B extra (every path, not only the shortest), counted by
+    # reach; a cut hop can also carry what both have, so equal gives back what B no longer reaches after the trim
+    firsts = {f: set(below(f)) for f in dict.fromkeys((roles_of if yu else holds).get(y, [])) if f != "PUBLIC"}
+    match, extras, trim, equal = [], [], [], []
     for r in out:
         for pv in r["extra_b"]:
-            c = cut(y, yu, bp[(pv, r["object"])], pv, r)
-            if c not in trim and c.get("role") != "PUBLIC":
-                trim.append(c)
+            hs = hold(pv, r["object"])
+            cs = [dict(op="revoke", privilege=pv, objectType=r["type"], object=r["object"], to=y, toUser=False)] \
+                if not yu and y in hs else []
+            for c in cs + [dict(op="revoke", role=f, to=y, toUser=yu) for f, d in firsts.items() if d & hs]:
+                if c not in trim:
+                    trim.append(c)
         for pv in r["extra_a"]:
-            p = ap[(pv, r["object"])]
-            if yu:
-                c = dict(op="grant", role=p[1] if xu else x, to=y, toUser=True)
-            elif p[-2] == x:
-                c = dict(op="grant", privilege=pv, objectType=r["type"], object=r["object"], to=y, toUser=False)
-            else:
-                c = dict(op="grant", role=p[-2], to=y, toUser=False)
+            c = give(pv, r)
             if c not in match and c.get("role") != "PUBLIC":  # every user holds PUBLIC
                 match.append(c)
-            c = cut(x, xu, p, pv, r)
+            c = cut(x, xu, ap[(pv, r["object"])], pv, r)
             if c not in extras and c.get("role") != "PUBLIC":
                 extras.append(c)
+    gone = {c["role"] for c in trim if "role" in c}
+    cutp = {(c["privilege"], c["object"]) for c in trim if "privilege" in c}
+    left = set().union(*(d for f, d in firsts.items() if f not in gone)) | (set(below("PUBLIC")) if yu else {y})
+    boss_left = set().union(*map(admin_objects, (r for r in held_admin(y, yu) if r in left)))  # admin roles not cut
+    for r in out:
+        o = r["object"]
+        for pv in pa_of.get(o, ()) if o not in boss_left else ():
+            if not any(h in left and not (h == y and (pv, o) in cutp) for h in hold(pv, o)):
+                c = give(pv, r)
+                if c not in equal and c.get("role") != "PUBLIC":
+                    equal.append(c)
     return dict(rows=out, counts={d: sum(r["diff"] == d for r in out) for d in DIFF},
                 match=[with_sql(c) for c in match], extras=[with_sql(c) for c in extras],
+                equal_match=[with_sql(c) for c in equal],
                 trim=[with_sql(c) for c in trim])
 
 

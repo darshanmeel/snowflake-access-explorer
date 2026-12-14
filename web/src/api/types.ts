@@ -1374,7 +1374,8 @@ export interface ComparePage {
   counts: Record<Diff, number>;
   match: CompareChange[]; // make B match A
   extras: CompareChange[]; // remove A's extras
-  trim: CompareChange[]; // remove B's extras: match + trim make B equal to A
+  trim: CompareChange[]; // remove B's extras: every first hop to them
+  equal_match: CompareChange[]; // match for all B lacks after trim: equal_match + trim make B equal to A
   refs: Refs;
 }
 

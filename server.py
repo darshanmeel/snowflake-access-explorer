@@ -3885,7 +3885,7 @@ def side_of(x):
 
 def compare_page(p, view):
     """Screen 9, two people or roles (a=, b=) compared on sensitive data, everything or one database (scope=, db=):
-    counts, rows with the differences first and the changes that make B match A, equal to A (match + trim) or remove
+    counts, rows with the differences first and the changes that make B match A, equal to A (equal_match + trim) or remove
     A's extras (text only).
     The database picker searches /api/list?what=databases, so the page sends only the one picked."""
     need(a.users or a.roles, "No users or roles in this data.")

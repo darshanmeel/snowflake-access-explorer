@@ -50,7 +50,7 @@ function Body({ d }: { d: ComparePage }) {
   const c = useApp();
   const n = d.counts;
   // `tab`, not `show`: redirect() strips show on compare (old links)
-  const plans = d.match.length + d.trim.length, any = plans + d.extras.length; // no Plan tab with nothing to plan
+  const plans = d.equal_match.length + d.trim.length, any = plans + d.extras.length; // no Plan tab with nothing to plan
   const tab = any && (c.params.tab === "plan" || planOf(c.params.plan)) ? "plan" : "diff"; // an old ?plan= link opens the Plan tab
   return (
     <>
@@ -77,7 +77,7 @@ function Body({ d }: { d: ComparePage }) {
 
 const planOf = (p: string | undefined) => (p === "match" || p === "extras" || p === "equal" ? p : null);
 const changesOf = (d: ComparePage, plan: "match" | "extras" | "equal") =>
-  plan === "match" ? d.match : plan === "extras" ? d.extras : [...d.match, ...d.trim];
+  plan === "match" ? d.match : plan === "extras" ? d.extras : [...d.equal_match, ...d.trim];
 
 /** The two plans, right under the answer; one with nothing to do is not offered. */
 function Plans({ d }: { d: ComparePage }) {
@@ -87,7 +87,7 @@ function Plans({ d }: { d: ComparePage }) {
   const cuts = plan === "extras" ? d.extras : plan === "equal" ? d.trim : [];
   return (
     <div className="ae-actions">
-      {d.match.length + d.trim.length > 0 && <button type="button" className={`ae-btn${plan === "equal" ? " ae-btn-primary" : ""}`} title="Grants what only A has and revokes what only B has" onClick={() => pick("equal")}>Make B equal to A ({d.match.length + d.trim.length})</button>}
+      {d.equal_match.length + d.trim.length > 0 && <button type="button" className={`ae-btn${plan === "equal" ? " ae-btn-primary" : ""}`} title="Grants what only A has and revokes what only B has" onClick={() => pick("equal")}>Make B equal to A ({d.equal_match.length + d.trim.length})</button>}
       {d.match.length > 0 && <button type="button" className={`ae-btn${plan === "match" ? " ae-btn-primary" : ""}`} title="Only grants: B keeps what it has" onClick={() => pick("match")}>Give B what A has ({d.match.length})</button>}
       {d.extras.length > 0 && <button type="button" className={`ae-btn${plan === "extras" ? " ae-btn-primary" : ""}`} onClick={() => pick("extras")}>Remove what only A has ({d.extras.length})</button>}
       {cuts.length > 0 && <button type="button" className="ae-btn" onClick={() => whatIf(c, whatIfOf(cuts))}>Simulate the revokes on What if</button>}

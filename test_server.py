@@ -1202,7 +1202,7 @@ def test_graph_see_compare():  # screens 4, 7, 9
     r = js(f"/api/see?role={a.FUNC}ANALYST")
     assert r["who"]["kind"] == "functional" and r["role_usage"]["holders"] >= 1 and r["usage"] is None
     get("/api/see?user=NOPE", 404)
-    c = js("/api/compare", ["a", "b", "scope", "rows", "counts", "match", "extras"])
+    c = js("/api/compare", ["a", "b", "scope", "rows", "counts", "match", "extras", "trim", "equal_match"])
     assert "old" not in c and "dbs" not in c  # one differences view; the database picker searches the server
     assert c["a"]["name"] == server.DEMO_USER and c["b"]["name"] != c["a"]["name"] and c["scope"] == "sensitive"
     assert all(ch["sql"] and "roleDb" in ch and "toDb" in ch for ch in c["match"] + c["extras"])  # SQL from access.with_sql
@@ -1215,6 +1215,7 @@ def test_graph_see_compare():  # screens 4, 7, 9
     assert x["counts"]["only_a"] > 0 and x["match"] and x["extras"] and x["a"]["kind"] == "functional"
     y = js(f"/api/compare?a={a.FUNC}MARKETING&b={a.FUNC}DEPLOY&scope=all")  # match + trim make B equal to A
     assert y["counts"]["only_b"] > 0 and y["trim"] and all(c["op"] == "revoke" and c["to"] == f"{a.FUNC}DEPLOY" for c in y["trim"])
+    assert all(c["op"] == "grant" and c["sql"] for c in y["equal_match"])
     assert js("/api/compare?a=ENGINEER_01&b=ANALYST_01&scope=db&db=HR")["rows"][0]["diff"] == "only_a"
     get("/api/compare?a=NOPE", 404)
     g = {p["key"]: p["group"] for p in js("/api/meta")["pages"]}
