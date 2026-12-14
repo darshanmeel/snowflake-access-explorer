@@ -5,31 +5,31 @@
 
 ```mermaid
 flowchart TD
-  BG["build_graph(focus=)<br/>server.py:887-894"] --> NA["narrow()<br/>server.py:817-874"]
+  BG["build_graph(focus=)<br/>server.py:888-895"] --> NA["narrow()<br/>server.py:818-875"]
   NA --> OPEN["open the combined box<br/>or keep a summary fold whole"]
-  OPEN --> TH["through(): nodes on a line<br/>through the focus, up and down<br/>server.py:787-802"]
-  TH --> WAY["way in kept through folded boxes<br/>server.py:856-865"]
-  WAY --> CUT["cut(): drop empty lanes<br/>server.py:805-808"]
-  CUT --> FL["fold_lanes: crowded lanes<br/>server.py:898-899"]
-  BG --> FA["focus.access = focus_access()<br/>server.py:742-750, 989"]
+  OPEN --> TH["through(): nodes on a line<br/>through the focus, up and down<br/>server.py:788-803"]
+  TH --> WAY["way in kept through folded boxes<br/>server.py:857-866"]
+  WAY --> CUT["cut(): drop empty lanes<br/>server.py:806-809"]
+  CUT --> FL["fold_lanes: crowded lanes<br/>server.py:899-900"]
+  BG --> FA["focus.access = focus_access()<br/>server.py:743-751, 989"]
 ```
 
-## narrow (`server.py:817-874`)
-- The box drawn: the focus itself, or the combined box that holds it; a box not in the graph gives the whole graph and the note "<focus> is not in this graph: all of it is shown." (`server.py:823-828`).
-- A combined box opens into its members; a member picked inside an opened box opens it with only that member on; a summary fold whose own lines do not reach its members stays one box (`server.py:830-833`, `828-832`).
-- A folded lane of the big graph (`lane:<i>`) is made first by `fold_lanes`, once per graph (cached), and its members are drawn (`server.py:889-891`, `826-827`).
-- The walk takes each combined box's member lines in place of the box's own, so a box keeps a member only when a line through the focus reaches it; a narrowed box is relabelled with its new count (`server.py:843-855`).
-- **Way in through folded boxes:** a kept node with incoming lines but none from a kept node (a holder fed only through a summary fold's own line) gets its upstream back from the drawn lines, so the person stays linked (`server.py:856-865`). Test: `test_focus_keeps_way_in` (`test_server.py:309-316`).
-- Over `MAX_BOX` objects from more than one schema, the objects box again per `DB.SCHEMA` (`scope_key`, `server.py:811-814`, `859-863`).
-- Returns the label of the focus (the box name without its count) or None (`server.py:834-837`, `864`).
+## narrow (`server.py:818-875`)
+- The box drawn: the focus itself, or the combined box that holds it; a box not in the graph gives the whole graph and the note "<focus> is not in this graph: all of it is shown." (`server.py:824-829`).
+- A combined box opens into its members; a member picked inside an opened box opens it with only that member on; a summary fold whose own lines do not reach its members stays one box (`server.py:831-834`, `828-832`).
+- A folded lane of the big graph (`lane:<i>`) is made first by `fold_lanes`, once per graph (cached), and its members are drawn (`server.py:890-892`, `826-827`).
+- The walk takes each combined box's member lines in place of the box's own, so a box keeps a member only when a line through the focus reaches it; a narrowed box is relabelled with its new count (`server.py:844-856`).
+- **Way in through folded boxes:** a kept node with incoming lines but none from a kept node (a holder fed only through a summary fold's own line) gets its upstream back from the drawn lines, so the person stays linked (`server.py:857-866`). Test: `test_focus_keeps_way_in` (`test_server.py:346-353`).
+- Over `MAX_BOX` objects from more than one schema, the objects box again per `DB.SCHEMA` (`scope_key`, `server.py:812-815`, `859-863`).
+- Returns the label of the focus (the box name without its count) or None (`server.py:835-838`, `864`).
 
-## Who has access to the focus (`focus_access`, `server.py:739-750`)
+## Who has access to the focus (`focus_access`, `server.py:740-751`)
 - For a database, schema or object: people per access level as the Object page's Who tab counts them (`a.who_has`, cached per object), most powerful level first (`OBJ_LEVELS` reversed), words from `LEVEL_WORD`, plus the role count; None for a role or a box.
-- Sent as `focus = {id, label, access}` in the graph answer (`server.py:999`).
+- Sent as `focus = {id, label, access}` in the graph answer (`server.py:1000`).
 
 ## Crowded lanes fold in any graph
-- `fold_lanes` runs in a big (lazy) graph and in any graph with a lane over `MAX_LANE` (24) members; the start, the selected box and the focus never fold (`server.py:898-899`, `743-774`). Test: `test_crowded_lane` (`test_server.py:319-324`): 30 people and one role draw fewer than 5 boxes.
+- `fold_lanes` runs in a big (lazy) graph and in any graph with a lane over `MAX_LANE` (24) members; the start, the selected box and the focus never fold (`server.py:899-900`, `743-774`). Test: `test_crowded_lane` (`test_server.py:356-361`): 30 people and one role draw fewer than 5 boxes.
 - Lazy boxes, summary folding and the Map roll-up: [graph-input.md](graph-input.md).
 
 ## Tests
-- `test_graph_focus` (`test_server.py:1091`): Map focus on a functional role keeps the demo user and its technical role, drops other roles; a database box opens into its objects; an unknown focus gives the whole graph and the note; the same parameter on the User, Role and Object graphs.
+- `test_graph_focus` (`test_server.py:1128`): Map focus on a functional role keeps the demo user and its technical role, drops other roles; a database box opens into its objects; an unknown focus gives the whole graph and the note; the same parameter on the User, Role and Object graphs.

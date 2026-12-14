@@ -4,13 +4,13 @@
    "name": "TBL_ACCESS_RUN",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per CALL of SP_ACCESS_SNAPSHOT that ran (kept; a SKIPPED call deletes its own row, sql/1_setup.sql:1380)",
+   "grain": "one row per CALL of SP_ACCESS_SNAPSHOT that ran (kept; a SKIPPED call deletes its own row, sql/1_setup.sql:1438)",
    "columns": [
     {
      "name": "RUN_ID",
      "type": "VARCHAR(36)",
      "nullable": true,
-     "key": "PK (logical, uuid4 at sql/1_setup.sql:1372)",
+     "key": "PK (logical, uuid4 at sql/1_setup.sql:1430)",
      "desc": "run id",
      "pii": false,
      "evidence": "sql/1_setup.sql:14"
@@ -78,14 +78,14 @@
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:1375 (RUNNING row)",
-    "sql/1_setup.sql:1451-1454 (status, sources, counts, notes)"
+    "sql/1_setup.sql:1433 (RUNNING row)",
+    "sql/1_setup.sql:1510-1513 (status, sources, counts, notes)"
    ],
    "read_by": [
-    "access.py:615-616 snapshot()",
-    "sql/1_setup.sql:1479-1537 TF_ACCESS_OF",
-    "sql/1_setup.sql:1540-1583 TF_WHO_CAN",
-    "sql/1_setup.sql:1376-1380 busy check",
+    "access.py:628-629 snapshot()",
+    "sql/1_setup.sql:1538-1596 TF_ACCESS_OF",
+    "sql/1_setup.sql:1599-1642 TF_WHO_CAN",
+    "sql/1_setup.sql:1434-1438 busy check",
     "sql/2_snapshot_verify.sql:5-6"
    ],
    "evidence": "sql/1_setup.sql:13-21"
@@ -94,7 +94,7 @@
    "name": "TBL_ACCESS_GRANT",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x grantee role x privilege x granted_on x object x is_future (inferred, no constraint); plus one OWNERSHIP row per inventory object the grant read lacks (sql/1_setup.sql:1076-1120)",
+   "grain": "one row per run x grantee role x privilege x granted_on x object x is_future (inferred, no constraint); plus one OWNERSHIP row per inventory object the grant read lacks (sql/1_setup.sql:1116-1160)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -110,7 +110,7 @@
      "type": "VARCHAR(255)",
      "nullable": true,
      "key": "",
-     "desc": "account role, or database role as DB.ROLE; NULL on an inventory OWNERSHIP row whose owner is no role (an application, or the read named none): the app lists that object with no holder (access.py:2272-2273, 1872-1874)",
+     "desc": "account role, or database role as DB.ROLE; NULL on an inventory OWNERSHIP row whose owner is no role (an application, or the read named none): the app lists that object with no holder (access.py:2336-2337, 1872-1874)",
      "pii": false,
      "evidence": "sql/1_setup.sql:26, 963"
     },
@@ -128,7 +128,7 @@
      "type": "VARCHAR(255)",
      "nullable": true,
      "key": "",
-     "desc": "object type, one spelling: underscores as spaces (EXTERNAL TABLE), role links keep theirs (ROLE, DATABASE_ROLE, APPLICATION_ROLE); spell() in the procedure and in access.tidy (sql/1_setup.sql:364-365; access.py:2227-2230, 1983-1984)",
+     "desc": "object type, one spelling: underscores as spaces (EXTERNAL TABLE), role links keep theirs (ROLE, DATABASE_ROLE, APPLICATION_ROLE); spell() in the procedure and in access.tidy (sql/1_setup.sql:384-385; access.py:2291-2294, 1983-1984)",
      "pii": false,
      "evidence": "sql/1_setup.sql:28, 313-314"
     },
@@ -171,20 +171,20 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:440-448 (grants)",
-    "sql/1_setup.sql:499 (SHOW grants)",
-    "sql/1_setup.sql:545 (future grants)",
-    "sql/1_setup.sql:1090 (object inventory: OWNERSHIP rows)"
+    "sql/1_setup.sql:460-468 (grants)",
+    "sql/1_setup.sql:519 (SHOW grants)",
+    "sql/1_setup.sql:565 (future grants)",
+    "sql/1_setup.sql:1130 (object inventory: OWNERSHIP rows)"
    ],
    "read_by": [
-    "access.py:645 snapshot()",
-    "sql/1_setup.sql:1479-1537 TF_ACCESS_OF",
-    "sql/1_setup.sql:1540-1583 TF_WHO_CAN",
-    "sql/1_setup.sql:617-619 data_objects()"
+    "access.py:658 snapshot()",
+    "sql/1_setup.sql:1538-1596 TF_ACCESS_OF",
+    "sql/1_setup.sql:1599-1642 TF_WHO_CAN",
+    "sql/1_setup.sql:637-639 data_objects()"
    ],
    "evidence": "sql/1_setup.sql:24-33"
   },
@@ -233,17 +233,17 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:449-450",
-    "sql/1_setup.sql:500"
+    "sql/1_setup.sql:469-470",
+    "sql/1_setup.sql:520"
    ],
    "read_by": [
-    "access.py:645 snapshot()",
-    "sql/1_setup.sql:1479-1537 TF_ACCESS_OF",
-    "sql/1_setup.sql:1540-1583 TF_WHO_CAN"
+    "access.py:658 snapshot()",
+    "sql/1_setup.sql:1538-1596 TF_ACCESS_OF",
+    "sql/1_setup.sql:1599-1642 TF_WHO_CAN"
    ],
    "evidence": "sql/1_setup.sql:36-41"
   },
@@ -340,17 +340,17 @@
     "USER_NAME"
    ],
    "pk_status": "logical",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:559-562",
-    "sql/1_setup.sql:576"
+    "sql/1_setup.sql:579-582",
+    "sql/1_setup.sql:596"
    ],
    "read_by": [
-    "access.py:645 snapshot()",
-    "sql/1_setup.sql:1479-1537 TF_ACCESS_OF",
-    "sql/1_setup.sql:1540-1583 TF_WHO_CAN"
+    "access.py:658 snapshot()",
+    "sql/1_setup.sql:1538-1596 TF_ACCESS_OF",
+    "sql/1_setup.sql:1599-1642 TF_WHO_CAN"
    ],
    "evidence": "sql/1_setup.sql:44-54"
   },
@@ -358,7 +358,7 @@
    "name": "TBL_ACCESS_USAGE",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x user x kind x name (GROUP BY at sql/1_setup.sql:584-596)",
+   "grain": "one row per run x user x kind x name (GROUP BY at sql/1_setup.sql:604-616)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -417,14 +417,14 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:585-612"
+    "sql/1_setup.sql:605-632"
    ],
    "read_by": [
-    "access.py:645 snapshot()"
+    "access.py:658 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:57-64"
   },
@@ -500,15 +500,15 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:648-655",
-    "sql/1_setup.sql:682"
+    "sql/1_setup.sql:668-675",
+    "sql/1_setup.sql:702"
    ],
    "read_by": [
-    "access.py:645 snapshot()"
+    "access.py:658 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:67-75"
   },
@@ -593,15 +593,15 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:698-709",
-    "sql/1_setup.sql:739"
+    "sql/1_setup.sql:718-729",
+    "sql/1_setup.sql:759"
    ],
    "read_by": [
-    "access.py:645 snapshot()"
+    "access.py:658 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:78-87"
   },
@@ -650,14 +650,14 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:750-758 (ACCOUNT_USAGE.STREAMS, else SHOW STREAMS IN ACCOUNT)"
+    "sql/1_setup.sql:771-777 (ACCOUNT_USAGE.STREAMS, else SHOW STREAMS IN ACCOUNT)"
    ],
    "read_by": [
-    "access.py:645 snapshot()"
+    "access.py:658 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:90-95"
   },
@@ -665,7 +665,7 @@
    "name": "TBL_ACCESS_OBJECT_USE",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x user x object x ISO week x action (GROUP BY at sql/1_setup.sql:1146)",
+   "grain": "one row per run x user x object x ISO week x action (GROUP BY at sql/1_setup.sql:1186)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -733,14 +733,14 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1455-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
+   "versioning": "RUN_ID; after an OK run every row of other runs is deleted (sql/1_setup.sql:1514-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:1144-1145"
+    "sql/1_setup.sql:1184-1185"
    ],
    "read_by": [
-    "access.py:645-649 snapshot() (optional, None when missing)"
+    "access.py:658-662 snapshot() (optional, None when missing)"
    ],
    "evidence": "sql/1_setup.sql:98-106"
   },
@@ -748,7 +748,7 @@
    "name": "TBL_ACCESS_ACTIVITY",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x UTC day x user x role x client x object x action x query type x app x source (final GROUP BY of activity_sql, sql/1_setup.sql:1227)",
+   "grain": "one row per run x UTC day x user x role x client x object x action x query type x app x source (final GROUP BY of activity_sql, sql/1_setup.sql:1271)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -809,7 +809,7 @@
      "type": "VARCHAR(10)",
      "nullable": true,
      "key": "",
-     "desc": "READ, WRITE, DDL, or MOVE (a copy hop: the query wrote OBJECT_NAME and read SOURCE, sql/1_setup.sql:1208-1211)",
+     "desc": "READ, WRITE, DDL, or MOVE (a copy hop: the query wrote OBJECT_NAME and read SOURCE, sql/1_setup.sql:1248-1255)",
      "pii": false,
      "evidence": "sql/1_setup.sql:116"
     },
@@ -870,23 +870,23 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + the GROUP BY columns",
    "pk_status": "inferred",
-   "versioning": "RUN_ID; rows of the last OK run older than since are copied into the new run (sql/1_setup.sql:1244-1246), none when that run has no MOVE rows so the window is read whole (sql/1_setup.sql:1240-1241); after an OK run every row of other runs is deleted (sql/1_setup.sql:1457-1460); a FAILED run deletes its own rows (sql/1_setup.sql:1448-1450)",
-   "retention": "ACTIVITY_DAYS = 60 days (sql/1_setup.sql:259, sql/1_setup.sql:1239)",
+   "versioning": "RUN_ID; rows of the last OK run older than since are copied into the new run (sql/1_setup.sql:1293-1295), none when that run has no MOVE rows so the window is read whole (sql/1_setup.sql:1290-1290); after an OK run every row of other runs is deleted (sql/1_setup.sql:1516-1519); a FAILED run deletes its own rows (sql/1_setup.sql:1507-1509)",
+   "retention": "ACTIVITY_DAYS = 60 days (sql/1_setup.sql:271, sql/1_setup.sql:1289)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT activity() / history()",
-    "sql/1_setup.sql:1229-1254",
-    "sql/1_setup.sql:1335-1365"
+    "sql/1_setup.sql:1279-1303",
+    "sql/1_setup.sql:1393-1423"
    ],
    "read_by": [
-    "access.py:645 snapshot() (optional, None when missing)",
-    "access.py:2156-2168 build() -> acts; MOVE rows -> moved_from / moved_to (lineage copy hops)",
-    "sql/2_snapshot_verify.sql:39-42"
+    "access.py:658 snapshot() (optional, None when missing)",
+    "access.py:2217-2231 build() -> acts; MOVE rows -> moved_from / moved_to (lineage copy hops)",
+    "sql/2_snapshot_verify.sql:41-44"
    ],
    "sources": [
-    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY (sql/1_setup.sql:1197)",
-    "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY (sql/1_setup.sql:1216-1218)",
-    "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS (sql/1_setup.sql:1191-1192)"
+    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY (sql/1_setup.sql:1237)",
+    "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY (sql/1_setup.sql:1260-1262)",
+    "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS (sql/1_setup.sql:1231-1232)"
    ],
    "evidence": "sql/1_setup.sql:108-123"
   },
@@ -894,7 +894,7 @@
    "name": "TBL_ACCESS_FINDING",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per rule finding of the last SP_ACCESS_FINDINGS run (the call deletes every row first, sql/1_setup.sql:1729)",
+   "grain": "one row per rule finding of the last SP_ACCESS_FINDINGS run (the call deletes every row first, sql/1_setup.sql:1788)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -903,7 +903,7 @@
      "key": "FK (logical) -> TBL_ACCESS_RUN.RUN_ID",
      "desc": "run the rules ran on",
      "pii": false,
-     "evidence": "sql/1_setup.sql:207"
+     "evidence": "sql/1_setup.sql:218"
     },
     {
      "name": "RULE_NUM",
@@ -912,7 +912,7 @@
      "key": "",
      "desc": "rule number 1..29",
      "pii": false,
-     "evidence": "sql/1_setup.sql:208"
+     "evidence": "sql/1_setup.sql:219"
     },
     {
      "name": "TITLE",
@@ -921,7 +921,7 @@
      "key": "",
      "desc": "finding title",
      "pii": false,
-     "evidence": "sql/1_setup.sql:209"
+     "evidence": "sql/1_setup.sql:220"
     },
     {
      "name": "SEVERITY",
@@ -930,7 +930,7 @@
      "key": "",
      "desc": "High, Medium, Low",
      "pii": false,
-     "evidence": "sql/1_setup.sql:210"
+     "evidence": "sql/1_setup.sql:221"
     },
     {
      "name": "GRANTEE",
@@ -939,7 +939,7 @@
      "key": "",
      "desc": "user, role or object the finding is about",
      "pii": true,
-     "evidence": "sql/1_setup.sql:211"
+     "evidence": "sql/1_setup.sql:222"
     },
     {
      "name": "KIND",
@@ -948,7 +948,7 @@
      "key": "",
      "desc": "user, admin, functional, technical, group, object",
      "pii": false,
-     "evidence": "sql/1_setup.sql:212"
+     "evidence": "sql/1_setup.sql:223"
     },
     {
      "name": "DETAIL",
@@ -957,7 +957,7 @@
      "key": "",
      "desc": "detail text",
      "pii": false,
-     "evidence": "sql/1_setup.sql:213"
+     "evidence": "sql/1_setup.sql:224"
     },
     {
      "name": "PATH",
@@ -966,7 +966,7 @@
      "key": "",
      "desc": "A > B > C",
      "pii": true,
-     "evidence": "sql/1_setup.sql:214"
+     "evidence": "sql/1_setup.sql:225"
     },
     {
      "name": "CREATED_AT",
@@ -975,21 +975,21 @@
      "key": "",
      "desc": "DEFAULT CURRENT_TIMESTAMP()",
      "pii": false,
-     "evidence": "sql/1_setup.sql:215"
+     "evidence": "sql/1_setup.sql:226"
     }
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "every row deleted at the start of each CALL, then the findings of the last OK run appended, in one transaction: only the last run is kept (sql/1_setup.sql:1727-1735)",
+   "versioning": "every row deleted at the start of each CALL, then the findings of the last OK run appended, in one transaction: only the last run is kept (sql/1_setup.sql:1786-1794)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_FINDINGS",
-    "sql/1_setup.sql:1729-1734"
+    "sql/1_setup.sql:1788-1793"
    ],
    "read_by": [
-    "no reader in the app found (grep of access.py, server.py); SELECT granted to APP_ROLE at sql/1_setup.sql:1793-1794; test_sql.py:276 parses its DDL"
+    "no reader in the app found (grep of access.py, server.py); SELECT granted to APP_ROLE at sql/1_setup.sql:1855-1856; test_sql.py:277 parses its DDL"
    ],
-   "evidence": "sql/1_setup.sql:206-216"
+   "evidence": "sql/1_setup.sql:217-227"
   },
   {
    "name": "TBL_ACCESS_RUN",
@@ -1468,15 +1468,15 @@
    ],
    "pk": "none declared (no PK/UNIQUE in DDL)",
    "pk_status": "unclear",
-   "versioning": "RUN_ID; same delete-by-run as the other snapshot tables (DATA list, sql/1_setup.sql:251)",
+   "versioning": "RUN_ID; same delete-by-run as the other snapshot tables (DATA list, sql/1_setup.sql:263)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT",
-    "sql/1_setup.sql:1110-1120 (apps(): DESCRIBE STREAMLIT per app)"
+    "sql/1_setup.sql:1150-1160 (apps(): DESCRIBE STREAMLIT per app)"
    ],
    "read_by": [
-    "access.py:645 snapshot() (OPTIONAL)",
-    "access.py:2138 build() -> app_runs"
+    "access.py:658 snapshot() (OPTIONAL)",
+    "access.py:2197 build() -> app_runs"
    ],
    "evidence": "sql/1_setup.sql:135-143"
   },
@@ -1515,10 +1515,10 @@
    "evidence": "access.py:106-107"
   },
   {
-   "name": "TBL_ACCESS_DEPENDENCY",
+   "name": "TBL_ACCESS_COLUMN",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x referencing object x referenced object x dependency type (SELECT DISTINCT of DEPS_SQL, sql/1_setup.sql:769-773)",
+   "grain": "one row per run x table or view (COLS_SQL groups ACCOUNT_USAGE.COLUMNS by object, sql/1_setup.sql:791-793)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -1527,7 +1527,60 @@
      "key": "FK (logical) -> TBL_ACCESS_RUN.RUN_ID",
      "desc": "run",
      "pii": false,
-     "evidence": "sql/1_setup.sql:158"
+     "evidence": "sql/1_setup.sql:159"
+    },
+    {
+     "name": "OBJECT_NAME",
+     "type": "VARCHAR(2000)",
+     "nullable": true,
+     "key": "",
+     "desc": "DB.SCHEMA.OBJECT",
+     "pii": false,
+     "evidence": "sql/1_setup.sql:160"
+    },
+    {
+     "name": "COLUMN_LIST",
+     "type": "VARCHAR",
+     "nullable": true,
+     "key": "",
+     "desc": "its column names in their order, joined by CHR(31)",
+     "pii": false,
+     "evidence": "sql/1_setup.sql:161"
+    }
+   ],
+   "pk": "none declared; logical key = RUN_ID + OBJECT_NAME (GROUP BY 1 in COLS_SQL)",
+   "pk_status": "inferred",
+   "versioning": "RUN_ID; same delete-by-run as the other snapshot tables (DATA list, sql/1_setup.sql:263)",
+   "retention": "DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:162, sql/1_setup.sql:211)",
+   "partition": "none (no clustering key in DDL)",
+   "written_by": [
+    "procedure:SP_ACCESS_SNAPSHOT columns()",
+    "sql/1_setup.sql:801-813 (P_SOURCE=SHOW or an error: UNAVAILABLE, no rows, run stays OK)"
+   ],
+   "read_by": [
+    "access.py:658 snapshot() (OPTIONAL, access.py:84)",
+    "access.py:2198-2199 build() -> cols_of",
+    "Direct mode: access.py:1833-1839 live() reads COLS_SQL (access.py:1090-1092) into the same key"
+   ],
+   "sources": [
+    "SNOWFLAKE.ACCOUNT_USAGE.COLUMNS (sql/1_setup.sql:793)"
+   ],
+   "evidence": "sql/1_setup.sql:157-162"
+  },
+  {
+   "name": "TBL_ACCESS_DEPENDENCY",
+   "type": "table",
+   "schema": "&DB.&SCHEMA (settings.local.sql)",
+   "grain": "one row per run x referencing object x referenced object x dependency type (SELECT DISTINCT of DEPS_SQL, sql/1_setup.sql:794-798)",
+   "columns": [
+    {
+     "name": "RUN_ID",
+     "type": "VARCHAR(36)",
+     "nullable": true,
+     "key": "FK (logical) -> TBL_ACCESS_RUN.RUN_ID",
+     "desc": "run",
+     "pii": false,
+     "evidence": "sql/1_setup.sql:166"
     },
     {
      "name": "OBJECT_NAME",
@@ -1536,7 +1589,7 @@
      "key": "",
      "desc": "DB.SCHEMA.OBJECT: the referencing object (view, dynamic table, stream, ...)",
      "pii": false,
-     "evidence": "sql/1_setup.sql:159"
+     "evidence": "sql/1_setup.sql:167"
     },
     {
      "name": "OBJECT_TYPE",
@@ -1545,7 +1598,7 @@
      "key": "",
      "desc": "its domain: VIEW, MATERIALIZED VIEW, TABLE (a dynamic table), STREAM, ...",
      "pii": false,
-     "evidence": "sql/1_setup.sql:160"
+     "evidence": "sql/1_setup.sql:168"
     },
     {
      "name": "REFERENCED_NAME",
@@ -1554,7 +1607,7 @@
      "key": "",
      "desc": "DB.SCHEMA.OBJECT it reads",
      "pii": false,
-     "evidence": "sql/1_setup.sql:161"
+     "evidence": "sql/1_setup.sql:169"
     },
     {
      "name": "REFERENCED_TYPE",
@@ -1563,7 +1616,7 @@
      "key": "",
      "desc": "domain of the referenced object",
      "pii": false,
-     "evidence": "sql/1_setup.sql:162"
+     "evidence": "sql/1_setup.sql:170"
     },
     {
      "name": "DEPENDENCY_TYPE",
@@ -1572,33 +1625,33 @@
      "key": "",
      "desc": "BY_NAME, BY_ID or BY_NAME_AND_ID",
      "pii": false,
-     "evidence": "sql/1_setup.sql:163"
+     "evidence": "sql/1_setup.sql:171"
     }
    ],
    "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + all columns (SELECT DISTINCT)",
    "pk_status": "inferred",
-   "versioning": "RUN_ID; same delete-by-run as the other snapshot tables (DATA list, sql/1_setup.sql:251, sql/1_setup.sql:1457-1460)",
-   "retention": "DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:164, sql/1_setup.sql:202-203)",
+   "versioning": "RUN_ID; same delete-by-run as the other snapshot tables (DATA list, sql/1_setup.sql:263, sql/1_setup.sql:1516-1519)",
+   "retention": "DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:172, sql/1_setup.sql:213-214)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT dependencies()",
-    "sql/1_setup.sql:776-787 (P_SOURCE=SHOW or an error: UNAVAILABLE, no rows, run stays OK)"
+    "sql/1_setup.sql:816-827 (P_SOURCE=SHOW or an error: UNAVAILABLE, no rows, run stays OK)"
    ],
    "read_by": [
-    "access.py:645 snapshot() (OPTIONAL, access.py:84)",
-    "access.py:2139-2143 build() -> deps / dep_of (rows of objects not in the grants left out)",
-    "Direct mode: access.py:1795-1801 live() reads DEPS_SQL (access.py:1065-1069) into the same key"
+    "access.py:658 snapshot() (OPTIONAL, access.py:84)",
+    "access.py:2200-2204 build() -> deps / dep_of (rows of objects not in the grants left out)",
+    "Direct mode: access.py:1826-1832 live() reads DEPS_SQL (access.py:1093-1097) into the same key"
    ],
    "sources": [
-    "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES (sql/1_setup.sql:773)"
+    "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES (sql/1_setup.sql:798)"
    ],
-   "evidence": "sql/1_setup.sql:156-164"
+   "evidence": "sql/1_setup.sql:164-172"
   },
   {
    "name": "TBL_ACCESS_LINEAGE",
    "type": "table",
    "schema": "&DB.&SCHEMA (settings.local.sql)",
-   "grain": "one row per run x hop (OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW: access.LIN_KEY) with its latest LAST_USED (sql/1_setup.sql:1282, sql/1_setup.sql:1304)",
+   "grain": "one row per run x hop (OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW: access.LIN_KEY) with its latest LAST_USED (sql/1_setup.sql:1341, sql/1_setup.sql:1362)",
    "columns": [
     {
      "name": "RUN_ID",
@@ -1650,7 +1703,7 @@
      "type": "VARCHAR(10)",
      "nullable": true,
      "key": "",
-     "desc": "COPY (a write filled the column from the source column), READ (a query of only this object read the base column through it) or MOVE (a write read SOURCE_NAME and wrote OBJECT_NAME: an object copy hop; access.lineage_cols_sql access.py:1932-1934)",
+     "desc": "COPY (a write filled the column from the source column), READ (a query of only this object read the base column through it) or MOVE (a write read SOURCE_NAME and wrote OBJECT_NAME: an object copy hop; access.lineage_cols_sql access.py:1978-1982)",
      "pii": false,
      "evidence": "sql/1_setup.sql:152"
     },
@@ -1661,28 +1714,62 @@
      "key": "",
      "desc": "last query that made the hop",
      "pii": false,
-     "evidence": "sql/1_setup.sql:153"
+     "evidence": "sql/1_setup.sql:154"
     }
    ],
-   "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + LIN_KEY (access.py:1984, GROUP BY sql/1_setup.sql:1304)",
+   "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + LIN_KEY (access.py:2032, GROUP BY sql/1_setup.sql:1362)",
    "pk_status": "inferred",
-   "versioning": "RUN_ID; the last OK run's rows with LAST_USED in the window are kept and the days from the one before their newest read again, folded per hop with MAX(LAST_USED) (sql/1_setup.sql:1294-1304; Direct mode access.lineage_start / lineage_merge, access.py:1987-2007); delete-by-run as the other DATA tables (sql/1_setup.sql:251)",
-   "retention": "LINEAGE_DAYS = 365 days of ACCESS_HISTORY (sql/1_setup.sql:260, access.py:116); DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:154, sql/1_setup.sql:199-200)",
+   "versioning": "RUN_ID; the last OK run's rows with LAST_USED in the window are kept and the days from the one before their newest read again, folded per hop with MAX(LAST_USED) (sql/1_setup.sql:1352-1362; Direct mode access.lineage_start / lineage_merge, access.py:2036-2064); delete-by-run as the other DATA tables (sql/1_setup.sql:263)",
+   "retention": "LINEAGE_DAYS = 365 days of ACCESS_HISTORY (sql/1_setup.sql:272, access.py:117); DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:162, sql/1_setup.sql:207-208)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT column_lineage() (async, later())",
-    "sql/1_setup.sql:1285-1308",
-    "SELECT: lineage_cols_sql sql/1_setup.sql:1257-1282 (access.py:1909-1939 has an extra MOVE branch and filter; not verified)"
+    "sql/1_setup.sql:1343-1366",
+    "SELECT: lineage_cols_sql sql/1_setup.sql:1306-1341 (access.py:1952-1987 has an extra MOVE branch and filter; not verified)"
    ],
    "read_by": [
-    "access.py:645 snapshot() (HISTORY + OPTIONAL, access.py:83-84)",
-    "access.py:2147-2173 build() -> lin_in / lin_out (COPY / READ; INFORMATION_SCHEMA objects left out unless INFO_SCHEMA); MOVE rows -> moved_from / moved_to (older copies: older=True)",
-    "Direct mode: access.py:1480-1481, access.py:1768-1776 live()"
+    "access.py:658 snapshot() (HISTORY + OPTIONAL, access.py:83-84)",
+    "access.py:2208-2237 build() -> lin_in / lin_out (COPY / READ; INFORMATION_SCHEMA objects left out unless INFO_SCHEMA); MOVE rows -> moved_from / moved_to (older copies: older=True)",
+    "Direct mode: access.py:1513-1514, access.py:1801-1809 live()"
    ],
    "sources": [
-    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY: OBJECTS_MODIFIED columns' directSources (COPY), BASE_OBJECTS_ACCESSED of single-object reads (READ), OBJECTS_MODIFIED x DIRECT_OBJECTS_ACCESSED (MOVE, access.py only) (access.py:1909-1939, sql/1_setup.sql:1264-1277)"
+    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY: OBJECTS_MODIFIED columns' directSources (COPY), BASE_OBJECTS_ACCESSED of single-object reads (READ), OBJECTS_MODIFIED x DIRECT_OBJECTS_ACCESSED (MOVE, access.py only) (access.py:1952-1987, sql/1_setup.sql:1315-1330)"
    ],
-   "evidence": "sql/1_setup.sql:145-154"
+   "evidence": "sql/1_setup.sql:145-162"
+  },
+  {
+   "name": "TBL_ACCESS_COLUMN",
+   "type": "duckdb_table",
+   "schema": "schema(cache key) in .cache/access.duckdb (cache.py:214-216)",
+   "grain": "same as TBL_ACCESS_COLUMN; this read",
+   "columns": "cache.COLUMNS['COLUMN'] (access.py:110, cache.py:205)",
+   "pk": "none declared",
+   "versioning": "RUN_ID of this read; _PREV holds the prior run",
+   "partition": "one schema per cache key",
+   "written_by": [
+    "function:cache.py:sql_copy (cache.py:240-307)"
+   ],
+   "read_by": [
+    "the user with SQL; not the app"
+   ],
+   "evidence": "access.py:110"
+  },
+  {
+   "name": "TBL_ACCESS_COLUMN_PREV",
+   "type": "duckdb_table",
+   "schema": "schema(cache key) in .cache/access.duckdb (cache.py:214-216)",
+   "grain": "same as TBL_ACCESS_COLUMN; the read before",
+   "columns": "cache.COLUMNS['COLUMN'] (access.py:110, cache.py:205)",
+   "pk": "none declared",
+   "versioning": "the prior read",
+   "partition": "one schema per cache key",
+   "written_by": [
+    "function:cache.py:sql_copy (cache.py:240-307)"
+   ],
+   "read_by": [
+    "the user with SQL; not the app"
+   ],
+   "evidence": "access.py:110"
   },
   {
    "name": "TBL_ACCESS_DEPENDENCY",
@@ -1723,7 +1810,7 @@
    "type": "duckdb_table",
    "schema": "schema(cache key) in .cache/access.duckdb (cache.py:214-216)",
    "grain": "same as TBL_ACCESS_LINEAGE; this read",
-   "columns": "cache.COLUMNS['LINEAGE'] (access.py:110-111, cache.py:205)",
+   "columns": "cache.COLUMNS['LINEAGE'] (access.py:111-112, cache.py:205)",
    "pk": "none declared",
    "versioning": "RUN_ID of this read; _PREV holds the prior run",
    "partition": "one schema per cache key",
@@ -1733,14 +1820,14 @@
    "read_by": [
     "the user with SQL (README.md:241-269); not the app (cache.py:7-8)"
    ],
-   "evidence": "access.py:110-111"
+   "evidence": "access.py:111-112"
   },
   {
    "name": "TBL_ACCESS_LINEAGE_PREV",
    "type": "duckdb_table",
    "schema": "schema(cache key) in .cache/access.duckdb (cache.py:214-216)",
    "grain": "same as TBL_ACCESS_LINEAGE; the read before",
-   "columns": "cache.COLUMNS['LINEAGE'] (access.py:110-111, cache.py:205)",
+   "columns": "cache.COLUMNS['LINEAGE'] (access.py:111-112, cache.py:205)",
    "pk": "none declared",
    "versioning": "the read before this one (renamed at cache.py:280-282)",
    "partition": "one schema per cache key",
@@ -1750,7 +1837,7 @@
    "read_by": [
     "the user with SQL (README.md:241-269); not the app (cache.py:7-8)"
    ],
-   "evidence": "access.py:110-111"
+   "evidence": "access.py:111-112"
   }
  ],
  "relationships": [
@@ -1765,7 +1852,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USER_ROLE",
@@ -1778,7 +1865,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USER",
@@ -1791,7 +1878,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -1804,7 +1891,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_TAG",
@@ -1817,7 +1904,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -1830,7 +1917,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -1843,7 +1930,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -1856,7 +1943,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1372-1375 (one run id per CALL)"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1430-1433 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_FINDING",
@@ -1869,7 +1956,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1723-1725"
+   "evidence": "sql/1_setup.sql:1782-1784"
   },
   {
    "from": "TBL_ACCESS_USER_ROLE",
@@ -1882,7 +1969,7 @@
    ],
    "cardinality": "N:1 (user may lack a profile row)",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1491-1494; access.py:2122-2132"
+   "evidence": "sql/1_setup.sql:1550-1553; access.py:2181-2191"
   },
   {
    "from": "TBL_ACCESS_USER_ROLE",
@@ -1895,7 +1982,7 @@
    ],
    "cardinality": "N:M",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1489-1490, 1271-1275; access.py:2122-2124, 1888"
+   "evidence": "sql/1_setup.sql:1548-1549, 1271-1275; access.py:2181-2183, 1888"
   },
   {
    "from": "TBL_ACCESS_GRANT",
@@ -1908,7 +1995,7 @@
    ],
    "cardinality": "N:M (role hierarchy, GRANTED_ON in ROLE/DATABASE_ROLE, PRIVILEGE USAGE)",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1498-1502; access.py:2099-2103"
+   "evidence": "sql/1_setup.sql:1557-1561; access.py:2158-2162"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -1921,7 +2008,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:2129-2130"
+   "evidence": "access.py:2188-2189"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -1934,7 +2021,7 @@
    ],
    "cardinality": "N:M (KIND ROLE / SECONDARY ROLE)",
    "status": "inferred",
-   "evidence": "access.py:3637-3640"
+   "evidence": "access.py:3709-3712"
   },
   {
    "from": "TBL_ACCESS_TAG",
@@ -1947,7 +2034,7 @@
    ],
    "cardinality": "N:M (also exact match on the object's DB / DB.SCHEMA from split_name for inherited tags)",
    "status": "logical",
-   "evidence": "access.py:3670-3686"
+   "evidence": "access.py:3742-3758"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -1960,7 +2047,7 @@
    ],
    "cardinality": "N:M",
    "status": "logical",
-   "evidence": "access.py:3746-3761"
+   "evidence": "access.py:3818-3833"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -1973,7 +2060,7 @@
    ],
    "cardinality": "N:M (tag-based policy, OBJECT_NAME empty, case-insensitive)",
    "status": "logical",
-   "evidence": "access.py:3741, 3423"
+   "evidence": "access.py:3813, 3423"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -1986,7 +2073,7 @@
    ],
    "cardinality": "1:N",
    "status": "logical",
-   "evidence": "access.py:2137, 7567-7584"
+   "evidence": "access.py:2196, 7567-7584"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -1999,7 +2086,7 @@
    ],
    "cardinality": "N:1 (sensitive source table, rule 22)",
    "status": "logical",
-   "evidence": "access.py:8553-8570"
+   "evidence": "access.py:8758-8775"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2012,7 +2099,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:2144-2146"
+   "evidence": "access.py:2205-2207"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2025,7 +2112,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:7690-7694"
+   "evidence": "access.py:7895-7899"
   },
   {
    "from": "TBL_ACCESS_FINDING",
@@ -2038,7 +2125,7 @@
    ],
    "cardinality": "N:1 when KIND = user; else a role or object",
    "status": "inferred",
-   "evidence": "sql/1_setup.sql:211-212"
+   "evidence": "sql/1_setup.sql:222-223"
   },
   {
    "from": "COPIES",
@@ -2064,7 +2151,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:645 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1248-1249"
+   "evidence": "access.py:658 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1297-1298"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2077,7 +2164,7 @@
    ],
    "cardinality": "N:1",
    "status": "inferred",
-   "evidence": "access.py:8643 (u in profile)"
+   "evidence": "access.py:8851 (u in profile)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2090,7 +2177,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:8643 (o in kinds), access.py:6935-6953"
+   "evidence": "access.py:8851 (o in kinds), access.py:7031-7049"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2103,7 +2190,7 @@
    ],
    "cardinality": "N:M",
    "status": "inferred",
-   "evidence": "access.py:8644-8645 (data_use(role) walks the role grants)"
+   "evidence": "access.py:8852-8853 (data_use(role) walks the role grants)"
   },
   {
    "from": "TBL_ACCESS_APP",
@@ -2116,7 +2203,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1117 (written with the run id)"
+   "evidence": "sql/1_setup.sql:1157 (written with the run id)"
   },
   {
    "from": "TBL_ACCESS_APP",
@@ -2129,7 +2216,7 @@
    ],
    "cardinality": "1:N",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1114-1115 (apps = OBJECT_NAME of GRANTED_ON = 'STREAMLIT')"
+   "evidence": "sql/1_setup.sql:1154-1155 (apps = OBJECT_NAME of GRANTED_ON = 'STREAMLIT')"
   },
   {
    "from": "TBL_ACCESS_DEPENDENCY",
@@ -2142,7 +2229,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:782-783 (written with the run id); access.py:645 (read by run)"
+   "evidence": "sql/1_setup.sql:822-823 (written with the run id); access.py:658 (read by run)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2155,7 +2242,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1301-1302 (written with the run id); access.py:645 (read by run)"
+   "evidence": "sql/1_setup.sql:1359-1360 (written with the run id); access.py:658 (read by run)"
   },
   {
    "from": "TBL_ACCESS_DEPENDENCY",
@@ -2168,7 +2255,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:2139-2143 (a row counts only when OBJECT_NAME is a known object, kinds from the grants)"
+   "evidence": "access.py:2200-2204 (a row counts only when OBJECT_NAME is a known object, kinds from the grants)"
   },
   {
    "from": "TBL_ACCESS_DEPENDENCY",
@@ -2181,7 +2268,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:7056-7067 (bases() walks deps level by level: a view on a view on a table)"
+   "evidence": "access.py:7154-7164 (bases() walks deps level by level: a view on a view on a table)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2196,7 +2283,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:7265-7292 (column_lineage() follows hops to both ends); access.py:7231-7252 (maybe_sens)"
+   "evidence": "access.py:7445-7497 (column_lineage() follows hops to both ends); access.py:7411-7432 (maybe_sens)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2211,7 +2298,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:7260-7262 (sens_col: a column is sensitive when its object / column is tagged); access.py:7255-7257 (sens_mark)"
+   "evidence": "access.py:7440-7442 (sens_col: a column is sensitive when its object / column is tagged); access.py:7435-7437 (sens_mark)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2224,7 +2311,33 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:2160-2168 (MOVE rows -> moved_from / moved_to, the copy hops of lineage_tree)"
+   "evidence": "access.py:2221-2231 (MOVE rows -> moved_from / moved_to, the copy hops of lineage_tree)"
+  },
+  {
+   "from": "TBL_ACCESS_COLUMN",
+   "from_cols": [
+    "RUN_ID"
+   ],
+   "to": "TBL_ACCESS_RUN",
+   "to_cols": [
+    "RUN_ID"
+   ],
+   "cardinality": "N:1",
+   "status": "logical",
+   "evidence": "sql/1_setup.sql:808-809 (written with the run id); access.py:658 (read by run)"
+  },
+  {
+   "from": "TBL_ACCESS_COLUMN",
+   "from_cols": [
+    "OBJECT_NAME"
+   ],
+   "to": "TBL_ACCESS_GRANT",
+   "to_cols": [
+    "OBJECT_NAME"
+   ],
+   "cardinality": "N:1",
+   "status": "inferred",
+   "evidence": "access.py:2198-2199 (cols_of keyed by object name, looked up by the picked objects)"
   }
  ],
  "views": [
@@ -2239,7 +2352,7 @@
    ],
    "filter": "last OK run (MAX_BY FINISHED_AT); role links USAGE on ROLE/DATABASE_ROLE minus admin grantees; simple paths, 50 hops",
    "grain": "one row per path x privilege reached (PRIVILEGE, GRANTED_ON, DATABASE_NAME, SCHEMA_NAME, OBJECT_NAME, DEPTH, PATH, HOLDER)",
-   "evidence": "sql/1_setup.sql:1479-1537"
+   "evidence": "sql/1_setup.sql:1538-1596"
   },
   {
    "name": "TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)",
@@ -2252,7 +2365,7 @@
    ],
    "filter": "last OK run; grants on the object (PRIVILEGE NULL = any); walk up role links; every user holds PUBLIC",
    "grain": "one row per grantee (role or user) x path (GRANTEE, GRANTEE_KIND, PRIVILEGE, DEPTH, PATH)",
-   "evidence": "sql/1_setup.sql:1540-1583"
+   "evidence": "sql/1_setup.sql:1599-1642"
   },
   {
    "name": "TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)",
@@ -2262,7 +2375,7 @@
    ],
    "filter": "OBJECT_NAME match and PRIVILEGE or OWNERSHIP",
    "grain": "one row per path (PATH, HOPS, HOLDER, VIA_OWNERSHIP); no rows = no",
-   "evidence": "sql/1_setup.sql:1586-1670"
+   "evidence": "sql/1_setup.sql:1645-1729"
   },
   {
    "name": "snapshot dict (in memory)",
@@ -2272,9 +2385,9 @@
     "live sources (live / mine)",
     "fake()"
    ],
-   "filter": "RUN_ID = last OK run (access.py:615-645)",
+   "filter": "RUN_ID = last OK run (access.py:628-658)",
    "grain": "key per table: list of row dicts; run = one TBL_ACCESS_RUN row",
-   "evidence": "access.py:609-673 (snapshot), 1222-1656 (live), 815-973 (mine), 218-440 (fake)"
+   "evidence": "access.py:622-686 (snapshot), 1222-1656 (live), 815-973 (mine), 218-440 (fake)"
   },
   {
    "name": "TBL_ACCESS_*_PREV (DuckDB)",

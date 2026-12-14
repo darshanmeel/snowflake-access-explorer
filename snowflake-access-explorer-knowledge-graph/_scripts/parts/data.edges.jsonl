@@ -6,11 +6,11 @@
 {"from": "table:TBL_ACCESS_RUN", "to": "column:TBL_ACCESS_RUN.SOURCES", "type": "contains", "evidence": "sql/1_setup.sql:18", "status": "verified"}
 {"from": "table:TBL_ACCESS_RUN", "to": "column:TBL_ACCESS_RUN.ROW_COUNTS", "type": "contains", "evidence": "sql/1_setup.sql:19", "status": "verified"}
 {"from": "table:TBL_ACCESS_RUN", "to": "column:TBL_ACCESS_RUN.NOTES", "type": "contains", "evidence": "sql/1_setup.sql:20", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "sql/1_setup.sql:1375", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "access.py:611-614", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "sql/1_setup.sql:1433", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "access.py:624-627", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_GRANT", "type": "contains", "evidence": "sql/1_setup.sql:24", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:25", "status": "verified"}
-{"from": "column:TBL_ACCESS_GRANT.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_GRANT.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "contains", "evidence": "sql/1_setup.sql:26", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.PRIVILEGE", "type": "contains", "evidence": "sql/1_setup.sql:27", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.GRANTED_ON", "type": "contains", "evidence": "sql/1_setup.sql:28", "status": "verified"}
@@ -18,38 +18,38 @@
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.IS_FUTURE", "type": "contains", "evidence": "sql/1_setup.sql:30", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.GRANT_OPTION", "type": "contains", "evidence": "sql/1_setup.sql:31", "status": "verified"}
 {"from": "table:TBL_ACCESS_GRANT", "to": "column:TBL_ACCESS_GRANT.GRANTED_BY", "type": "contains", "evidence": "sql/1_setup.sql:32", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:440-448", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:au:GRANTS_TO_ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:447", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "sql/1_setup.sql:448", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:460", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW ROLES", "type": "reads", "evidence": "sql/1_setup.sql:461", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:466", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "sql/1_setup.sql:465", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW DATABASES", "type": "derived_from", "evidence": "sql/1_setup.sql:475", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW DATABASES", "type": "reads", "evidence": "sql/1_setup.sql:477", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW DATABASE ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:490", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW DATABASE ROLES", "type": "reads", "evidence": "sql/1_setup.sql:481", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:492", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "sql/1_setup.sql:483", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW SCHEMAS", "type": "derived_from", "evidence": "sql/1_setup.sql:518", "status": "verified"}
-{"from": "function:sql/1_setup.sql:future", "to": "external_system:show:SHOW SCHEMAS", "type": "reads", "evidence": "sql/1_setup.sql:518", "status": "verified"}
-{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "derived_from", "evidence": "sql/1_setup.sql:524", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:460-468", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:au:GRANTS_TO_ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:467", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "sql/1_setup.sql:468", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:480", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW ROLES", "type": "reads", "evidence": "sql/1_setup.sql:481", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:486", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "sql/1_setup.sql:485", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW DATABASES", "type": "derived_from", "evidence": "sql/1_setup.sql:495", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW DATABASES", "type": "reads", "evidence": "sql/1_setup.sql:497", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW DATABASE ROLES", "type": "derived_from", "evidence": "sql/1_setup.sql:510", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW DATABASE ROLES", "type": "reads", "evidence": "sql/1_setup.sql:501", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:512", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "sql/1_setup.sql:503", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW SCHEMAS", "type": "derived_from", "evidence": "sql/1_setup.sql:538", "status": "verified"}
+{"from": "function:sql/1_setup.sql:future", "to": "external_system:show:SHOW SCHEMAS", "type": "reads", "evidence": "sql/1_setup.sql:538", "status": "verified"}
+{"from": "table:TBL_ACCESS_GRANT", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "derived_from", "evidence": "sql/1_setup.sql:544", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_USER_ROLE", "type": "contains", "evidence": "sql/1_setup.sql:36", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER_ROLE", "to": "column:TBL_ACCESS_USER_ROLE.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:37", "status": "verified"}
-{"from": "column:TBL_ACCESS_USER_ROLE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_USER_ROLE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER_ROLE", "to": "column:TBL_ACCESS_USER_ROLE.USER_NAME", "type": "contains", "evidence": "sql/1_setup.sql:38", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER_ROLE", "to": "column:TBL_ACCESS_USER_ROLE.ROLE_NAME", "type": "contains", "evidence": "sql/1_setup.sql:39", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER_ROLE", "to": "column:TBL_ACCESS_USER_ROLE.GRANTED_BY", "type": "contains", "evidence": "sql/1_setup.sql:40", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "table:TBL_ACCESS_USER_ROLE", "type": "writes", "evidence": "sql/1_setup.sql:449-450", "status": "verified"}
-{"from": "table:TBL_ACCESS_USER_ROLE", "to": "external_system:au:GRANTS_TO_USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:449", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "sql/1_setup.sql:450", "status": "verified"}
-{"from": "table:TBL_ACCESS_USER_ROLE", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:467", "status": "verified"}
-{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "reads", "evidence": "sql/1_setup.sql:465", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "table:TBL_ACCESS_USER_ROLE", "type": "writes", "evidence": "sql/1_setup.sql:469-470", "status": "verified"}
+{"from": "table:TBL_ACCESS_USER_ROLE", "to": "external_system:au:GRANTS_TO_USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:469", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "sql/1_setup.sql:470", "status": "verified"}
+{"from": "table:TBL_ACCESS_USER_ROLE", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "derived_from", "evidence": "sql/1_setup.sql:487", "status": "verified"}
+{"from": "function:sql/1_setup.sql:grants", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "reads", "evidence": "sql/1_setup.sql:485", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_USER", "type": "contains", "evidence": "sql/1_setup.sql:44", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:45", "status": "verified"}
-{"from": "column:TBL_ACCESS_USER.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_USER.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "contains", "evidence": "sql/1_setup.sql:46", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.TYPE", "type": "contains", "evidence": "sql/1_setup.sql:47", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.DISABLED", "type": "contains", "evidence": "sql/1_setup.sql:48", "status": "verified"}
@@ -58,46 +58,46 @@
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.DEFAULT_WAREHOUSE", "type": "contains", "evidence": "sql/1_setup.sql:51", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.DEFAULT_NAMESPACE", "type": "contains", "evidence": "sql/1_setup.sql:52", "status": "verified"}
 {"from": "table:TBL_ACCESS_USER", "to": "column:TBL_ACCESS_USER.LAST_SUCCESS_LOGIN", "type": "contains", "evidence": "sql/1_setup.sql:53", "status": "verified"}
-{"from": "function:sql/1_setup.sql:users", "to": "table:TBL_ACCESS_USER", "type": "writes", "evidence": "sql/1_setup.sql:559-562", "status": "verified"}
-{"from": "table:TBL_ACCESS_USER", "to": "external_system:au:USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:561", "status": "verified"}
-{"from": "function:sql/1_setup.sql:users", "to": "external_system:au:USERS", "type": "reads", "evidence": "sql/1_setup.sql:562", "status": "verified"}
-{"from": "table:TBL_ACCESS_USER", "to": "external_system:show:SHOW USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:575", "status": "verified"}
-{"from": "function:sql/1_setup.sql:users", "to": "external_system:show:SHOW USERS", "type": "reads", "evidence": "sql/1_setup.sql:570", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:users", "to": "table:TBL_ACCESS_USER", "type": "writes", "evidence": "sql/1_setup.sql:579-582", "status": "verified"}
+{"from": "table:TBL_ACCESS_USER", "to": "external_system:au:USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:581", "status": "verified"}
+{"from": "function:sql/1_setup.sql:users", "to": "external_system:au:USERS", "type": "reads", "evidence": "sql/1_setup.sql:582", "status": "verified"}
+{"from": "table:TBL_ACCESS_USER", "to": "external_system:show:SHOW USERS", "type": "derived_from", "evidence": "sql/1_setup.sql:595", "status": "verified"}
+{"from": "function:sql/1_setup.sql:users", "to": "external_system:show:SHOW USERS", "type": "reads", "evidence": "sql/1_setup.sql:590", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_USAGE", "type": "contains", "evidence": "sql/1_setup.sql:57", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:58", "status": "verified"}
-{"from": "column:TBL_ACCESS_USAGE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_USAGE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.USER_NAME", "type": "contains", "evidence": "sql/1_setup.sql:59", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.KIND", "type": "contains", "evidence": "sql/1_setup.sql:60", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.NAME", "type": "contains", "evidence": "sql/1_setup.sql:61", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.QUERIES", "type": "contains", "evidence": "sql/1_setup.sql:62", "status": "verified"}
 {"from": "table:TBL_ACCESS_USAGE", "to": "column:TBL_ACCESS_USAGE.LAST_USED", "type": "contains", "evidence": "sql/1_setup.sql:63", "status": "verified"}
-{"from": "function:sql/1_setup.sql:usage", "to": "table:TBL_ACCESS_USAGE", "type": "writes", "evidence": "sql/1_setup.sql:585-597", "status": "verified"}
-{"from": "table:TBL_ACCESS_USAGE", "to": "external_system:au:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:602", "status": "verified"}
-{"from": "function:sql/1_setup.sql:usage", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:601", "status": "verified"}
-{"from": "table:TBL_ACCESS_USAGE", "to": "external_system:is:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:604", "status": "verified"}
-{"from": "function:sql/1_setup.sql:usage", "to": "external_system:is:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:608", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USAGE", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:usage", "to": "table:TBL_ACCESS_USAGE", "type": "writes", "evidence": "sql/1_setup.sql:605-617", "status": "verified"}
+{"from": "table:TBL_ACCESS_USAGE", "to": "external_system:au:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:622", "status": "verified"}
+{"from": "function:sql/1_setup.sql:usage", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:621", "status": "verified"}
+{"from": "table:TBL_ACCESS_USAGE", "to": "external_system:is:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:624", "status": "verified"}
+{"from": "function:sql/1_setup.sql:usage", "to": "external_system:is:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:628", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_USAGE", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_TAG", "type": "contains", "evidence": "sql/1_setup.sql:67", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:68", "status": "verified"}
-{"from": "column:TBL_ACCESS_TAG.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_TAG.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:69", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.DOMAIN", "type": "contains", "evidence": "sql/1_setup.sql:70", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.COLUMN_NAME", "type": "contains", "evidence": "sql/1_setup.sql:71", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.TAG_NAME", "type": "contains", "evidence": "sql/1_setup.sql:72", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.TAG_VALUE", "type": "contains", "evidence": "sql/1_setup.sql:73", "status": "verified"}
 {"from": "table:TBL_ACCESS_TAG", "to": "column:TBL_ACCESS_TAG.APPLY_METHOD", "type": "contains", "evidence": "sql/1_setup.sql:74", "status": "verified"}
-{"from": "function:sql/1_setup.sql:tags", "to": "table:TBL_ACCESS_TAG", "type": "writes", "evidence": "sql/1_setup.sql:648-655", "status": "verified"}
-{"from": "table:TBL_ACCESS_TAG", "to": "external_system:au:TAG_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:654", "status": "verified"}
-{"from": "function:sql/1_setup.sql:tags", "to": "external_system:au:TAG_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:654", "status": "verified"}
-{"from": "table:TBL_ACCESS_TAG", "to": "external_system:is:TAG_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:668", "status": "verified"}
-{"from": "function:sql/1_setup.sql:tags", "to": "external_system:is:TAG_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:660", "status": "verified"}
-{"from": "table:TBL_ACCESS_TAG", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "derived_from", "evidence": "sql/1_setup.sql:673", "status": "verified"}
-{"from": "function:sql/1_setup.sql:tags", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "reads", "evidence": "sql/1_setup.sql:662", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_TAG", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:tags", "to": "table:TBL_ACCESS_TAG", "type": "writes", "evidence": "sql/1_setup.sql:668-675", "status": "verified"}
+{"from": "table:TBL_ACCESS_TAG", "to": "external_system:au:TAG_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:674", "status": "verified"}
+{"from": "function:sql/1_setup.sql:tags", "to": "external_system:au:TAG_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:674", "status": "verified"}
+{"from": "table:TBL_ACCESS_TAG", "to": "external_system:is:TAG_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:688", "status": "verified"}
+{"from": "function:sql/1_setup.sql:tags", "to": "external_system:is:TAG_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:680", "status": "verified"}
+{"from": "table:TBL_ACCESS_TAG", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "derived_from", "evidence": "sql/1_setup.sql:693", "status": "verified"}
+{"from": "function:sql/1_setup.sql:tags", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "reads", "evidence": "sql/1_setup.sql:682", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_TAG", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_POLICY", "type": "contains", "evidence": "sql/1_setup.sql:78", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:79", "status": "verified"}
-{"from": "column:TBL_ACCESS_POLICY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_POLICY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.POLICY_NAME", "type": "contains", "evidence": "sql/1_setup.sql:80", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.POLICY_KIND", "type": "contains", "evidence": "sql/1_setup.sql:81", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:82", "status": "verified"}
@@ -105,154 +105,154 @@
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.ARG_COLUMNS", "type": "contains", "evidence": "sql/1_setup.sql:84", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.TAG_NAME", "type": "contains", "evidence": "sql/1_setup.sql:85", "status": "verified"}
 {"from": "table:TBL_ACCESS_POLICY", "to": "column:TBL_ACCESS_POLICY.POLICY_BODY", "type": "contains", "evidence": "sql/1_setup.sql:86", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "table:TBL_ACCESS_POLICY", "type": "writes", "evidence": "sql/1_setup.sql:698-709", "status": "verified"}
-{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:POLICY_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:706", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:POLICY_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:706", "status": "verified"}
-{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:MASKING_POLICIES", "type": "derived_from", "evidence": "sql/1_setup.sql:707", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:MASKING_POLICIES", "type": "reads", "evidence": "sql/1_setup.sql:707", "status": "verified"}
-{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "derived_from", "evidence": "sql/1_setup.sql:708", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "reads", "evidence": "sql/1_setup.sql:708", "status": "verified"}
-{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:is:POLICY_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:728", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "external_system:is:POLICY_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:713", "status": "verified"}
-{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:show:DESCRIBE POLICY", "type": "derived_from", "evidence": "sql/1_setup.sql:734", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "external_system:show:DESCRIBE POLICY", "type": "reads", "evidence": "sql/1_setup.sql:723", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_POLICY", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "table:TBL_ACCESS_POLICY", "type": "writes", "evidence": "sql/1_setup.sql:718-729", "status": "verified"}
+{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:POLICY_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:726", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:POLICY_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:726", "status": "verified"}
+{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:MASKING_POLICIES", "type": "derived_from", "evidence": "sql/1_setup.sql:727", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:MASKING_POLICIES", "type": "reads", "evidence": "sql/1_setup.sql:727", "status": "verified"}
+{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "derived_from", "evidence": "sql/1_setup.sql:728", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "reads", "evidence": "sql/1_setup.sql:728", "status": "verified"}
+{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:is:POLICY_REFERENCES", "type": "derived_from", "evidence": "sql/1_setup.sql:748", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "external_system:is:POLICY_REFERENCES", "type": "reads", "evidence": "sql/1_setup.sql:733", "status": "verified"}
+{"from": "table:TBL_ACCESS_POLICY", "to": "external_system:show:DESCRIBE POLICY", "type": "derived_from", "evidence": "sql/1_setup.sql:754", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "external_system:show:DESCRIBE POLICY", "type": "reads", "evidence": "sql/1_setup.sql:743", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_POLICY", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_STREAM", "type": "contains", "evidence": "sql/1_setup.sql:90", "status": "verified"}
 {"from": "table:TBL_ACCESS_STREAM", "to": "column:TBL_ACCESS_STREAM.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:91", "status": "verified"}
-{"from": "column:TBL_ACCESS_STREAM.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_STREAM.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_STREAM", "to": "column:TBL_ACCESS_STREAM.STREAM_NAME", "type": "contains", "evidence": "sql/1_setup.sql:92", "status": "verified"}
 {"from": "table:TBL_ACCESS_STREAM", "to": "column:TBL_ACCESS_STREAM.SOURCE_NAME", "type": "contains", "evidence": "sql/1_setup.sql:93", "status": "verified"}
 {"from": "table:TBL_ACCESS_STREAM", "to": "column:TBL_ACCESS_STREAM.SOURCE_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:94", "status": "verified"}
-{"from": "function:sql/1_setup.sql:streams", "to": "table:TBL_ACCESS_STREAM", "type": "writes", "evidence": "sql/1_setup.sql:750-758", "status": "verified"}
-{"from": "table:TBL_ACCESS_STREAM", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "derived_from", "evidence": "sql/1_setup.sql:751", "status": "verified"}
-{"from": "function:sql/1_setup.sql:streams", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "reads", "evidence": "sql/1_setup.sql:751", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_STREAM", "type": "reads", "evidence": "access.py:644", "status": "verified"}
+{"from": "function:sql/1_setup.sql:streams", "to": "table:TBL_ACCESS_STREAM", "type": "writes", "evidence": "sql/1_setup.sql:771-777", "status": "verified"}
+{"from": "table:TBL_ACCESS_STREAM", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "derived_from", "evidence": "sql/1_setup.sql:771", "status": "verified"}
+{"from": "function:sql/1_setup.sql:streams", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "reads", "evidence": "sql/1_setup.sql:771", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_STREAM", "type": "reads", "evidence": "access.py:657", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "contains", "evidence": "sql/1_setup.sql:98", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:99", "status": "verified"}
-{"from": "column:TBL_ACCESS_OBJECT_USE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:644", "status": "verified"}
+{"from": "column:TBL_ACCESS_OBJECT_USE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:657", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.USER_NAME", "type": "contains", "evidence": "sql/1_setup.sql:100", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:101", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.WEEK", "type": "contains", "evidence": "sql/1_setup.sql:102", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.ACTION", "type": "contains", "evidence": "sql/1_setup.sql:103", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.QUERIES", "type": "contains", "evidence": "sql/1_setup.sql:104", "status": "verified"}
 {"from": "table:TBL_ACCESS_OBJECT_USE", "to": "column:TBL_ACCESS_OBJECT_USE.LAST_USED", "type": "contains", "evidence": "sql/1_setup.sql:105", "status": "verified"}
-{"from": "function:sql/1_setup.sql:object_use", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "writes", "evidence": "sql/1_setup.sql:1164-1169", "status": "verified"}
-{"from": "table:TBL_ACCESS_OBJECT_USE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1130-1131", "status": "verified"}
-{"from": "function:sql/1_setup.sql:object_use", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1169", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "reads", "evidence": "access.py:644", "status": "verified"}
-{"from": "model:data", "to": "table:TBL_ACCESS_FINDING", "type": "contains", "evidence": "sql/1_setup.sql:206", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:207", "status": "verified"}
-{"from": "column:TBL_ACCESS_FINDING.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1723-1725", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.RULE_NUM", "type": "contains", "evidence": "sql/1_setup.sql:208", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.TITLE", "type": "contains", "evidence": "sql/1_setup.sql:209", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.SEVERITY", "type": "contains", "evidence": "sql/1_setup.sql:210", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.GRANTEE", "type": "contains", "evidence": "sql/1_setup.sql:211", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.KIND", "type": "contains", "evidence": "sql/1_setup.sql:212", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.DETAIL", "type": "contains", "evidence": "sql/1_setup.sql:213", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.PATH", "type": "contains", "evidence": "sql/1_setup.sql:214", "status": "verified"}
-{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.CREATED_AT", "type": "contains", "evidence": "sql/1_setup.sql:215", "status": "verified"}
-{"from": "column:TBL_ACCESS_USER_ROLE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "sql/1_setup.sql:1491-1494; access.py:2122-2132", "status": "verified"}
-{"from": "column:TBL_ACCESS_USER_ROLE.ROLE_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "sql/1_setup.sql:1489-1490, 1271-1278; access.py:2122-2124, 1888", "status": "verified"}
-{"from": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "sql/1_setup.sql:1498-1502; access.py:2099-2103", "status": "verified"}
-{"from": "column:TBL_ACCESS_USAGE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:2129-2130", "status": "verified"}
-{"from": "column:TBL_ACCESS_USAGE.NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "access.py:3637-3640", "status": "inferred"}
-{"from": "column:TBL_ACCESS_TAG.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:3670-3686", "status": "verified"}
-{"from": "column:TBL_ACCESS_POLICY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:3746-3760", "status": "verified"}
-{"from": "column:TBL_ACCESS_POLICY.TAG_NAME", "to": "column:TBL_ACCESS_TAG.TAG_NAME", "type": "fk", "evidence": "access.py:3761-3761", "status": "verified"}
-{"from": "column:TBL_ACCESS_STREAM.STREAM_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:8560", "status": "verified"}
-{"from": "column:TBL_ACCESS_STREAM.SOURCE_NAME", "to": "column:TBL_ACCESS_TAG.OBJECT_NAME", "type": "fk", "evidence": "access.py:8556-8557", "status": "verified"}
-{"from": "column:TBL_ACCESS_OBJECT_USE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:2144-2145", "status": "verified"}
-{"from": "column:TBL_ACCESS_OBJECT_USE.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:7563-7567", "status": "inferred"}
-{"from": "column:TBL_ACCESS_FINDING.GRANTEE", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "sql/1_setup.sql:211-212", "status": "inferred"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:run", "type": "contains", "evidence": "sql/1_setup.sql:1368", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:grants", "type": "contains", "evidence": "sql/1_setup.sql:431", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:future", "type": "contains", "evidence": "sql/1_setup.sql:507", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:users", "type": "contains", "evidence": "sql/1_setup.sql:554", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:usage", "type": "contains", "evidence": "sql/1_setup.sql:581", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:tags", "type": "contains", "evidence": "sql/1_setup.sql:639", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:policies", "type": "contains", "evidence": "sql/1_setup.sql:689", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:streams", "type": "contains", "evidence": "sql/1_setup.sql:746", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:object_use", "type": "contains", "evidence": "sql/1_setup.sql:1149", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:data_objects", "type": "contains", "evidence": "sql/1_setup.sql:615", "status": "verified"}
-{"from": "function:sql/1_setup.sql:future", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:545", "status": "verified"}
-{"from": "function:sql/1_setup.sql:future", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "reads", "evidence": "sql/1_setup.sql:524", "status": "verified"}
-{"from": "function:sql/1_setup.sql:data_objects", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:617-619", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "sql/1_setup.sql:1375", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:grants", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:future", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:users", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:usage", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:tags", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:policies", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:streams", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:object_use", "type": "calls", "evidence": "sql/1_setup.sql:1403-1426", "status": "verified"}
-{"from": "function:sql/1_setup.sql:tags", "to": "function:sql/1_setup.sql:data_objects", "type": "calls", "evidence": "sql/1_setup.sql:657", "status": "verified"}
-{"from": "function:sql/1_setup.sql:policies", "to": "function:sql/1_setup.sql:data_objects", "type": "calls", "evidence": "sql/1_setup.sql:711", "status": "verified"}
-{"from": "procedure:SP_ACCESS_FINDINGS", "to": "table:TBL_ACCESS_FINDING", "type": "writes", "evidence": "sql/1_setup.sql:1729-1733", "status": "verified"}
-{"from": "procedure:SP_ACCESS_FINDINGS", "to": "function:access.py:snapshot", "type": "calls", "evidence": "sql/1_setup.sql:1720", "status": "verified"}
-{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1478-1537", "status": "verified"}
-{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "sql/1_setup.sql:1478-1537", "status": "verified"}
-{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "sql/1_setup.sql:1478-1537", "status": "verified"}
-{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1478-1537", "status": "verified"}
-{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1539-1583", "status": "verified"}
-{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "sql/1_setup.sql:1539-1583", "status": "verified"}
-{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "sql/1_setup.sql:1539-1583", "status": "verified"}
-{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1539-1583", "status": "verified"}
-{"from": "udtf:TF_CAN", "to": "udtf:TF_ACCESS_OF", "type": "calls", "evidence": "sql/1_setup.sql:1591", "status": "verified"}
-{"from": "external_system:au:GRANTS_TO_ROLES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:447", "status": "verified"}
-{"from": "external_system:au:GRANTS_TO_USERS", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:449", "status": "verified"}
-{"from": "external_system:au:USERS", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:561", "status": "verified"}
-{"from": "external_system:au:QUERY_HISTORY", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:602", "status": "verified"}
-{"from": "external_system:au:TAG_REFERENCES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:654", "status": "verified"}
-{"from": "external_system:au:POLICY_REFERENCES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:706", "status": "verified"}
-{"from": "external_system:au:MASKING_POLICIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:707", "status": "verified"}
-{"from": "external_system:au:ROW_ACCESS_POLICIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:708", "status": "verified"}
-{"from": "external_system:au:ACCESS_HISTORY", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:1130", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:673", "status": "verified"}
-{"from": "function:access.py:live", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1826", "status": "verified"}
-{"from": "function:access.py:mine", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1045-1047", "status": "verified"}
-{"from": "function:access.py:fake", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:461-462", "status": "verified"}
-{"from": "function:access.py:fake_previous", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:605", "status": "verified"}
-{"from": "function:access.py:only", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:2030-2031", "status": "verified"}
-{"from": "function:access.py:build", "to": "data_structure:snapshot_dict", "type": "reads", "evidence": "access.py:2095-2145", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "config:access.py:TABLES", "type": "depends_on", "evidence": "access.py:644-645", "status": "verified"}
-{"from": "function:access.py:live", "to": "function:access.py:use_sql", "type": "calls", "evidence": "access.py:1475", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access.py:1437", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access.py:1439", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW ROLES", "type": "reads", "evidence": "access.py:1538", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "access.py:1542", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "reads", "evidence": "access.py:1542", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW DATABASES", "type": "reads", "evidence": "access.py:1556", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW DATABASE ROLES", "type": "reads", "evidence": "access.py:1560", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "access.py:1567", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW SCHEMAS", "type": "reads", "evidence": "access.py:1583", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "reads", "evidence": "access.py:1589", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:USERS", "type": "reads", "evidence": "access.py:1446", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW USERS", "type": "reads", "evidence": "access.py:1626", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "access.py:1449", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:is:QUERY_HISTORY", "type": "reads", "evidence": "access.py:1451", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:TAG_REFERENCES", "type": "reads", "evidence": "access.py:1458", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:is:TAG_REFERENCES", "type": "reads", "evidence": "access.py:1673", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "reads", "evidence": "access.py:1676", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:POLICY_REFERENCES", "type": "reads", "evidence": "access.py:1467", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:MASKING_POLICIES", "type": "reads", "evidence": "access.py:1468", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "reads", "evidence": "access.py:1469", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:is:POLICY_REFERENCES", "type": "reads", "evidence": "access.py:1710", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:DESCRIBE POLICY", "type": "reads", "evidence": "access.py:1721", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "reads", "evidence": "access.py:1782", "status": "verified"}
-{"from": "function:access.py:use_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:1837", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:show:CURRENT_AVAILABLE_ROLES", "type": "reads", "evidence": "access.py:890", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "access.py:925", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "access.py:955", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:is:APPLICABLE_ROLES", "type": "reads", "evidence": "access.py:996", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO USER", "type": "reads", "evidence": "access.py:926", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:show:DESC USER", "type": "reads", "evidence": "access.py:926", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "access.py:927", "status": "verified"}
-{"from": "function:access.py:mine", "to": "external_system:is:QUERY_HISTORY_BY_USER", "type": "reads", "evidence": "access.py:1035", "status": "verified"}
-{"from": "function:server.py:read_shared", "to": "function:access.py:fake", "type": "calls", "evidence": "server.py:168", "status": "verified"}
-{"from": "function:server.py:read_shared", "to": "function:access.py:live", "type": "calls", "evidence": "server.py:176", "status": "verified"}
-{"from": "function:server.py:read_shared", "to": "function:access.py:snapshot", "type": "calls", "evidence": "server.py:178", "status": "verified"}
-{"from": "function:server.py:reload", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "triggers", "evidence": "server.py:4652", "status": "inferred"}
+{"from": "function:sql/1_setup.sql:object_use", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "writes", "evidence": "sql/1_setup.sql:1204-1209", "status": "verified"}
+{"from": "table:TBL_ACCESS_OBJECT_USE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1170-1171", "status": "verified"}
+{"from": "function:sql/1_setup.sql:object_use", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1209", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "reads", "evidence": "access.py:657", "status": "verified"}
+{"from": "model:data", "to": "table:TBL_ACCESS_FINDING", "type": "contains", "evidence": "sql/1_setup.sql:217", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:218", "status": "verified"}
+{"from": "column:TBL_ACCESS_FINDING.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1782-1784", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.RULE_NUM", "type": "contains", "evidence": "sql/1_setup.sql:219", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.TITLE", "type": "contains", "evidence": "sql/1_setup.sql:220", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.SEVERITY", "type": "contains", "evidence": "sql/1_setup.sql:221", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.GRANTEE", "type": "contains", "evidence": "sql/1_setup.sql:222", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.KIND", "type": "contains", "evidence": "sql/1_setup.sql:223", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.DETAIL", "type": "contains", "evidence": "sql/1_setup.sql:224", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.PATH", "type": "contains", "evidence": "sql/1_setup.sql:225", "status": "verified"}
+{"from": "table:TBL_ACCESS_FINDING", "to": "column:TBL_ACCESS_FINDING.CREATED_AT", "type": "contains", "evidence": "sql/1_setup.sql:226", "status": "verified"}
+{"from": "column:TBL_ACCESS_USER_ROLE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "sql/1_setup.sql:1550-1553; access.py:2181-2191", "status": "verified"}
+{"from": "column:TBL_ACCESS_USER_ROLE.ROLE_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "sql/1_setup.sql:1548-1549, 1271-1278; access.py:2181-2183, 1888", "status": "verified"}
+{"from": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "sql/1_setup.sql:1557-1561; access.py:2158-2162", "status": "verified"}
+{"from": "column:TBL_ACCESS_USAGE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:2188-2189", "status": "verified"}
+{"from": "column:TBL_ACCESS_USAGE.NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "access.py:3709-3712", "status": "inferred"}
+{"from": "column:TBL_ACCESS_TAG.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:3742-3758", "status": "verified"}
+{"from": "column:TBL_ACCESS_POLICY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:3818-3832", "status": "verified"}
+{"from": "column:TBL_ACCESS_POLICY.TAG_NAME", "to": "column:TBL_ACCESS_TAG.TAG_NAME", "type": "fk", "evidence": "access.py:3833-3833", "status": "verified"}
+{"from": "column:TBL_ACCESS_STREAM.STREAM_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:8765", "status": "verified"}
+{"from": "column:TBL_ACCESS_STREAM.SOURCE_NAME", "to": "column:TBL_ACCESS_TAG.OBJECT_NAME", "type": "fk", "evidence": "access.py:8761-8762", "status": "verified"}
+{"from": "column:TBL_ACCESS_OBJECT_USE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:2205-2206", "status": "verified"}
+{"from": "column:TBL_ACCESS_OBJECT_USE.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:7768-7772", "status": "inferred"}
+{"from": "column:TBL_ACCESS_FINDING.GRANTEE", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "sql/1_setup.sql:222-223", "status": "inferred"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:run", "type": "contains", "evidence": "sql/1_setup.sql:1426", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:grants", "type": "contains", "evidence": "sql/1_setup.sql:451", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:future", "type": "contains", "evidence": "sql/1_setup.sql:527", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:users", "type": "contains", "evidence": "sql/1_setup.sql:574", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:usage", "type": "contains", "evidence": "sql/1_setup.sql:601", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:tags", "type": "contains", "evidence": "sql/1_setup.sql:659", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:policies", "type": "contains", "evidence": "sql/1_setup.sql:709", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:streams", "type": "contains", "evidence": "sql/1_setup.sql:766", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:object_use", "type": "contains", "evidence": "sql/1_setup.sql:1189", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:data_objects", "type": "contains", "evidence": "sql/1_setup.sql:635", "status": "verified"}
+{"from": "function:sql/1_setup.sql:future", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:565", "status": "verified"}
+{"from": "function:sql/1_setup.sql:future", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "reads", "evidence": "sql/1_setup.sql:544", "status": "verified"}
+{"from": "function:sql/1_setup.sql:data_objects", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:637-639", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "sql/1_setup.sql:1433", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:grants", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:future", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:users", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:usage", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:tags", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:policies", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:streams", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:object_use", "type": "calls", "evidence": "sql/1_setup.sql:1461-1485", "status": "verified"}
+{"from": "function:sql/1_setup.sql:tags", "to": "function:sql/1_setup.sql:data_objects", "type": "calls", "evidence": "sql/1_setup.sql:677", "status": "verified"}
+{"from": "function:sql/1_setup.sql:policies", "to": "function:sql/1_setup.sql:data_objects", "type": "calls", "evidence": "sql/1_setup.sql:731", "status": "verified"}
+{"from": "procedure:SP_ACCESS_FINDINGS", "to": "table:TBL_ACCESS_FINDING", "type": "writes", "evidence": "sql/1_setup.sql:1788-1792", "status": "verified"}
+{"from": "procedure:SP_ACCESS_FINDINGS", "to": "function:access.py:snapshot", "type": "calls", "evidence": "sql/1_setup.sql:1779", "status": "verified"}
+{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1537-1596", "status": "verified"}
+{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "sql/1_setup.sql:1537-1596", "status": "verified"}
+{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "sql/1_setup.sql:1537-1596", "status": "verified"}
+{"from": "udtf:TF_ACCESS_OF", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1537-1596", "status": "verified"}
+{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1598-1642", "status": "verified"}
+{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "sql/1_setup.sql:1598-1642", "status": "verified"}
+{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "sql/1_setup.sql:1598-1642", "status": "verified"}
+{"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1598-1642", "status": "verified"}
+{"from": "udtf:TF_CAN", "to": "udtf:TF_ACCESS_OF", "type": "calls", "evidence": "sql/1_setup.sql:1650", "status": "verified"}
+{"from": "external_system:au:GRANTS_TO_ROLES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:467", "status": "verified"}
+{"from": "external_system:au:GRANTS_TO_USERS", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:469", "status": "verified"}
+{"from": "external_system:au:USERS", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:581", "status": "verified"}
+{"from": "external_system:au:QUERY_HISTORY", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:622", "status": "verified"}
+{"from": "external_system:au:TAG_REFERENCES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:674", "status": "verified"}
+{"from": "external_system:au:POLICY_REFERENCES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:726", "status": "verified"}
+{"from": "external_system:au:MASKING_POLICIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:727", "status": "verified"}
+{"from": "external_system:au:ROW_ACCESS_POLICIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:728", "status": "verified"}
+{"from": "external_system:au:ACCESS_HISTORY", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:1170", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:686", "status": "verified"}
+{"from": "function:access.py:live", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1865", "status": "verified"}
+{"from": "function:access.py:mine", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1067-1069", "status": "verified"}
+{"from": "function:access.py:fake", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:462-463", "status": "verified"}
+{"from": "function:access.py:fake_previous", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:618", "status": "verified"}
+{"from": "function:access.py:only", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:2087-2088", "status": "verified"}
+{"from": "function:access.py:build", "to": "data_structure:snapshot_dict", "type": "reads", "evidence": "access.py:2154-2206", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "config:access.py:TABLES", "type": "depends_on", "evidence": "access.py:657-658", "status": "verified"}
+{"from": "function:access.py:live", "to": "function:access.py:use_sql", "type": "calls", "evidence": "access.py:1508", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access.py:1470", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access.py:1472", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW ROLES", "type": "reads", "evidence": "access.py:1571", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "access.py:1575", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS OF ROLE", "type": "reads", "evidence": "access.py:1575", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW DATABASES", "type": "reads", "evidence": "access.py:1589", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW DATABASE ROLES", "type": "reads", "evidence": "access.py:1593", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "access.py:1600", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW SCHEMAS", "type": "reads", "evidence": "access.py:1616", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW FUTURE GRANTS", "type": "reads", "evidence": "access.py:1622", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:USERS", "type": "reads", "evidence": "access.py:1479", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW USERS", "type": "reads", "evidence": "access.py:1659", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "access.py:1482", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:is:QUERY_HISTORY", "type": "reads", "evidence": "access.py:1484", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:TAG_REFERENCES", "type": "reads", "evidence": "access.py:1491", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:is:TAG_REFERENCES", "type": "reads", "evidence": "access.py:1706", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:is:TAG_REFERENCES_ALL_COLUMNS", "type": "reads", "evidence": "access.py:1709", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:POLICY_REFERENCES", "type": "reads", "evidence": "access.py:1500", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:MASKING_POLICIES", "type": "reads", "evidence": "access.py:1501", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:ROW_ACCESS_POLICIES", "type": "reads", "evidence": "access.py:1502", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:is:POLICY_REFERENCES", "type": "reads", "evidence": "access.py:1743", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:DESCRIBE POLICY", "type": "reads", "evidence": "access.py:1754", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:show:SHOW STREAMS IN ACCOUNT", "type": "reads", "evidence": "access.py:1815", "status": "verified"}
+{"from": "function:access.py:use_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:1876", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:show:CURRENT_AVAILABLE_ROLES", "type": "reads", "evidence": "access.py:912", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO ROLE", "type": "reads", "evidence": "access.py:947", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO DATABASE ROLE", "type": "reads", "evidence": "access.py:977", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:is:APPLICABLE_ROLES", "type": "reads", "evidence": "access.py:1018", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:show:SHOW GRANTS TO USER", "type": "reads", "evidence": "access.py:948", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:show:DESC USER", "type": "reads", "evidence": "access.py:948", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "access.py:949", "status": "verified"}
+{"from": "function:access.py:mine", "to": "external_system:is:QUERY_HISTORY_BY_USER", "type": "reads", "evidence": "access.py:1057", "status": "verified"}
+{"from": "function:server.py:read_shared", "to": "function:access.py:fake", "type": "calls", "evidence": "server.py:169", "status": "verified"}
+{"from": "function:server.py:read_shared", "to": "function:access.py:live", "type": "calls", "evidence": "server.py:177", "status": "verified"}
+{"from": "function:server.py:read_shared", "to": "function:access.py:snapshot", "type": "calls", "evidence": "server.py:179", "status": "verified"}
+{"from": "function:server.py:reload", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "triggers", "evidence": "server.py:4897", "status": "inferred"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:COPIES", "type": "contains", "evidence": "cache.py:272", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:COPIES", "type": "writes", "evidence": "cache.py:300-302", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_RUN", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
@@ -331,60 +331,60 @@
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.QUERY_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:117", "status": "verified"}
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.QUERIES", "type": "contains", "evidence": "sql/1_setup.sql:118", "status": "verified"}
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.LAST_USED", "type": "contains", "evidence": "sql/1_setup.sql:119", "status": "verified"}
-{"from": "column:TBL_ACCESS_ACTIVITY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:647", "status": "verified"}
-{"from": "column:TBL_ACCESS_ACTIVITY.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:8643", "status": "inferred"}
-{"from": "column:TBL_ACCESS_ACTIVITY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:8643", "status": "inferred"}
-{"from": "column:TBL_ACCESS_ACTIVITY.ROLE_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "access.py:6947", "status": "inferred"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:activity", "type": "contains", "evidence": "sql/1_setup.sql:1229", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:activity_sql", "type": "contains", "evidence": "sql/1_setup.sql:1176", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity", "to": "function:sql/1_setup.sql:activity_sql", "type": "calls", "evidence": "sql/1_setup.sql:1249", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "writes", "evidence": "sql/1_setup.sql:1245-1249", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "reads", "evidence": "sql/1_setup.sql:1240", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1238", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1197", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1216", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:SESSIONS", "type": "reads", "evidence": "sql/1_setup.sql:1191-1192", "status": "verified"}
-{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1197", "status": "verified"}
-{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1213-1214", "status": "verified"}
-{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:SESSIONS", "type": "derived_from", "evidence": "sql/1_setup.sql:1191-1192", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_ACTIVITY", "type": "reads", "evidence": "access.py:645-649", "status": "verified"}
+{"from": "column:TBL_ACCESS_ACTIVITY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:660", "status": "verified"}
+{"from": "column:TBL_ACCESS_ACTIVITY.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "access.py:8851", "status": "inferred"}
+{"from": "column:TBL_ACCESS_ACTIVITY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:8851", "status": "inferred"}
+{"from": "column:TBL_ACCESS_ACTIVITY.ROLE_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "access.py:7043", "status": "inferred"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:activity", "type": "contains", "evidence": "sql/1_setup.sql:1279", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:activity_sql", "type": "contains", "evidence": "sql/1_setup.sql:1216", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity", "to": "function:sql/1_setup.sql:activity_sql", "type": "calls", "evidence": "sql/1_setup.sql:1298", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "writes", "evidence": "sql/1_setup.sql:1294-1298", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "reads", "evidence": "sql/1_setup.sql:1290", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:1288", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1237", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:QUERY_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1260", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity_sql", "to": "external_system:au:SESSIONS", "type": "reads", "evidence": "sql/1_setup.sql:1231-1232", "status": "verified"}
+{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1237", "status": "verified"}
+{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:QUERY_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1257-1258", "status": "verified"}
+{"from": "table:TBL_ACCESS_ACTIVITY", "to": "external_system:au:SESSIONS", "type": "derived_from", "evidence": "sql/1_setup.sql:1231-1232", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_ACTIVITY", "type": "reads", "evidence": "access.py:658-662", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_ACTIVITY", "type": "contains", "evidence": "cache.py:277-299", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_ACTIVITY", "type": "writes", "evidence": "cache.py:259", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_ACTIVITY_PREV", "type": "contains", "evidence": "cache.py:279-281", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_ACTIVITY_PREV", "type": "writes", "evidence": "cache.py:279-281", "status": "verified"}
 {"from": "table:duckdb:TBL_ACCESS_ACTIVITY", "to": "table:TBL_ACCESS_ACTIVITY", "type": "derived_from", "evidence": "cache.py:205-205", "status": "verified"}
 {"from": "table:duckdb:TBL_ACCESS_ACTIVITY_PREV", "to": "table:duckdb:TBL_ACCESS_ACTIVITY", "type": "derived_from", "evidence": "cache.py:279-281", "status": "verified"}
-{"from": "function:access.py:live", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1761", "status": "verified"}
-{"from": "function:access.py:build", "to": "data_structure:snapshot_dict", "type": "reads", "evidence": "access.py:2146", "status": "verified"}
-{"from": "test_case:test_sql.py:test_activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "illustrates", "evidence": "test_sql.py:367", "status": "verified"}
+{"from": "function:access.py:live", "to": "data_structure:snapshot_dict", "type": "writes", "evidence": "access.py:1794", "status": "verified"}
+{"from": "function:access.py:build", "to": "data_structure:snapshot_dict", "type": "reads", "evidence": "access.py:2207", "status": "verified"}
+{"from": "test_case:test_sql.py:test_activity", "to": "table:TBL_ACCESS_ACTIVITY", "type": "illustrates", "evidence": "test_sql.py:370", "status": "verified"}
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.HOURS", "type": "contains", "evidence": "sql/1_setup.sql:120", "status": "verified"}
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.APP", "type": "contains", "evidence": "sql/1_setup.sql:121", "status": "verified"}
 {"from": "task:sql/1_setup.sql:TABLE_ACTIVITY_HOURS", "to": "column:TBL_ACCESS_ACTIVITY.HOURS", "type": "writes", "evidence": "sql/1_setup.sql:126", "status": "verified"}
 {"from": "task:sql/1_setup.sql:TABLE_ACTIVITY_APP", "to": "column:TBL_ACCESS_ACTIVITY.APP", "type": "writes", "evidence": "sql/1_setup.sql:129", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:async_ok", "type": "contains", "evidence": "sql/1_setup.sql:278", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:many", "type": "contains", "evidence": "sql/1_setup.sql:297", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:later", "type": "contains", "evidence": "sql/1_setup.sql:330", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:history", "type": "contains", "evidence": "sql/1_setup.sql:1335", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:async_ok", "type": "calls", "evidence": "sql/1_setup.sql:1383", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:history", "type": "calls", "evidence": "sql/1_setup.sql:1401", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:object_use", "type": "calls", "evidence": "sql/1_setup.sql:1341", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:activity", "type": "calls", "evidence": "sql/1_setup.sql:1341", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:later", "type": "calls", "evidence": "sql/1_setup.sql:1347", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "writes", "evidence": "sql/1_setup.sql:1347-1350", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "table:TBL_ACCESS_ACTIVITY", "type": "writes", "evidence": "sql/1_setup.sql:1347-1350", "status": "verified"}
-{"from": "function:sql/1_setup.sql:history", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1350", "status": "verified"}
-{"from": "function:access.py:history_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:1952-1956", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:async_ok", "type": "contains", "evidence": "sql/1_setup.sql:291", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:many", "type": "contains", "evidence": "sql/1_setup.sql:310", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:later", "type": "contains", "evidence": "sql/1_setup.sql:343", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:history", "type": "contains", "evidence": "sql/1_setup.sql:1393", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:async_ok", "type": "calls", "evidence": "sql/1_setup.sql:1441", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:history", "type": "calls", "evidence": "sql/1_setup.sql:1459", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:object_use", "type": "calls", "evidence": "sql/1_setup.sql:1399", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:activity", "type": "calls", "evidence": "sql/1_setup.sql:1399", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "function:sql/1_setup.sql:later", "type": "calls", "evidence": "sql/1_setup.sql:1405", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "writes", "evidence": "sql/1_setup.sql:1405-1408", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "table:TBL_ACCESS_ACTIVITY", "type": "writes", "evidence": "sql/1_setup.sql:1405-1408", "status": "verified"}
+{"from": "function:sql/1_setup.sql:history", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1408", "status": "verified"}
+{"from": "function:access.py:history_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:2000-2004", "status": "verified"}
 {"from": "function:cache.py:store", "to": "file:.cache/<key>.pkl", "type": "writes", "evidence": "cache.py:159-161", "status": "verified"}
 {"from": "function:cache.py:parted", "to": "file:.cache/reads/<key>/", "type": "writes", "evidence": "cache.py:502-512", "status": "verified"}
 {"from": "function:cache.py:parted", "to": "file:.cache/reads/<key>/", "type": "reads", "evidence": "cache.py:454-472", "status": "verified"}
 {"from": "function:cache.py:old", "to": "file:.cache/reads/<key>/", "type": "writes", "evidence": "cache.py:359-365", "status": "verified"}
-{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "writes", "evidence": "server.py:368-372", "status": "verified"}
-{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "reads", "evidence": "server.py:374", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "writes", "evidence": "server.py:3624-3627", "status": "verified"}
-{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "reads", "evidence": "server.py:3619-3621", "status": "verified"}
-{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.prev.rules.pkl", "type": "writes", "evidence": "server.py:370-371", "status": "verified"}
-{"from": "function:server.py:prev_findings", "to": "file:.cache/<key>.prev.rules.pkl", "type": "reads", "evidence": "server.py:416-418", "status": "verified"}
-{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4682", "status": "verified"}
+{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "writes", "evidence": "server.py:369-373", "status": "verified"}
+{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.rules.pkl", "type": "reads", "evidence": "server.py:375", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "writes", "evidence": "server.py:3866-3869", "status": "verified"}
+{"from": "function:server.py:diff_of", "to": "file:.cache/<key>.diff.pkl", "type": "reads", "evidence": "server.py:3861-3863", "status": "verified"}
+{"from": "function:server.py:kept_rules", "to": "file:.cache/<key>.prev.rules.pkl", "type": "writes", "evidence": "server.py:371-372", "status": "verified"}
+{"from": "function:server.py:prev_findings", "to": "file:.cache/<key>.prev.rules.pkl", "type": "reads", "evidence": "server.py:417-419", "status": "verified"}
+{"from": "function:server.py:compared", "to": "function:server.py:diff_of", "type": "calls", "evidence": "server.py:4927", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "file:.cache/reads/<key>/", "type": "writes", "evidence": "cache.py:171-177", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "file:.cache/<key>.pkl", "type": "writes", "evidence": "cache.py:178", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_APP", "type": "contains", "evidence": "sql/1_setup.sql:135", "status": "verified"}
@@ -395,17 +395,17 @@
 {"from": "table:TBL_ACCESS_APP", "to": "column:TBL_ACCESS_APP.RUNTIME_NAME", "type": "contains", "evidence": "sql/1_setup.sql:140", "status": "verified"}
 {"from": "table:TBL_ACCESS_APP", "to": "column:TBL_ACCESS_APP.SOURCE_LOCATION", "type": "contains", "evidence": "sql/1_setup.sql:141", "status": "verified"}
 {"from": "table:TBL_ACCESS_APP", "to": "column:TBL_ACCESS_APP.MAIN_FILE", "type": "contains", "evidence": "sql/1_setup.sql:142", "status": "verified"}
-{"from": "column:TBL_ACCESS_APP.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1117", "status": "verified"}
-{"from": "column:TBL_ACCESS_APP.APP_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "sql/1_setup.sql:1114-1115", "status": "verified"}
-{"from": "function:sql/1_setup.sql:apps", "to": "table:TBL_ACCESS_APP", "type": "writes", "evidence": "sql/1_setup.sql:1117", "status": "verified"}
-{"from": "function:sql/1_setup.sql:apps", "to": "function:sql/1_setup.sql:app_info", "type": "calls", "evidence": "sql/1_setup.sql:1116", "status": "verified"}
-{"from": "function:sql/1_setup.sql:apps", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1114-1115", "status": "verified"}
-{"from": "function:sql/1_setup.sql:app_grants_step", "to": "function:sql/1_setup.sql:app_grants", "type": "calls", "evidence": "sql/1_setup.sql:1103", "status": "verified"}
-{"from": "function:sql/1_setup.sql:app_grants_step", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:1096-1107", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:app_grants_step", "type": "calls", "evidence": "sql/1_setup.sql:1421", "status": "verified"}
-{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:apps", "type": "calls", "evidence": "sql/1_setup.sql:1423", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_APP", "type": "reads", "evidence": "access.py:630", "status": "verified"}
-{"from": "function:access.py:build", "to": "table:TBL_ACCESS_APP", "type": "reads", "evidence": "access.py:2138", "status": "verified"}
+{"from": "column:TBL_ACCESS_APP.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1157", "status": "verified"}
+{"from": "column:TBL_ACCESS_APP.APP_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "sql/1_setup.sql:1154-1155", "status": "verified"}
+{"from": "function:sql/1_setup.sql:apps", "to": "table:TBL_ACCESS_APP", "type": "writes", "evidence": "sql/1_setup.sql:1157", "status": "verified"}
+{"from": "function:sql/1_setup.sql:apps", "to": "function:sql/1_setup.sql:app_info", "type": "calls", "evidence": "sql/1_setup.sql:1156", "status": "verified"}
+{"from": "function:sql/1_setup.sql:apps", "to": "table:TBL_ACCESS_GRANT", "type": "reads", "evidence": "sql/1_setup.sql:1154-1155", "status": "verified"}
+{"from": "function:sql/1_setup.sql:app_grants_step", "to": "function:sql/1_setup.sql:app_grants", "type": "calls", "evidence": "sql/1_setup.sql:1143", "status": "verified"}
+{"from": "function:sql/1_setup.sql:app_grants_step", "to": "table:TBL_ACCESS_GRANT", "type": "writes", "evidence": "sql/1_setup.sql:1136-1147", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:app_grants_step", "type": "calls", "evidence": "sql/1_setup.sql:1479", "status": "verified"}
+{"from": "procedure:SP_ACCESS_SNAPSHOT", "to": "function:sql/1_setup.sql:apps", "type": "calls", "evidence": "sql/1_setup.sql:1481", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_APP", "type": "reads", "evidence": "access.py:643", "status": "verified"}
+{"from": "function:access.py:build", "to": "table:TBL_ACCESS_APP", "type": "reads", "evidence": "access.py:2197", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_APP", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_APP", "type": "writes", "evidence": "cache.py:283-299", "status": "verified"}
 {"from": "table:duckdb:TBL_ACCESS_APP", "to": "table:TBL_ACCESS_APP", "type": "derived_from", "evidence": "cache.py:205", "status": "verified"}
@@ -414,49 +414,49 @@
 {"from": "table:duckdb:TBL_ACCESS_APP_PREV", "to": "table:duckdb:TBL_ACCESS_APP", "type": "derived_from", "evidence": "cache.py:279-281", "status": "verified"}
 {"from": "table:TBL_ACCESS_ACTIVITY", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "contains", "evidence": "sql/1_setup.sql:122", "status": "verified"}
 {"from": "task:sql/1_setup.sql:TABLE_ACTIVITY_SOURCE", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "writes", "evidence": "sql/1_setup.sql:132", "status": "verified"}
-{"from": "column:TBL_ACCESS_ACTIVITY.SOURCE", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2163-2164", "status": "inferred"}
-{"from": "function:access.py:build", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "reads", "evidence": "access.py:2160-2168", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:158", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:159", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.OBJECT_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:160", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_NAME", "type": "contains", "evidence": "sql/1_setup.sql:161", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:162", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.DEPENDENCY_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:163", "status": "verified"}
+{"from": "column:TBL_ACCESS_ACTIVITY.SOURCE", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2224-2226", "status": "inferred"}
+{"from": "function:access.py:build", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "reads", "evidence": "access.py:2221-2231", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:166", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:167", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.OBJECT_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:168", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_NAME", "type": "contains", "evidence": "sql/1_setup.sql:169", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:170", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "column:TBL_ACCESS_DEPENDENCY.DEPENDENCY_TYPE", "type": "contains", "evidence": "sql/1_setup.sql:171", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:147", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:148", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.COLUMN_NAME", "type": "contains", "evidence": "sql/1_setup.sql:149", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.SOURCE_NAME", "type": "contains", "evidence": "sql/1_setup.sql:150", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.SOURCE_COLUMN", "type": "contains", "evidence": "sql/1_setup.sql:151", "status": "verified"}
 {"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.HOW", "type": "contains", "evidence": "sql/1_setup.sql:152", "status": "verified"}
-{"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.LAST_USED", "type": "contains", "evidence": "sql/1_setup.sql:153", "status": "verified"}
-{"from": "model:data", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "contains", "evidence": "sql/1_setup.sql:157", "status": "verified"}
+{"from": "table:TBL_ACCESS_LINEAGE", "to": "column:TBL_ACCESS_LINEAGE.LAST_USED", "type": "contains", "evidence": "sql/1_setup.sql:154", "status": "verified"}
+{"from": "model:data", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "contains", "evidence": "sql/1_setup.sql:165", "status": "verified"}
 {"from": "model:data", "to": "table:TBL_ACCESS_LINEAGE", "type": "contains", "evidence": "sql/1_setup.sql:146", "status": "verified"}
-{"from": "column:TBL_ACCESS_DEPENDENCY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:782-783", "status": "inferred"}
-{"from": "column:TBL_ACCESS_LINEAGE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1301-1302", "status": "inferred"}
-{"from": "column:TBL_ACCESS_DEPENDENCY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2139-2141", "status": "inferred"}
-{"from": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2142-2143", "status": "inferred"}
-{"from": "column:TBL_ACCESS_LINEAGE.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2148-2150", "status": "inferred"}
-{"from": "column:TBL_ACCESS_LINEAGE.SOURCE_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2151", "status": "inferred"}
-{"from": "external_system:au:OBJECT_DEPENDENCIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:773", "status": "verified"}
-{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "derived_from", "evidence": "sql/1_setup.sql:769-773", "status": "verified"}
-{"from": "table:TBL_ACCESS_LINEAGE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1265-1266", "status": "verified"}
-{"from": "column:TBL_ACCESS_ACTIVITY.SOURCE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1208-1211", "status": "verified"}
-{"from": "function:sql/1_setup.sql:dependencies", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "writes", "evidence": "sql/1_setup.sql:782-783", "status": "verified"}
-{"from": "function:sql/1_setup.sql:dependencies", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "reads", "evidence": "sql/1_setup.sql:783", "status": "verified"}
-{"from": "function:sql/1_setup.sql:column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "writes", "evidence": "sql/1_setup.sql:1301-1304", "status": "verified"}
-{"from": "function:sql/1_setup.sql:column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "sql/1_setup.sql:1296-1299", "status": "verified"}
-{"from": "function:sql/1_setup.sql:column_lineage", "to": "function:sql/1_setup.sql:lineage_cols_sql", "type": "calls", "evidence": "sql/1_setup.sql:1303", "status": "verified"}
-{"from": "function:sql/1_setup.sql:column_lineage", "to": "function:sql/1_setup.sql:later", "type": "calls", "evidence": "sql/1_setup.sql:1305", "status": "verified"}
-{"from": "function:sql/1_setup.sql:lineage_cols_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1266", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:dependencies", "type": "calls", "evidence": "sql/1_setup.sql:1425", "status": "verified"}
-{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:column_lineage", "type": "calls", "evidence": "sql/1_setup.sql:1411", "status": "verified"}
-{"from": "function:sql/1_setup.sql:activity_sql", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "writes", "evidence": "sql/1_setup.sql:1208-1211", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "reads", "evidence": "access.py:645", "status": "verified"}
-{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "access.py:645", "status": "verified"}
-{"from": "function:access.py:build", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "reads", "evidence": "access.py:2139-2143", "status": "verified"}
-{"from": "function:access.py:build", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "access.py:2148-2151", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "reads", "evidence": "access.py:1798", "status": "verified"}
-{"from": "function:access.py:live", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:1480-1481", "status": "verified"}
+{"from": "column:TBL_ACCESS_DEPENDENCY.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:822-823", "status": "inferred"}
+{"from": "column:TBL_ACCESS_LINEAGE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:1359-1360", "status": "inferred"}
+{"from": "column:TBL_ACCESS_DEPENDENCY.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2200-2202", "status": "inferred"}
+{"from": "column:TBL_ACCESS_DEPENDENCY.REFERENCED_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2203-2204", "status": "inferred"}
+{"from": "column:TBL_ACCESS_LINEAGE.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2209-2211", "status": "inferred"}
+{"from": "column:TBL_ACCESS_LINEAGE.SOURCE_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2212", "status": "inferred"}
+{"from": "external_system:au:OBJECT_DEPENDENCIES", "to": "external_system:SNOWFLAKE.ACCOUNT_USAGE", "type": "part_of", "evidence": "sql/1_setup.sql:798", "status": "verified"}
+{"from": "table:TBL_ACCESS_DEPENDENCY", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "derived_from", "evidence": "sql/1_setup.sql:794-798", "status": "verified"}
+{"from": "table:TBL_ACCESS_LINEAGE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1316-1317", "status": "verified"}
+{"from": "column:TBL_ACCESS_ACTIVITY.SOURCE", "to": "external_system:au:ACCESS_HISTORY", "type": "derived_from", "evidence": "sql/1_setup.sql:1248-1255", "status": "verified"}
+{"from": "function:sql/1_setup.sql:dependencies", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "writes", "evidence": "sql/1_setup.sql:822-823", "status": "verified"}
+{"from": "function:sql/1_setup.sql:dependencies", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "reads", "evidence": "sql/1_setup.sql:823", "status": "verified"}
+{"from": "function:sql/1_setup.sql:column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "writes", "evidence": "sql/1_setup.sql:1359-1362", "status": "verified"}
+{"from": "function:sql/1_setup.sql:column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "sql/1_setup.sql:1354-1357", "status": "verified"}
+{"from": "function:sql/1_setup.sql:column_lineage", "to": "function:sql/1_setup.sql:lineage_cols_sql", "type": "calls", "evidence": "sql/1_setup.sql:1361", "status": "verified"}
+{"from": "function:sql/1_setup.sql:column_lineage", "to": "function:sql/1_setup.sql:later", "type": "calls", "evidence": "sql/1_setup.sql:1363", "status": "verified"}
+{"from": "function:sql/1_setup.sql:lineage_cols_sql", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "sql/1_setup.sql:1317", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:dependencies", "type": "calls", "evidence": "sql/1_setup.sql:1483", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:column_lineage", "type": "calls", "evidence": "sql/1_setup.sql:1469", "status": "verified"}
+{"from": "function:sql/1_setup.sql:activity_sql", "to": "column:TBL_ACCESS_ACTIVITY.SOURCE", "type": "writes", "evidence": "sql/1_setup.sql:1248-1255", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "reads", "evidence": "access.py:658", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "access.py:658", "status": "verified"}
+{"from": "function:access.py:build", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "reads", "evidence": "access.py:2200-2204", "status": "verified"}
+{"from": "function:access.py:build", "to": "table:TBL_ACCESS_LINEAGE", "type": "reads", "evidence": "access.py:2209-2212", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:OBJECT_DEPENDENCIES", "type": "reads", "evidence": "access.py:1829", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:ACCESS_HISTORY", "type": "reads", "evidence": "access.py:1513-1514", "status": "verified"}
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_DEPENDENCY", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_DEPENDENCY", "type": "writes", "evidence": "cache.py:283-299", "status": "verified"}
 {"from": "table:duckdb:TBL_ACCESS_DEPENDENCY", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "derived_from", "evidence": "cache.py:205", "status": "verified"}
@@ -469,5 +469,22 @@
 {"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_LINEAGE_PREV", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
 {"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_LINEAGE_PREV", "type": "writes", "evidence": "cache.py:279-281", "status": "verified"}
 {"from": "table:duckdb:TBL_ACCESS_LINEAGE_PREV", "to": "table:duckdb:TBL_ACCESS_LINEAGE", "type": "derived_from", "evidence": "cache.py:279-281", "status": "verified"}
-{"from": "test_case:test_sql.py:test_dependencies", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "illustrates", "evidence": "test_sql.py:589-607", "status": "verified"}
-{"from": "test_case:test_sql.py:test_column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "illustrates", "evidence": "test_sql.py:610-631", "status": "verified"}
+{"from": "test_case:test_sql.py:test_dependencies", "to": "table:TBL_ACCESS_DEPENDENCY", "type": "illustrates", "evidence": "test_sql.py:592-610", "status": "verified"}
+{"from": "test_case:test_sql.py:test_column_lineage", "to": "table:TBL_ACCESS_LINEAGE", "type": "illustrates", "evidence": "test_sql.py:623-648", "status": "verified"}
+{"from": "table:TBL_ACCESS_COLUMN", "to": "column:TBL_ACCESS_COLUMN.RUN_ID", "type": "contains", "evidence": "sql/1_setup.sql:159", "status": "verified"}
+{"from": "table:TBL_ACCESS_COLUMN", "to": "column:TBL_ACCESS_COLUMN.OBJECT_NAME", "type": "contains", "evidence": "sql/1_setup.sql:160", "status": "verified"}
+{"from": "table:TBL_ACCESS_COLUMN", "to": "column:TBL_ACCESS_COLUMN.COLUMN_LIST", "type": "contains", "evidence": "sql/1_setup.sql:161", "status": "verified"}
+{"from": "model:data", "to": "table:TBL_ACCESS_COLUMN", "type": "contains", "evidence": "sql/1_setup.sql:158", "status": "verified"}
+{"from": "column:TBL_ACCESS_COLUMN.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "sql/1_setup.sql:808-809", "status": "inferred"}
+{"from": "column:TBL_ACCESS_COLUMN.OBJECT_NAME", "to": "column:TBL_ACCESS_GRANT.OBJECT_NAME", "type": "fk", "evidence": "access.py:2198-2199", "status": "inferred"}
+{"from": "function:sql/1_setup.sql:columns", "to": "table:TBL_ACCESS_COLUMN", "type": "writes", "evidence": "sql/1_setup.sql:808-809", "status": "verified"}
+{"from": "function:sql/1_setup.sql:columns", "to": "external_system:au:COLUMNS", "type": "reads", "evidence": "sql/1_setup.sql:809", "status": "verified"}
+{"from": "function:sql/1_setup.sql:run", "to": "function:sql/1_setup.sql:columns", "type": "calls", "evidence": "sql/1_setup.sql:1484", "status": "verified"}
+{"from": "function:access.py:live", "to": "external_system:au:COLUMNS", "type": "reads", "evidence": "access.py:1833-1839", "status": "verified"}
+{"from": "function:access.py:snapshot", "to": "table:TBL_ACCESS_COLUMN", "type": "reads", "evidence": "access.py:84", "status": "verified"}
+{"from": "function:access.py:build", "to": "table:TBL_ACCESS_COLUMN", "type": "reads", "evidence": "access.py:2198-2199", "status": "verified"}
+{"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_COLUMN", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
+{"from": "file:.cache/access.duckdb", "to": "table:duckdb:TBL_ACCESS_COLUMN_PREV", "type": "contains", "evidence": "cache.py:277-283", "status": "verified"}
+{"from": "function:cache.py:sql_copy", "to": "table:duckdb:TBL_ACCESS_COLUMN", "type": "writes", "evidence": "cache.py:283-299", "status": "verified"}
+{"from": "table:duckdb:TBL_ACCESS_COLUMN", "to": "table:TBL_ACCESS_COLUMN", "type": "derived_from", "evidence": "cache.py:205", "status": "verified"}
+{"from": "table:duckdb:TBL_ACCESS_COLUMN_PREV", "to": "table:duckdb:TBL_ACCESS_COLUMN", "type": "derived_from", "evidence": "cache.py:279-281", "status": "verified"}

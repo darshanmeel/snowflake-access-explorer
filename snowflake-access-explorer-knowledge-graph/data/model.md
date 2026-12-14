@@ -27,8 +27,8 @@ flowchart LR
   SNAP --> FIND[SP_ACCESS_FINDINGS] --> F[(TBL_ACCESS_FINDING)]
 ```
 
-- SP writes: `sql/1_setup.sql:1368-1461`; snapshot read: `access.py:609-673`; live: `access.py:1358-1826`; mine: `access.py:879-1047`.
-- Cache / DuckDB: `cache.py:125-144`, `cache.py:240-308`. Findings: `sql/1_setup.sql:1710-1741`.
+- SP writes: `sql/1_setup.sql:1426-1520`; snapshot read: `access.py:622-686`; live: `access.py:1386-1865`; mine: `access.py:901-1069`.
+- Cache / DuckDB: `cache.py:125-144`, `cache.py:240-308`. Findings: `sql/1_setup.sql:1769-1800`.
 
 ## ER diagram (logical; no PK/FK declared in DDL)
 
@@ -46,6 +46,7 @@ erDiagram
   TBL_ACCESS_RUN ||--o{ TBL_ACCESS_ACTIVITY : RUN_ID
   TBL_ACCESS_RUN ||--o{ TBL_ACCESS_FINDING : RUN_ID
   TBL_ACCESS_RUN ||--o{ TBL_ACCESS_DEPENDENCY : RUN_ID
+  TBL_ACCESS_RUN ||--o{ TBL_ACCESS_COLUMN : RUN_ID
   TBL_ACCESS_RUN ||--o{ TBL_ACCESS_LINEAGE : RUN_ID
   TBL_ACCESS_USER ||--o{ TBL_ACCESS_USER_ROLE : USER_NAME
   TBL_ACCESS_USER ||--o{ TBL_ACCESS_USAGE : USER_NAME
@@ -60,6 +61,7 @@ erDiagram
   TBL_ACCESS_STREAM }o--o{ TBL_ACCESS_GRANT : "STREAM_NAME = OBJECT_NAME"
   TBL_ACCESS_APP }o--o{ TBL_ACCESS_GRANT : "APP_NAME = OBJECT_NAME (STREAMLIT)"
   TBL_ACCESS_DEPENDENCY }o--o{ TBL_ACCESS_GRANT : "OBJECT_NAME, REFERENCED_NAME = OBJECT_NAME"
+  TBL_ACCESS_COLUMN }o--o| TBL_ACCESS_GRANT : "OBJECT_NAME = OBJECT_NAME"
   TBL_ACCESS_DEPENDENCY }o--o{ TBL_ACCESS_DEPENDENCY : "REFERENCED_NAME = OBJECT_NAME (view on view)"
   TBL_ACCESS_LINEAGE }o--o{ TBL_ACCESS_LINEAGE : "SOURCE_NAME.SOURCE_COLUMN = OBJECT_NAME.COLUMN_NAME (chain)"
   TBL_ACCESS_LINEAGE }o--o{ TBL_ACCESS_TAG : "OBJECT_NAME, COLUMN_NAME (sensitive mark)"
@@ -69,59 +71,60 @@ erDiagram
   TBL_ACCESS_USER_ROLE { varchar RUN_ID FK varchar USER_NAME varchar ROLE_NAME }
   TBL_ACCESS_USER { varchar RUN_ID FK varchar USER_NAME }
   TBL_ACCESS_ACTIVITY { varchar RUN_ID FK date DAY varchar USER_NAME varchar ROLE_NAME varchar CLIENT varchar OBJECT_NAME varchar ACTION varchar QUERY_TYPE number QUERIES variant HOURS varchar APP varchar SOURCE }
+  TBL_ACCESS_COLUMN { varchar RUN_ID FK varchar OBJECT_NAME varchar COLUMN_LIST }
   TBL_ACCESS_DEPENDENCY { varchar RUN_ID FK varchar OBJECT_NAME varchar OBJECT_TYPE varchar REFERENCED_NAME varchar REFERENCED_TYPE varchar DEPENDENCY_TYPE }
   TBL_ACCESS_LINEAGE { varchar RUN_ID FK varchar OBJECT_NAME varchar COLUMN_NAME varchar SOURCE_NAME varchar SOURCE_COLUMN varchar HOW timestamp LAST_USED }
 ```
 
-- Role link: `GRANTED_ON IN ('ROLE','DATABASE_ROLE') AND PRIVILEGE='USAGE'`, grantee not an admin role: `sql/1_setup.sql:1498-1502`, `access.py:2099-2103`.
-- Tag inheritance: a tag row counts for an object when its `OBJECT_NAME` equals the object (own or column tag), or equals the object's `DB.SCHEMA` (SCHEMA row) or `DB` (DATABASE row) from `split_name(obj)`: exact matches, not a prefix match (`access.py:3670-3686`).
-- Tag-based policy (`OBJECT_NAME` empty) joins by `TAG_NAME`: `access.py:3741`, `access.py:3752`.
-- Stream → sensitive source (rule 22): `access.py:8553-8565`.
-- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:8643`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:6935-6953`).
-- Lineage (inferred): `build()` keeps a DEPENDENCY row only for a referencing object known from the grants (`access.py:2139-2143`); `bases()` walks REFERENCED_NAME -> OBJECT_NAME level by level (`access.py:7056-7067`); `column_lineage()` follows LINEAGE hops SOURCE -> OBJECT to both ends (`access.py:7265-7292`); ACTIVITY MOVE rows give the copied hops (`access.py:2156-2168`). See [TBL_ACCESS_DEPENDENCY.md](TBL_ACCESS_DEPENDENCY.md), [TBL_ACCESS_LINEAGE.md](TBL_ACCESS_LINEAGE.md).
+- Role link: `GRANTED_ON IN ('ROLE','DATABASE_ROLE') AND PRIVILEGE='USAGE'`, grantee not an admin role: `sql/1_setup.sql:1557-1561`, `access.py:2158-2162`.
+- Tag inheritance: a tag row counts for an object when its `OBJECT_NAME` equals the object (own or column tag), or equals the object's `DB.SCHEMA` (SCHEMA row) or `DB` (DATABASE row) from `split_name(obj)`: exact matches, not a prefix match (`access.py:3742-3758`).
+- Tag-based policy (`OBJECT_NAME` empty) joins by `TAG_NAME`: `access.py:3813`, `access.py:3824`.
+- Stream → sensitive source (rule 22): `access.py:8758-8770`.
+- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:8851`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:7031-7049`).
+- Lineage (inferred): `build()` keeps a DEPENDENCY row only for a referencing object known from the grants (`access.py:2200-2204`); `bases()` walks REFERENCED_NAME -> OBJECT_NAME level by level (`access.py:7154-7164`); `column_lineage()` follows LINEAGE hops SOURCE -> OBJECT to both ends (`access.py:7445-7497`); ACTIVITY MOVE rows give the copied hops (`access.py:2217-2231`). See [TBL_ACCESS_DEPENDENCY.md](TBL_ACCESS_DEPENDENCY.md), [TBL_ACCESS_LINEAGE.md](TBL_ACCESS_LINEAGE.md).
 - Full list with evidence: `data/model.json` → `relationships`.
 
 ## What `TBL_ACCESS_GRANT` holds besides grants
 
-- **Inventory rows:** every object the account lists (20 kinds, Streamlit apps and notebooks included) whose ownership the grant read lacks gets one `OWNERSHIP` row: `IS_FUTURE` and `GRANT_OPTION` false, `GRANTED_BY` NULL, `GRANTEE_ROLE` the owner role (a database role as `DB.ROLE`) or NULL when no role owns it (`sql/1_setup.sql:1076-1120`; Direct mode `access.py:1803-1824`). No new table.
-- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2272-2273`, `access.py:2115-2117`, `cache.py:260`).
-- **One type spelling:** `GRANTED_ON` uses spaces (`EXTERNAL TABLE`); role links keep theirs (`ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`) (`sql/1_setup.sql:364-365`, `access.py:2227-2230`, `access.py:2264-2265`).
-- `TBL_ACCESS_STREAM` comes from `ACCOUNT_USAGE.STREAMS`, else `SHOW STREAMS IN ACCOUNT` (`sql/1_setup.sql:746-762`).
-- Grants on Streamlit apps also come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants_step`, `sql/1_setup.sql:1096-1107`); `TBL_ACCESS_APP` holds where each app runs (`DESCRIBE STREAMLIT`, `sql/1_setup.sql:1110-1120`).
+- **Inventory rows:** every object the account lists (20 kinds, Streamlit apps and notebooks included) whose ownership the grant read lacks gets one `OWNERSHIP` row: `IS_FUTURE` and `GRANT_OPTION` false, `GRANTED_BY` NULL, `GRANTEE_ROLE` the owner role (a database role as `DB.ROLE`) or NULL when no role owns it (`sql/1_setup.sql:1116-1160`; Direct mode `access.py:1842-1863`). No new table.
+- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2336-2337`, `access.py:2174-2176`, `cache.py:260`).
+- **One type spelling:** `GRANTED_ON` uses spaces (`EXTERNAL TABLE`); role links keep theirs (`ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`) (`sql/1_setup.sql:384-385`, `access.py:2291-2294`, `access.py:2328-2329`).
+- `TBL_ACCESS_STREAM` comes from `ACCOUNT_USAGE.STREAMS`, else `SHOW STREAMS IN ACCOUNT` (`sql/1_setup.sql:766-781`).
+- Grants on Streamlit apps also come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants_step`, `sql/1_setup.sql:1136-1147`); `TBL_ACCESS_APP` holds where each app runs (`DESCRIBE STREAMLIT`, `sql/1_setup.sql:1150-1160`).
 
 ## Versioning
 
-- Every data row carries `RUN_ID`; after an OK run all other runs' rows are deleted, except those of a run still RUNNING and started within the last day (an older one is taken as dead): `sql/1_setup.sql:1455-1460`.
-- FAILED run deletes its own rows: `sql/1_setup.sql:1448-1450`. A second CALL within 1 h of a RUNNING one is SKIPPED (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1373-1381`.
-- `TBL_ACCESS_ACTIVITY` is carried forward: the new run copies the previous OK run's rows older than the day before its last day, then reads only from there (`sql/1_setup.sql:1238-1249`); 60 days kept (`ACTIVITY_DAYS`, `sql/1_setup.sql:259`). Its `DAY` and `HOURS` are UTC (`sql/1_setup.sql:120`, `sql/1_setup.sql:1196`).
-- The nine data tables keep no Time Travel (`DATA_RETENTION_TIME_IN_DAYS = 0` in each CREATE and the `RETENTION_*` statements, `sql/1_setup.sql:169-194`): each run deletes older runs' rows anyway.
-- `TBL_ACCESS_OBJECT_USE` is carried forward by week: the previous OK run's weeks but its last two are copied, then ACCESS_HISTORY is read from that Monday, in the same scan as the activity (`sql/1_setup.sql:1149-1173`, `sql/1_setup.sql:1335-1365`).
-- `TBL_ACCESS_RUN` keeps every run (`sql/1_setup.sql:13`). `TBL_ACCESS_FINDING` keeps only the last run: each `SP_ACCESS_FINDINGS` call deletes every row, then appends, in one transaction (`sql/1_setup.sql:1727-1729`).
-- Readers take the newest OK run: `access.py:615-616` (ORDER BY FINISHED_AT), `sql/1_setup.sql:1487` (MAX_BY).
+- Every data row carries `RUN_ID`; after an OK run all other runs' rows are deleted, except those of a run still RUNNING and started within the last day (an older one is taken as dead): `sql/1_setup.sql:1514-1519`.
+- FAILED run deletes its own rows: `sql/1_setup.sql:1507-1509`. A second CALL within 1 h of a RUNNING one is SKIPPED (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1431-1439`.
+- `TBL_ACCESS_ACTIVITY` is carried forward: the new run copies the previous OK run's rows older than the day before its last day, then reads only from there (`sql/1_setup.sql:1288-1298`); 60 days kept (`ACTIVITY_DAYS`, `sql/1_setup.sql:271`). Its `DAY` and `HOURS` are UTC (`sql/1_setup.sql:120`, `sql/1_setup.sql:1236`).
+- The nine data tables keep no Time Travel (`DATA_RETENTION_TIME_IN_DAYS = 0` in each CREATE and the `RETENTION_*` statements, `sql/1_setup.sql:177-202`): each run deletes older runs' rows anyway.
+- `TBL_ACCESS_OBJECT_USE` is carried forward by week: the previous OK run's weeks but its last two are copied, then ACCESS_HISTORY is read from that Monday, in the same scan as the activity (`sql/1_setup.sql:1189-1213`, `sql/1_setup.sql:1393-1423`).
+- `TBL_ACCESS_RUN` keeps every run (`sql/1_setup.sql:13`). `TBL_ACCESS_FINDING` keeps only the last run: each `SP_ACCESS_FINDINGS` call deletes every row, then appends, in one transaction (`sql/1_setup.sql:1786-1788`).
+- Readers take the newest OK run: `access.py:628-629` (ORDER BY FINISHED_AT), `sql/1_setup.sql:1546` (MAX_BY).
 
 ## Views and derived sets
 
 | View | Built from | Rows |
 |---|---|---|
-| `TF_ACCESS_OF(NAME, MAX_DEPTH)` (`sql/1_setup.sql:1478-1537`) | RUN, USER_ROLE, USER, GRANT (last OK run) | one per path × privilege a user/role reaches |
-| `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)` (`sql/1_setup.sql:1539-1583`) | RUN, USER_ROLE, USER, GRANT | one per role or user × path to the object |
-| `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)` (`sql/1_setup.sql:1585-1670`) | `TF_ACCESS_OF` | one per path; no rows = no access |
-| snapshot dict (`access.py:609-673`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
+| `TF_ACCESS_OF(NAME, MAX_DEPTH)` (`sql/1_setup.sql:1537-1596`) | RUN, USER_ROLE, USER, GRANT (last OK run) | one per path × privilege a user/role reaches |
+| `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)` (`sql/1_setup.sql:1598-1642`) | RUN, USER_ROLE, USER, GRANT | one per role or user × path to the object |
+| `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)` (`sql/1_setup.sql:1644-1729`) | `TF_ACCESS_OF` | one per path; no rows = no access |
+| snapshot dict (`access.py:622-686`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
 | DuckDB `TBL_ACCESS_*` (`cache.py:278-298`) | snapshot dict of one read | same as the Snowflake table |
 | DuckDB `TBL_ACCESS_*_PREV` (`cache.py:280-282`) | DuckDB tables of the read before | same as the Snowflake table |
-| `.cache/<key>.prev.pkl` (`cache.py:90-108`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3580`) |
+| `.cache/<key>.prev.pkl` (`cache.py:90-108`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3822`) |
 | `.cache/reads/<key>/<label>-<hash>.parquet` + `parts.json` (`cache.py:321-590`) | one Snowflake read (a heavy ACCOUNT_USAGE read, a SHOW wave, a snapshot table) | the statement's rows, `__i` = statement index (left out for a one-statement part, `cache.py:498-501`); `parts.json`: file, rows, read_at, statements, colsets, errors, status; parts a whole load did not ask for are pruned (`cache.py:515-523`) |
-| `.cache/<key>.rules.pkl` (`server.py:360-379`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
-| `.cache/<key>.prev.rules.pkl` (`server.py:369-371`, read `server.py:411-418`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
-| `.cache/<key>.diff.pkl` (`server.py:3610-3629`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:4673-4684`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
+| `.cache/<key>.rules.pkl` (`server.py:361-380`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
+| `.cache/<key>.prev.rules.pkl` (`server.py:370-372`, read `server.py:412-419`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
+| `.cache/<key>.diff.pkl` (`server.py:3852-3871`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:4918-4929`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
 
 ## Pages
 
-- Tables: [TBL_ACCESS_RUN](TBL_ACCESS_RUN.md) · [GRANT](TBL_ACCESS_GRANT.md) · [USER_ROLE](TBL_ACCESS_USER_ROLE.md) · [USER](TBL_ACCESS_USER.md) · [USAGE](TBL_ACCESS_USAGE.md) · [TAG](TBL_ACCESS_TAG.md) · [POLICY](TBL_ACCESS_POLICY.md) · [STREAM](TBL_ACCESS_STREAM.md) · [APP](TBL_ACCESS_APP.md) · [OBJECT_USE](TBL_ACCESS_OBJECT_USE.md) · [ACTIVITY](TBL_ACCESS_ACTIVITY.md) · [DEPENDENCY](TBL_ACCESS_DEPENDENCY.md) · [LINEAGE](TBL_ACCESS_LINEAGE.md) · [FINDING](TBL_ACCESS_FINDING.md)
+- Tables: [TBL_ACCESS_RUN](TBL_ACCESS_RUN.md) · [GRANT](TBL_ACCESS_GRANT.md) · [USER_ROLE](TBL_ACCESS_USER_ROLE.md) · [USER](TBL_ACCESS_USER.md) · [USAGE](TBL_ACCESS_USAGE.md) · [TAG](TBL_ACCESS_TAG.md) · [POLICY](TBL_ACCESS_POLICY.md) · [STREAM](TBL_ACCESS_STREAM.md) · [APP](TBL_ACCESS_APP.md) · [OBJECT_USE](TBL_ACCESS_OBJECT_USE.md) · [ACTIVITY](TBL_ACCESS_ACTIVITY.md) · [DEPENDENCY](TBL_ACCESS_DEPENDENCY.md) · [COLUMN](TBL_ACCESS_COLUMN.md) · [LINEAGE](TBL_ACCESS_LINEAGE.md) · [FINDING](TBL_ACCESS_FINDING.md)
 - [snapshot-dict.md](snapshot-dict.md) · [duckdb-copy.md](duckdb-copy.md)
 
 ## Unclear
 
-- No PK, UNIQUE or FK constraints in any DDL (`sql/1_setup.sql:13-216`): every key is logical.
-- Source column semantics marked "to verify" in setup: tags `sql/1_setup.sql:646-647`, `sql/1_setup.sql:666`, policies `sql/1_setup.sql:696`, DESCRIBE body `sql/1_setup.sql:722`, inventory kinds of hybrid and Iceberg tables and SHOW owner columns `sql/1_setup.sql:798-800`.
-- `TBL_ACCESS_FINDING`: no reader in the app (grep of `access.py`, `server.py`); not in the DuckDB copy (`access.py:86-112`).
+- No PK, UNIQUE or FK constraints in any DDL (`sql/1_setup.sql:13-227`): every key is logical.
+- Source column semantics marked "to verify" in setup: tags `sql/1_setup.sql:666-667`, `sql/1_setup.sql:686`, policies `sql/1_setup.sql:716`, DESCRIBE body `sql/1_setup.sql:742`, inventory kinds of hybrid and Iceberg tables and SHOW owner columns `sql/1_setup.sql:838-840`.
+- `TBL_ACCESS_FINDING`: no reader in the app (grep of `access.py`, `server.py`); not in the DuckDB copy (`access.py:86-113`).

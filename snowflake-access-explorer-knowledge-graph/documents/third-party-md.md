@@ -15,3 +15,6 @@ flowchart LR
 
 ## Relates to
 - web/package.json, web/package-lock.json, LICENSE-MIT, LICENSE-APACHE, README.md:496-499; processes/build-web.md.
+
+## Code vs docs
+- Conflict: THIRD_PARTY.md:6-7 names elkjs as the bundled graph layout; the bundles use @dagrejs/dagre (MIT) since the switch from elkjs — `web/package.json:14`, `web/src/components/layout.ts:1-3`, `THIRD_PARTY_NOTICES.md:8-9` ([third-party-notices-md.md](third-party-notices-md.md)). The code is the fact; THIRD_PARTY.md is out of date on this point.

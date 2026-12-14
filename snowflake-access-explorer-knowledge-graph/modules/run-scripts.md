@@ -40,18 +40,18 @@ flowchart LR
 | `statements(text)` | `(name, flags, sql)` per `-- name:` block | run_sql.py:50-53 |
 | `main(path)` | `USE ROLE &DEV_ROLE`, `USE SECONDARY ROLES NONE`, warehouse, database; runs each; `(may fail)` -> SKIPPED; `_verify.sql` -> OK / MISSING / WRONG, then VERIFIED or NOT VERIFIED | run_sql.py:56-89 |
 
-- Example: `python run_sql.py sql/1_setup_verify.sql` prints `OK: TABLES (11 rows)` when all 11 TBL_ACCESS_ tables exist (format at run_sql.py:82-83, expectation at sql/1_setup_verify.sql:4).
+- Example: `python run_sql.py sql/1_setup_verify.sql` prints `OK: TABLES (15 rows)` when all 15 TBL_ACCESS_ tables exist (format at run_sql.py:82-83, expectation at sql/1_setup_verify.sql:4).
 - `(expect N)` compares the row count (run_sql.py:69, run_sql.py:82).
 - Each statement but a CALL carries `.env`'s `STATEMENT_TIMEOUT` (`sf.limit`); a timeout stops with `<name>: <timeout_hint> in .env` (run_sql.py:71-76).
 
 ## twin.py (synthetic twin of a big account)
 
 - `twin(scale, seed)` returns the same dict as `access.fake()`, shaped like one big account's profile from counts, histograms and ratios only (every name made up), with findings for all 30 rules (twin.py:1-5, twin.py:144-514); rule 30 from a view on the pipeline schema's sensitive table and its one DEPENDENCY row (twin.py:338-345, twin.py:512-513).
-- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:653-655) is what `server.read_shared` returns in fake mode (server.py:169); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:638-646, twin.py:658-659; server.py:3578). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:649-650).
+- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:653-655) is what `server.read_shared` returns in fake mode (server.py:170); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:638-646, twin.py:658-659; server.py:3820). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:649-650).
 - With `FAKE=twin` the role prefixes are `R_F_` / `R_T_` unless `ROLE_PREFIXES` is set (access.py:77); the cache key carries `twin<scale>` (cache.py:64-66).
 - Shape (twin.py:17-110 constants): group roles (`GROUPS`, one staff group nearly everybody is in), users without a TYPE (only `TYPED` persons have one) and Snowflake's own service users, masking and row policies reached through tags, 19 Streamlit apps; object names of 1-4 words, or 10 words once in 100 names (`long_name`, twin.py:117-119; its docstring says 1 to 5), one in a thousand made in quotes (`spell`, twin.py:112-114).
 - Helpers: `spread` / `draw` (values from a histogram, twin.py:122-137), `fill` (rows per user, twin.py:516-522), `activity` (ACTIVITY and OBJECT_USE rows: builders load their schemas, others read what their roles reach, plus person changes, spikes and admin-role use, twin.py:525-635).
-- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:2792-2802).
+- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:2863-2873).
 
 ## sf.py CLI
 
@@ -61,7 +61,7 @@ flowchart LR
 
 - Fills README.html between `<!--map:NAME-->` markers: overview, flow, rules (docs/make_readme.py:1-4).
 - Imports access.py for rule titles and severities (docs/make_readme.py:12); areas from `server.RULE_INFO` (docs/make_readme.py:4).
-- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:2706).
+- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:2777).
 
 ## Other root files (not scripts)
 
