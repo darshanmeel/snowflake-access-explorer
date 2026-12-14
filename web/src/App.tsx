@@ -189,9 +189,6 @@ function PrintHead({ meta, page, params }: { meta: Meta; page: Page; params: Par
   );
 }
 
-/** 96412 -> "96k", 1234567 -> "1.2M": side menu counts stay one short word; the exact number is in the tooltip. */
-export const short = (n: number) => n < 1000 ? String(n) : n < 1e6 ? `${+(n / 1e3).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`;
-
 /** The menu: one entry per question. An entry with several pages opens its first; the others are tabs on top of it. */
 const MENU: [string, { label: string; pages: Page[]; role?: boolean }[]][] = [
   ["", [{ label: "Home", pages: ["home"] }]],

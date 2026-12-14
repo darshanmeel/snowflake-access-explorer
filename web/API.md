@@ -246,9 +246,8 @@ kept in `.cache/`, else 0 (the My access card says where your access is kept).
   "sources": {"all": "fake data"},
   "notes": [{"key": "usage", "title": "query history: last 7 days only", "meaning": "...", "raw": "..."}],
   "mine": {"loaded": false, "user": null, "loaded_at": null, "expires_at": null},
-  "pages": [{"key": "user", "label": "User", "badge": null}, {"key": "rules", "label": "Risks & fixes", "badge": 6, "severity": "High",
-             "title": "41 high findings in 6 rules"},
-            {"key": "sensitive", "label": "Sensitive data", "badge": 6}, {"key": "review", "label": "Review & sign-off", "badge": null}],
+  "pages": [{"key": "user", "label": "User", "group": "access"}, {"key": "rules", "label": "Risks & fixes", "group": "risk"},
+            {"key": "review", "label": "Review & sign-off", "group": "govern"}],
   "default_user": "ENGINEER_01",
   "prefixes": {"func": "F_", "tech": "T_"}, "admin_roles": ["ACCOUNTADMIN", "..."], "build_roles": ["F_DEPLOY"],
   "limits": {"max_paths": 200, "max_objects": 12, "max_hops": 50, "dormant_days": 90, "max_depth_rule": 5},
@@ -267,8 +266,7 @@ kept in `.cache/`, else 0 (the My access card says where your access is kept).
 `builtin`: `a.builtin_info()`, the built-in grants left out (null with `builtin=1` or when there are none).
 
 `notes` titles and meanings: `app.note_info(key, source, view)`; `old`: snapshot older than 24 h (`app.snap_time`).
-`governance` is shared only (null in mine). `pages` leaves out `review` in mine; badges: rules = how many rules have
-findings at the worst severity (`severity`; `title` adds the findings count), sensitive = sensitive objects.
+`governance` is shared only (null in mine). `pages` leaves out `review` in mine.
 
 ### POST /api/reload
 

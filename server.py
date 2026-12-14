@@ -4769,9 +4769,9 @@ def meta(p, sid):
     view = p.get("view", "shared")
     base = dict(data_id=DATA_ID, mode=MODE, source=SOURCE, where=WHERE, fetched_at=fetched(), fetched_ts=fetched(True), view=view, loaded=False, run=None, sources={}, notes=[],
                 mine=mine_state(sid), mine_available=mine_off() is None, mine_note=mine_off(), cache_hours=cache.HOURS if cache.local() else 0,
-                sql_copy=sql_copy(view, sid), inside=a.INSIDE, csv=csv_on(), pages=[dict(key=k, label=lab, badge=None, group=GROUP[k]) for k, lab in PAGES.items()
+                sql_copy=sql_copy(view, sid), inside=a.INSIDE, csv=csv_on(), pages=[dict(key=k, label=lab, group=GROUP[k]) for k, lab in PAGES.items()
                                               if not (view == "mine" and k in SHARED_ONLY)],
-                default_user=None, rule_counts={}, rule_sev={}, prefixes=dict(func=a.FUNC, tech=a.TECH), admin_roles=sorted(a.ADMIN),
+                default_user=None, rule_sev={}, prefixes=dict(func=a.FUNC, tech=a.TECH), admin_roles=sorted(a.ADMIN),
                 build_roles=list(a.BUILD),
                 limits=dict(max_paths=a.MAX_PATHS, max_objects=a.MAX_OBJECTS, max_hops=a.MAX_HOPS,
                             dormant_days=a.DORMANT_DAYS, max_depth_rule=a.MAX_DEPTH_RULE),
@@ -4806,29 +4806,16 @@ META = {}  # (data key, view, builtin) -> (run, the part of meta worked out from
 def meta_part(view, sid, builtin):
     with session(view, sid, builtin):
         run = a.run
-        worst, hit, hit_rules, rule_counts = rule_badge()
-        badge = {"rules": hit, "sensitive": len(S["sens"])}  # findings at the worst severity
         base = dict(loaded=True,
                     sources=run.get("SOURCES") or {"all": "fake data"}, notes=notes_of(run, view) + loop_notes(),
-                    pages=[dict(key=k, label=lab, badge=badge.get(k) or None, severity=worst if k == "rules" else None, group=GROUP[k],
-                                title=f"{plural(hit, worst.lower() + ' finding')} in {plural(hit_rules, 'rule')}" if k == "rules" and hit else None)
-                           for k, lab in PAGES.items() if not (view == "mine" and k in SHARED_ONLY)],
+                    pages=[dict(key=k, label=lab, group=GROUP[k]) for k, lab in PAGES.items() if not (view == "mine" and k in SHARED_ONLY)],
                     governance=a.governance_kpis()["text"] if view == "shared" else None,
                     protection=protection() if view == "shared" else None,
                     builtin=a.builtin_info(), what_if_ops=list(a.WHAT_IF_OPS),
-                    rule_counts=rule_counts, rule_sev=home_summary()["rule_sev"],  # the side menu's Findings: severity, then rule
+                    rule_sev=home_summary()["rule_sev"],  # findings per severity, then rule: print header, Rules and Risks
                     people=side_people() if view == "shared" else None,
                     default_user=(a.users[0] if a.users else None) if view == "mine" else None)  # shared: the pages ask for a pick
     return dict(run), base
-
-
-def rule_badge():
-    """meta's findings once per data set: the worst severity found, its findings and rules, and findings per rule."""
-    def make():
-        worst = next((v for v in ("Critical", "High", "Medium", "Low") if any(x["severity"] == v for x in S["rows"])), None)
-        hit = [x["num"] for x in S["rows"] if x["severity"] == worst]
-        return worst, len(hit), len(set(hit)), dict(Counter(x["num"] for x in S["rows"]))
-    return a.cached("rule_badge", make)
 
 
 def sql_copy(view, sid):

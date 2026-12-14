@@ -246,11 +246,9 @@ export interface Meta {
   /** DuckDB copy of the data shown (cache.sql_info): file + schema, or why there is none */
   sql_copy?: { on: boolean; path: string; schema: string | null; note: string | null; written_at: string | null };
   error?: { detail: string; message: string }; // shared_not_loaded: SOURCE=direct reads only on a click
-  // rules: findings at the worst severity, title "75157 high findings in 6 rules"
-  pages: { key: Page; label: string; badge: number | null; severity?: Severity | null; title?: string | null; group: "home" | "access" | "ask" | "risk" | "govern" }[];
+  pages: { key: Page; label: string; group: "home" | "access" | "ask" | "risk" | "govern" }[];
   default_user: string | null; // My access: the signed-in user; shared: none, the pages ask for a pick
-  rule_counts: Record<string, number>; // findings per rule number
-  rule_sev?: Partial<Record<Severity, Record<string, number>>>; // findings per severity, then rule (rules 5 and 9 can be in two): the side menu's Findings
+  rule_sev?: Partial<Record<Severity, Record<string, number>>>; // findings per severity, then rule (rules 5 and 9 can be in two): print header, Rules and Risks
   people?: { admins: number; stale: number } | null; // side menu: admin holders; disabled or dormant people holding roles (shared only)
   prefixes: { func: string; tech: string };
   admin_roles: string[];

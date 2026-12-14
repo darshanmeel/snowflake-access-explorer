@@ -1224,7 +1224,7 @@ def test_graph_see_compare():  # screens 4, 7, 9
 
 def test_rules_paged():
     """Risks & fixes on a big account: counts and groups cover every finding, findings come a page at a time (of one
-    group when asked), the fix texts with /api/finding, and the side nav counts findings at the worst severity."""
+    group when asked), the fix texts with /api/finding, and meta's findings per severity, then rule."""
     every = js("/api/rules?sev=all", ["sev_counts", "groups", "groups_total", "findings_total", "offset", "limit", "areas"])
     n = every["total"]
     assert n == every["findings_total"] == sum(every["per_rule"].values()) == sum(every["sev_counts"].values()) > 4
@@ -1250,10 +1250,8 @@ def test_rules_paged():
     get("/api/finding?id=99999", 404)
     get("/api/finding?id=x", 404)
     m = js("/api/meta")
-    nav = {p["key"]: p for p in m["pages"]}["rules"]
-    crit = js("/api/rules?sev=Critical&limit=500")["findings"]
-    assert nav["badge"] == len(crit) and nav["severity"] == "Critical" and nav["title"].endswith(f"in {len({f['num'] for f in crit})} rules")
-    # the side menu's Findings: per severity, then rule, every finding once
+    assert not {"badge", "severity", "title"} & {k for p in m["pages"] for k in p} and "rule_counts" not in m
+    # per severity, then rule, every finding once
     assert {s: sum(v.values()) for s, v in m["rule_sev"].items()} == {s: k for s, k in every["sev_counts"].items() if k}
     assert m["rule_sev"]["Critical"] == {"7": 4, "26": 1} and {r["num"]: r["critical"] for r in m["rules"] if r["critical"]}.keys() == {"5", "9"}
     # a rule's findings: most people reached first
@@ -1345,9 +1343,8 @@ def test_review_grid_catalog_flow():  # screens 6, 8, 16
 
 
 def test_rule_by_grantee():
-    """One rule (the side menu's Findings): its findings per role or user, with their objects and what most say; the
-    menu's counts per rule from meta."""
-    n = js("/api/meta")["rule_counts"]
+    """One rule: its findings per role or user, with their objects and what most say; the counts per rule from Home."""
+    n = js("/api/home")["per_rule"]
     assert n and all(v > 0 for v in n.values())
     r = js("/api/rules?rule=18&by=grantee&sev=all")
     assert r["filters"]["rule"] == "18" and r["total"] == n["18"] == sum(g["findings"] for g in r["groups"])
@@ -1586,7 +1583,7 @@ def test_review_fixes():  # search answers, row policy list, defaults that exist
     s = js("/api/sensitive", ["row_list", "row_total", "row_offset"])  # Home sends only the count
     assert [r["object"] for r in s["row_list"]] == sorted(a.row_tables()) and s["row_total"] == js("/api/home")["protection"]["row_tables"]
     assert "row_list" not in js("/api/home")["protection"] and js("/api/sensitive?t_offset=1&limit=1")["row_list"][0]["object"] == sorted(a.row_tables())[1]
-    assert js("/api/meta")["pages"] and {"home_summary", "rule_badge"} <= set(a.memo)  # Home and meta count the findings once per data set
+    assert js("/api/meta")["pages"] and "home_summary" in a.memo  # Home and meta count the findings once per data set
     old = server.DEMO_USER
     try:
         server.DEMO_USER = "NOBODY_HERE"; server.forget()  # answers are kept per data set; this changes a setting
