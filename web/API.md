@@ -20,6 +20,8 @@ TypeScript types: `web/src/api/types.ts` (keep both in step).
 - **Names are ids.** A node id is `a.uid(name, user)`: a user whose name is also a role's gets the suffix `" (user)"`.
   Every response that holds names carries `refs` (kind of every id it mentions, sensitive objects, disabled users), so
   chips and mini paths draw without extra calls.
+- **Blank names.** An object whose own name is empty (`SALES.CORE.`) keeps that id; its `name` / `label` in titles,
+  graph boxes, table rows and chips is `"(blank name)"` (`a.BLANK`, `a.own_name`).
 - **Unknown kinds.** `access.py` is gaining database roles. The server maps `a.role_kind()` / `a.node_kind()` values
   to `NodeKind`: `"database"` -> `"database_role"`, `"database_role"` -> `"database_role"`, any other unknown value ->
   `"group"` with the raw value kept in `raw_kind`. Object types (`a.kinds`) pass through as strings; the UI falls back
@@ -730,7 +732,9 @@ Cards come a page at a time (`c_offset=`, `limit=`).
 Screen 9, Compare two people or roles (page key `compare`; `tab=plan&plan=equal|match|extras` the change text, page
 state only). `a.compare`: rows differences first (one page; `f=` keeps one side, `same=1` adds the same ones), counts and
 the changes as text: `match` gives B what only A has, `extras` takes away what only A has, `trim` takes away what only
-B has; Make B equal to A is `match` + `trim`. An admin side reaches what its real links reach. A side is a user (also
+B has (every first link of B's paths to an extra, or B's own grant); `equal_match` is `match` for everything A has that B
+no longer reaches after `trim` (a cut link can also carry what both have), so Make B equal to A is `equal_match` + `trim`
+and B ends exactly equal to A. An admin side reaches what its real links reach. A side is a user (also
 `X (user)`), else a role. Default B: the person sharing most roles with A, not an admin. `dbs` are not sent: the
 database picker searches `/api/list?what=databases`.
 
@@ -740,7 +744,7 @@ database picker searches `/api/list?what=databases`.
            a: { level, privileges[], sees } | null, b, extra_a[], extra_b[] }],
   rows_total, offset, any,                      // any: either reaches something in scope
   counts: { only_a, only_b, different, same },
-  match: Change[], extras: Change[], trim: Change[], refs }
+  match: Change[], extras: Change[], trim: Change[], equal_match: Change[], refs }
 ```
 
 ### GET /api/sensitive?view=&tag=&db=&people=0&a=&b=&o_offset=0&r_offset=0&limit=50
@@ -1148,6 +1152,30 @@ For a warehouse (`kind` `WAREHOUSE`) there are no ACCESS_HISTORY rows: the answe
 user: null, available, reason, warehouse: {used: [{user, queries, last}], unused: [users who can use or operate it and
 did not]}, source}`. It comes from the query-history read (`USAGE` rows; `source` is its state, `demo values` for fake
 data); `available` is false when that source is `UNAVAILABLE`, with `reason`.
+
+### GET /api/collineage?view=&names=&cols=&tables=1&between=0|1
+
+Table lineage (page key `tablelineage`, sends `tables=1`: no columns read) and Column lineage (page key `collineage`).
+`names`: up to 5 tables, views, streams or stages (comma list; `name=` too); `cols`: up to 10 ticked
+`DB.SCHEMA.OBJECT.COLUMN` (Column lineage only); `between`: show (1) or fold (0) the objects between the picks, default
+folded at 3 steps or more. Shared data only: in mine `reason` says so and nothing else is filled. Producers:
+`server.collineage_page`, `a.column_lineage`, `server.lineage_objects`, `server.loops`.
+
+```
+{ view, names[], days, max_tables, max_cols, reason,
+  tables: [{ name, type, fresh, columns: [{ name, up, down, mark }] }],   // every column (TBL_ACCESS_COLUMN), hops first
+  picks: [{ k, id, mark }], rows: ColHopRow[],                           // ticked columns, hop by hop
+  graph: Graph | null, whole?: Graph,                                    // whole: every table in the lineage, with the column dots
+  graphs: [{ name, graph }], common[], apart,                            // picks not on each other's chain: a graph each
+  relations: [{ src, dst, steps }], between: { n, shown } | null,
+  objects: [{ object, type, way, steps, pick, how: "defined"|"copied"|"joined", path[], fresh, last, freq, loop }],
+  loops: [{ src, dst, how, last, path[] }],                              // lines that close a cycle; path = the whole loop
+  check_sql, log_sql }                                                   // GET_LINEAGE and query-log text, never run
+```
+
+`objects`: each object once, at its fewest steps from a pick, up to `LINEAGE_MAX` each way per pick (as the graph).
+A graph node in the lineage of 2 or more picks on the same side carries `shared` (that count); upstream of one pick and
+downstream of another is between, not shared. Graph lines in `loops` carry `loop: true` and a tip.
 
 ### GET /api/sql?view=&page=&<the page's own parameters>
 
