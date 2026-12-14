@@ -2774,6 +2774,14 @@ def split_name(obj, kind=None):
     return (parts[0], parts[1], parts[2]) if len(parts) == 3 else (parts[0], "", parts[1])  # future grant in a database
 
 
+BLANK = "(blank name)"
+
+
+def own_name(obj, kind=None):
+    """split_name's own name for display: an empty one ("SALES.CORE.") shows as BLANK."""
+    return split_name(obj, kind)[2] or BLANK
+
+
 @functools.cache
 def is_data(kind):
     """Tables and views (any flavour), not future grants: what sensitivity and rule 17 count."""

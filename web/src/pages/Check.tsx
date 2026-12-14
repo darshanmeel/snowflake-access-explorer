@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApi } from "../api/client";
 import type { CheckPage, Inside, ListItem, Path, Refs } from "../api/types";
-import { NameList, Fold, Banner, Card, CodeOutput, DataTable, EmptyState, FilterChips, KindChips, MiniBar, Pager, Tabs } from "../components";
+import { NameList, Fold, Banner, Card, CodeOutput, DataTable, EmptyState, FilterChips, KindChips, MiniBar, own, Pager, Tabs } from "../components";
 import { apiParams, useApp, useOpen } from "../ctx";
 import { accessLines, cutLabel, cutTexts, cutWhatIf, needOf, nearestNote, nearestTitle, pickSubject, subjectIn, subjectLink, usedAnyway, verdictLine, warehouseNote } from "./verdict";
 import { BuiltinNote, col, CutBanner, GraphCard, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag } from "./common";
@@ -169,7 +169,7 @@ function NearLine({ d }: { d: CheckPage }) {
 
 function lineOf(d: CheckPage): string {
   const hid = d.access?.hidden ?? [];
-  if (hid.length && d.verdict === "yes") return `But they see ${hid.slice(0, 3).map((x) => x.split(".").pop()).join(", ")}${hid.length > 3 ? ` and ${hid.length - 3} more` : ""} through the app, which they cannot read themselves.`;
+  if (hid.length && d.verdict === "yes") return `But they see ${hid.slice(0, 3).map(own).join(", ")}${hid.length > 3 ? ` and ${hid.length - 3} more` : ""} through the app, which they cannot read themselves.`;
   const x = colsOf(d), n = d.nearest?.[0];
   if (d.verdict === "no") return n ? `Nearest way in: ${n.role}, held by ${n.holders} ${n.holders === 1 ? "person" : "people"} today.` : "";
   if (d.verdict === "partly" && x.all && x.masked.length) return `${x.masked.join(", ")} ${x.masked.length === 1 ? "is" : "are"} masked${x.clear.length ? `; ${x.clear.join(", ")} ${x.clear.length === 1 ? "is" : "are"} not` : ""}.`;
@@ -461,7 +461,7 @@ function Answer({ d }: { d: CheckPage }) {
       <CutBanner capped={d.capped} no={d.verdict === "no"} />
       {d.access?.app && <Card help={HELP["check.app"]} title="The app runs as its owner" sub={d.access.app.shows_sensitive ? `Viewers see what the owner role reads: ${d.access.app.shows_sensitive} sensitive ${d.access.app.shows_sensitive === 1 ? "object" : "objects"}, whatever they hold themselves.` : undefined}>
         <div className="ae-route">
-          {([["user", d.user, "opens"], ["object", d.object.split(".").pop()!, "runs as"], ["technical", d.access.app.owner.join(", "), "reads"], ["object", (d.access.app.shows ?? []).map((x) => x.split(".").pop()).join(", ") || "nothing", ""]] as const).map(([k, t, w], i, xs) => (
+          {([["user", d.user, "opens"], ["object", own(d.object), "runs as"], ["technical", d.access.app.owner.join(", "), "reads"], ["object", (d.access.app.shows ?? []).map(own).join(", ") || "nothing", ""]] as const).map(([k, t, w], i, xs) => (
             <span key={i} className="ae-route-step"><span className={`ae-route-node ae-route-${k}`}><span className="ae-mono">{t}</span><span className="ae-muted">{["Person", "Streamlit app", "owner of the app", d.access!.app!.shows_sensitive ? "sensitive" : "data"][i]}</span></span>
               {i < xs.length - 1 && <span className="ae-route-link"><span className="ae-route-say">{w}</span></span>}</span>))}
         </div>

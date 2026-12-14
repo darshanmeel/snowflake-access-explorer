@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import { download as saveText, toCsv } from "../components/table";
 import type { Fresh, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { bridge, levelsOf, withinLevels, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, PathChips, Tabs, Toggle, useCsv } from "../components";
+import { bridge, levelsOf, withinLevels, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, own, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { FRESH, TOKENS } from "../components/theme";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
@@ -283,7 +283,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
   const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object, h.type) && (h.way === "upstream" ? kept.up : kept.down).has(h.object)
     && (!how || (how === "defined" ? h.how.includes("defined") : how === "joined" ? h.how.includes("joined")
       : !h.how.includes("joined") && h.how.replace("defined", "").replace(" + ", "") !== ""))) : hops; // the table: matches only
-  const name = ln.up.name.split(".").pop();
+  const name = own(ln.up.name);
   const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>;
   return (
     <>
@@ -355,7 +355,7 @@ function LineageTab({ ln }: { ln: Lineage }) {
 /** A lineage path kept short: first … last · n steps; a click shows every step. */
 export function PathCell2({ path }: { path: string[] }) {
   const [open, setOpen] = useState(false);
-  const s = (n: string) => n.split(".").pop();
+  const s = own;
   if (path.length <= 2 || open) return <span className="ae-mono ae-small ae-wrap">{path.map(s).join(" → ")}</span>;
   return <button type="button" className="ae-link ae-mono ae-small" title={path.join(" → ")} onClick={() => setOpen(true)}>{s(path[0])} … {s(path[path.length - 1])} · {path.length - 1} steps</button>;
 }
@@ -389,7 +389,7 @@ function Levels({ rows, fresh, me }: { rows: Hop[]; fresh: (n: string) => Fresh 
                   <div key={n} className="ae-level-row">
                     {f && <span className="ae-fresh-key" title={f.last ? `Last load ${f.last}` : "No load seen"} style={{ background: f.age === "none" ? "transparent" : t[FRESH[f.age][0]] as string, borderColor: t[FRESH[f.age][0]] as string }} />}
                     {link(n)}<span className="ae-muted ae-small">{hs[0].type}</span>
-                    <span className="ae-muted ae-small">{l < 0 ? "feeds" : "from"} {hs.map((h) => h.via.split(".").pop()).join(", ")} · {[...new Set(hs.map((h) => h.how))].join(", ")}</span>
+                    <span className="ae-muted ae-small">{l < 0 ? "feeds" : "from"} {hs.map((h) => own(h.via)).join(", ")} · {[...new Set(hs.map((h) => h.how))].join(", ")}</span>
                   </div>);
               })}
               {l !== 0 && <div className="ae-muted ae-small">{plural(objs.length, "object")}</div>}
@@ -459,7 +459,7 @@ function ColumnLineage({ ln }: { ln: Lineage }) {
         && " Fix: Direct mode: Read Snowflake again (↻ at the bottom left). Snapshot tables: run sql/1_setup.sql, CALL SP_ACCESS_SNAPSHOT(), then Read Snowflake again."}</p>}
       {ln.columns && !ln.col_reason && !rows.length && <p className="ae-muted">No column copied into or out of it in the last {ln.days} days.</p>}
       {ln.maybe.length > 0 && <p>Maybe sensitive here, not tagged: {ln.maybe.map((m, i) => <span key={m.name}>{i > 0 && ", "}<span className="ae-mono">{m.name}</span> <span className="ae-muted">(copied {m.way} {m.column})</span></span>)}. Tag them to count them in the rules.</p>}
-      {rows.length > 0 && <DataTable csv={`${name.split(".").pop()}_column_lineage.csv`} rows={rows} limit={25} columns={[
+      {rows.length > 0 && <DataTable csv={`${own(name)}_column_lineage.csv`} rows={rows} limit={25} columns={[
         col("s", "Column here", (r: ColHop) => start(r) + word(r.marks.start), { wrap: "nowrap", render: (r: ColHop) =>
           <><span className="ae-mono">{start(r)}</span><SensChip m={r.marks.start} from={r.start ? ln.origins[`${name}.${r.start}`] : undefined} /></> }),
         col("w", "Way", (r: ColHop) => (r.way === "in" ? "source" : "use"), { wrap: "nowrap" }),

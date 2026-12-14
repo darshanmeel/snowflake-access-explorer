@@ -725,7 +725,7 @@ def node_label(n):
         return None
     db, sc, nm = a.split_name(n, k)
     g, lab = ui.TYPE_ICON.get(k, ("·", k.lower()))
-    return nm, f"{g} {lab}" + (f" · {db}.{sc}" if sc else f" · {db}" if db and db != nm else "")
+    return a.own_name(n, k), f"{g} {lab}" + (f" · {db}.{sc}" if sc else f" · {db}" if db and db != nm else "")
 
 
 def rule_dicts(rs):
@@ -2252,7 +2252,7 @@ def role_page(p, view):
         cols, os_ = a.valid_privs(t), [o for o in shown if objs[o]["type"] == t]
         w, h_off = window(p, "h_offset", len(os_)) if t == active else (slice(0, 0), 0)
         types_.append(dict(type=t, privs=cols, count=len(os_), offset=h_off,
-                           rows=[dict(object=o, name=objs[o]["name"], cells={pv: cell(o, pv) for pv in cols}, text=hl[o]["text"])
+                           rows=[dict(object=o, name=objs[o]["name"] or a.BLANK, cells={pv: cell(o, pv) for pv in cols}, text=hl[o]["text"])
                                  for o in os_[w]]))
     acc = account(admin, acct)
     ow, o_off = window(p, "o_offset", len(other))  # account and future grants: thousands on a big role
@@ -2273,7 +2273,7 @@ def role_page(p, view):
         held_by=dict(rows=us[:MAX_HELD] + rs[:MAX_HELD], total=len(h["rows"]), users=len(us), roles=len(rs),
                      revoke=h["revoke"]),
         holds=dict(types=types_, other=[dict(privilege=x["privilege"], cls=x["cls"], type=x["type"], object=x["object"],
-                                             name=x["name"]) for x in other[ow]], other_total=len(other), other_offset=o_off,
+                                             name=x["name"] or a.BLANK) for x in other[ow]], other_total=len(other), other_offset=o_off,
                    count=len(hold), objects=len(objs)),
         tabs=a.cached(("role_tabs", c["key"]), lambda: tab_list(eff, [], c["held"], acc)),
         roles=[reach_row(x) for x in c["held"]],
@@ -2511,7 +2511,7 @@ def object_page(p, view):
     db, sc, nm = a.split_name(o, t)
     us = sum(x["kind"] == "user" for x in c["grantees"])
     return dict(
-        view=view, object=dict(id=o, type=t, database=db, schema=sc, name=nm, sensitive=o in S["sens"],
+        view=view, object=dict(id=o, type=t, database=db, schema=sc, name=nm or a.BLANK, sensitive=o in S["sens"],
                                privileges=a.valid_privs(t)),
         filters=dict(type=t, priv=pv, active=active, users=only_users),
         kpis=dict(people=len(s["people"]), disabled=len(s["disabled"]), service=len(s["service"]), admin=len(s["admin"]),
@@ -2563,7 +2563,7 @@ def who_data(o, view):
         ps, s = a.policies_of(o), a.object_stats(o, t)
         only = s["admin_users"]  # no other way in: the graph of the paths does not draw them
         db, sc, nm = a.split_name(o, t)
-        head = dict(id=o, preset=None, type=t, database=db, schema=sc, name=a.future_label(o, t) or nm,
+        head = dict(id=o, preset=None, type=t, database=db, schema=sc, name=a.future_label(o, t) or nm or a.BLANK,
                     sensitive=o in S["sens"], tags=[a.tag_label(tg, v) for c, tg, v, _ in a.tags_of(o) if not c],
                     columns=len(a.sensitive_cols(o)) if data else 0,
                     masking=sorted({x["name"] for xs in ps["columns"].values() for x in xs}),
@@ -2908,7 +2908,7 @@ def multi_graph(title, centre, lane, links, edge, extra=None, between=None):
                         marks=[], rules=[], group=None, action=dict(kind="page", page="collineage", params=dict(between="1")))
         db, sc, nm = a.split_name(n, a.kinds.get(n))
         typ = a.kinds.get(n)
-        return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
+        return dict(id=n, name=n, label=nm or a.BLANK, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
                     kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[lane[n]], depth=None,
                     badge="", tip=n, marks=["sensitive"] if n in S["sens"] else [], rules=[], group=None, fresh=a.freshness(n), pick=n in centre,
                     action=None if n in centre else dict(kind="page", page="collineage", params=dict(names=",".join(others + [n])))) | (extra(n) if extra else {})
@@ -3040,7 +3040,7 @@ def lineage_graph(o, up, down):
     def node(n):
         x, (db, sc, nm) = info[n], a.split_name(n, a.kinds.get(n))
         typ = x["type"]
-        return dict(id=n, name=n, label=nm or n, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
+        return dict(id=n, name=n, label=nm or a.BLANK, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
                     kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[at[n]], depth=None,
                     badge="", tip=n + ("" if x["known"] else " (not in this data: dropped, in a share, or not visible)"),
                     marks=["sensitive"] if x["sensitive"] else [], rules=[], group=None, fresh=a.freshness(n),

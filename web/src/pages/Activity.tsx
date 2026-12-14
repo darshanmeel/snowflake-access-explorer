@@ -8,7 +8,7 @@ import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive } from "../api/types";
-import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, Pager } from "../components";
+import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
 
@@ -269,12 +269,12 @@ function lead(d: ActivityPage, objs: number, total: number, days: number): React
   const n = d.name;
   const top = (k: ActivityKey) => { const b = d.by![k][0]; return b && total ? { key: b.key, pc: Math.round((100 * sum(b)) / total) } : null; };
   const u = top("user"), ob = top("object");
-  if (d.what === "object" && u) return <>{u.key} makes {u.pc}% of the queries on {d.name.split(".").pop()}</>;
+  if (d.what === "object" && u) return <>{u.key} makes {u.pc}% of the queries on {own(d.name)}</>;
   if (d.what === "app") { const ppl = d.by!.user.filter((b) => !d.app?.runtime[b.key]).length;
     return <>The app {n} ran {fmt(total)} queries on {plural(objs, "object")}{ppl ? ` for ${ppl === 1 ? "1 person" : `${ppl} people`}` : ""} in {days} days, with its owner's rights.</>; }
   if (d.what === "scope") return <>{plural(objs, "object")} in {d.kind?.toLowerCase()} {n} {objs === 1 ? "was" : "were"} read or changed {fmt(total)} times in {days} days.</>;
   if (d.what === "role") return <>{n} is used by {plural(d.by!.user.length, "user")}, on {plural(objs, "object")}</>;
-  return <>{n} used {plural(objs, "object")}{ob && objs === 1 ? <>: {ob.key.split(".").pop()}</> : ob && <>, mostly {ob.key.split(".").pop()} ({ob.pc}%)</>}</>;
+  return <>{n} used {plural(objs, "object")}{ob && objs === 1 ? <>: {own(ob.key)}</> : ob && <>, mostly {own(ob.key)} ({ob.pc}%)</>}</>;
 }
 
 function Tiles({ d, work, open }: { d: ActivityPage; work: Work; open: Open }) {
@@ -419,7 +419,7 @@ function OffHours({ d, work, open }: { d: ActivityPage; work: Work; open: Open }
             return (
               <div key={g.key} className="ae-log-person">
                 <div className="ae-log-ph">
-                  <span className="ae-log-av">{initials(by === "object" ? (g.key ?? "").split(".").pop() : (g.key ?? "").split("@")[0])}</span>
+                  <span className="ae-log-av">{initials(by === "object" ? own(g.key ?? "") : (g.key ?? "").split("@")[0])}</span>
                   <div><button type="button" className="ae-link ae-mono" onClick={() => open(by, g.key)}>{g.key}</button>
                     {by === "user" && kind.get(g.key) !== "person" && <span className={`ae-otag ae-log-k-${kind.get(g.key)}`}>{kind.get(g.key)}</span>}
                     {by === "object" && d.objects?.[g.key]?.sensitive && <span className="ae-otag ae-sens-tag">sensitive</span>}

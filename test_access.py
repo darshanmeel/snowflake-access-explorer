@@ -189,6 +189,8 @@ def test_classes():
     assert s("WH_SALES_XS") == ("", "", "WH_SALES_XS") and s("SALES.CORE.<TABLE>", "FUTURE TABLE") == ("SALES", "CORE", "<TABLE>")
     assert s("ACCOUNT") == ("", "", "ACCOUNT") and s("SALES.CORE") == ("SALES", "CORE", "CORE")
     assert s("A.B_C", "ROLE") == ("", "", "A.B_C")  # role names are never split
+    assert s("SALES.CORE.") == ("SALES", "CORE", "") and a.own_name("SALES.CORE.") == a.BLANK  # Snowflake allows ""
+    assert a.own_name("SALES.CORE.TBL_CUSTOMER") == "TBL_CUSTOMER"
     r = next(x for x in a.grants("ENGINEER_01", True) if x["privilege"] == "INSERT" and x["object"].endswith("CUSTOMER"))
     assert r["cls"] == "write" and r["database"] == "SALES" and r["schema"] == "CORE" and r["granted"] == F + "ENGINEER"
 

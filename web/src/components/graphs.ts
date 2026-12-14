@@ -1,6 +1,10 @@
 // Pure graph helpers: build a lane graph from paths, combine boxes when big, expand combined boxes on click.
 import type { EdgeCls, Graph, GraphEdge, GraphGroup, GraphNode, NodeKind, PrivClass } from "../api/types";
 
+export const BLANK = "(blank name)";
+// An object's own name, the last part of DB.SCHEMA.NAME; Snowflake allows an empty one ("SALES.CORE.").
+export const own = (id: string) => id.split(".").pop() || BLANK;
+
 export const MAX_BOXES = 12; // a.MAX_OBJECTS: a lane's boxes before they combine
 
 const KNOWN = new Set<string>([

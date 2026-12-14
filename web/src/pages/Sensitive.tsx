@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../api/client";
 import type { SensitivePage } from "../api/types";
-import { Rows, Fold, Figs, Banner, Card, EmptyState, ListToolbar, Tabs, Waiting, type BarPart } from "../components";
+import { Rows, Fold, Figs, Banner, Card, EmptyState, ListToolbar, own, Tabs, Waiting, type BarPart } from "../components";
 import { apiParams, useApp } from "../ctx";
 import { Catalog } from "./Catalog";
 import { col, Controls, Head, Load, NameLink, pathCol, Sel, Tog, unread } from "./common";
@@ -61,7 +61,7 @@ export function SensitivePageView() {
             ]} />
             {part === "catalog" && (d.catalog ? <Catalog rows={d.catalog} /> : <Waiting />)}
             {part === "rows" && (d.row_total || !pol ? <RowTables d={d} /> : <EmptyState title="Not read">{pol.title}: tables with row policies are not known.</EmptyState>)}
-            {part === "objects" && <Card help={HELP["sens.objects"]} title={!polOff && d.objects[0]?.cols.length && !d.objects[0].masked[0] ? `${d.objects[0].name ?? d.objects[0].object.split(".").pop()} has no protection at all` : "Least protected first"}>
+            {part === "objects" && <Card help={HELP["sens.objects"]} title={!polOff && d.objects[0]?.cols.length && !d.objects[0].masked[0] ? `${d.objects[0].name || own(d.objects[0].object)} has no protection at all` : "Least protected first"}>
               <PagedTable path="sensitive" at="o_offset" total={d.objects_total} offset={d.objects_offset} pick={(x: SensitivePage) => x.objects}
                 csv="sensitive_objects.csv" rows={d.objects}
                 columns={[
@@ -135,7 +135,7 @@ function RowTables({ d }: { d: SensitivePage }) {
       <Fold label="Search" on={!!q}><ListToolbar search={q} onSearch={setQ} /></Fold>
       <PagedTable path="sensitive" at="t_offset" total={d.row_total} offset={d.row_offset} pick={(x: SensitivePage) => x.row_list}
         csv="row_policy_tables.csv" rows={d.row_list}
-        columns={[col("o", "Table", (r: T) => r.object, { render: (r: T) => <><NameLink id={r.object} refs={d.refs} label={r.object.split(".").pop()} />{r.sensitive && <span className="ae-sens-dot" title="sensitive" />}</>, wrap: "wrap" }),
+        columns={[col("o", "Table", (r: T) => r.object, { render: (r: T) => <><NameLink id={r.object} refs={d.refs} label={own(r.object)} />{r.sensitive && <span className="ae-sens-dot" title="sensitive" />}</>, wrap: "wrap" }),
           col("p", "Policy", (r: T) => r.policies.join(", "), { render: (r: T) => r.policies.map((x) => <div key={x} className="ae-mono" title={x}>{x.split(".").pop()}</div>), wrap: "wrap" }),
           col("a", "Every row", (r: T) => (r.known ? roles(r.all_rows) || "no role" : "unknown"), { wrap: "wrap", help: "Roles the policy text lets see every row",
             render: (r: T) => (r.known ? roles(r.all_rows) || <span className="ae-muted">no role</span> : <span className="ae-muted" title="The policy uses a mapping table, a function or other logic">unknown: open the table</span>) }),

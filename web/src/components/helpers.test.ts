@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PrivRow } from "../api/types";
-import { buckets, combine, edgeTip, expand, foldRoles, makeNode, normKind, pathGraph, related } from "./graphs";
+import { BLANK, buckets, combine, edgeTip, expand, foldRoles, makeNode, normKind, own, pathGraph, related } from "./graphs";
 import { labelSpots, roundPath, wrap } from "./layout";
 import { filterRows, sortRows, toCsv } from "./table";
 import { tabGraph } from "./tabgraph";
@@ -153,5 +153,11 @@ describe("helpers", () => {
     expect(sortRows(rows, (r) => r.n, -1)[0].n).toBe(10);
     expect(filterRows(rows, "X1", [(r) => r.a])).toHaveLength(1);
     expect(toCsv(["a"], [['he said "hi", ok']])).toBe('a\r\n"he said ""hi"", ok"');
+  });
+});
+
+describe("own", () => {
+  it("shows an empty own name as (blank name), never \"\"", () => {
+    expect([own("SALES.CORE.TBL_A"), own("SALES.CORE."), own("WH_X")]).toEqual(["TBL_A", BLANK, "WH_X"]);
   });
 });

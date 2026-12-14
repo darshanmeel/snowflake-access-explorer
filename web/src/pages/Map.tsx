@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useApi } from "../api/client";
 import type { Graph as G, GraphNode, ListItem, MapNode, MapPage } from "../api/types";
-import { Fold, Card, EmptyState, Graph, LEVEL_WORD, Tabs, Toggle } from "../components";
+import { Fold, Card, EmptyState, Graph, LEVEL_WORD, own, Tabs, Toggle } from "../components";
 import { apiParams, useApp } from "../ctx";
 import { lean, GraphCard, Load, Pick, PickFirst, ScopePick, Sel } from "./common";
 import { riskIds, startOf } from "./screens";
@@ -88,7 +88,7 @@ function OldDiagram({ mode, name }: { mode: string; name: string }) {
     const roles = x.nodes.filter((n) => !["user", "object", "fold", "schema_group", "database_group", "type_group", "lane_group"].includes(n.kind) && n.id !== name).length;
     const people = x.nodes.filter((n) => n.kind === "user" && n.name !== name).length, objs = x.header.match(/([\d,]+) objects?/)?.[1] ?? String(x.nodes.filter((n) => n.kind === "object").length);
     const w = (n: number | string, one: string, many = `${one}s`) => `${n} ${String(n) === "1" ? one : many}`;
-    const short = mode === "object" ? name.split(".").pop() : name; // a login can be an email: only objects are shortened
+    const short = mode === "object" ? own(name) : name; // a login can be an email: only objects are shortened
     return mode === "object" ? `${w(people, "person", "people")} come in to ${short} through ${w(roles, "role")}` : mode === "role" ? `${short} opens ${w(objs, "object")}${people ? ` for ${w(people, "person", "people")}` : ""}` : `${short} reaches ${w(objs, "object")} through ${w(roles, "role")}`;
   };
   return <Load s={g}>{(x) => (x ? <><GraphCard help={HELP["map.graph"]} leans={mode !== "object"} g={x} title={mode === "object" ? "Every way in" : mode === "role" ? "Who holds it, what it opens" : "Person to roles to objects"} /><p className="ae-answer">{x.focus ? `What passes through ${x.focus.label}` : said(x)}</p></> : <EmptyState title="Nothing to draw" />)}</Load>;
@@ -150,7 +150,7 @@ function Detail({ d, n, x }: { d: MapPage; n: GraphNode; x: MapNode }) {
   const open = () => (n.kind === "user" ? c.nav("access", { user: n.name }) : n.kind === "object" ? c.nav("object", { name: n.id }) : c.nav("access", { role: n.id }));
   const chips = (xs: string[], kind: string, more: number) => (
     <div className="ae-gchips">
-      {xs.map((v) => <button type="button" key={v} className={`ae-chip ae-chip-${kind}`} onClick={() => c.set(startOf(kind, v))} title={`${v}: make it the start`}>{d.refs.labels[v] ?? (kind === "user" ? v : v.split(".").pop())}</button>)}
+      {xs.map((v) => <button type="button" key={v} className={`ae-chip ae-chip-${kind}`} onClick={() => c.set(startOf(kind, v))} title={`${v}: make it the start`}>{d.refs.labels[v] ?? (kind === "user" ? v : own(v))}</button>)}
       {more > xs.length && <span className="ae-muted">+{more - xs.length} more</span>}
     </div>
   );

@@ -1551,6 +1551,32 @@ def test_pages_empty():
         a.build(a.fake())
 
 
+def test_blank_name():  # an object named "" ("SALES.CORE."): its own name shows as a.BLANK, its id stays
+    o, r = "SALES.CORE.", a.TECH + "SALES_CORE_READ"
+    d = a.fake()
+    d["GRANT"].append(dict(GRANTEE_ROLE=r, PRIVILEGE="SELECT", GRANTED_ON="TABLE", OBJECT_NAME=o, IS_FUTURE=False))
+    old = server.read_shared
+    try:
+        server.read_shared = lambda: d
+        server.cache.MEM.pop(server.KEY, None)
+        server.forget()
+        a.memo.clear()
+        a.built.clear()
+        ob = js(f"/api/object?name={quote(o)}", OBJECT)
+        assert ob["object"]["id"] == o and ob["object"]["name"] == a.BLANK
+        assert js(f"/api/who?name={quote(o)}")["object"]["name"] == a.BLANK
+        ns = ob["graph"]["nodes"] + js(f"/api/role?name={r}")["graph"]["nodes"]
+        assert all(n["label"] for n in ns) and a.BLANK in {n["label"] for n in ns if n["id"] == o}
+        rows = [x for t in js(f"/api/role?name={r}&htype=TABLE&limit=500")["holds"]["types"] for x in t["rows"]]
+        assert {x["name"] for x in rows if x["object"] == o} == {a.BLANK} and all(x["name"] for x in rows)
+    finally:
+        server.read_shared = old
+        server.cache.MEM.pop(server.KEY, None)
+        server.forget()
+        a.memo.clear()
+        a.built.clear()
+        a.build(a.fake())
+
 def test_review_fixes():  # search answers, row policy list, defaults that exist, compare without users
     f = {i["id"]: i for i in js("/api/find?q=ENGINEER_01")["items"]}
     n = js(f"/api/access?user={server.DEMO_USER}")["counts"]  # shared Home has nobody until one is picked

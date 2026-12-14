@@ -5,7 +5,7 @@ import { scoped } from "./changeplan";
 import { useEffect, useRef, useState } from "react";
 import { get, useApi } from "../api/client";
 import type { FindItem, HomeCards, HomePage, Page, Severity } from "../api/types";
-import { AgeBars, Card, EmptyState, FilterChips, NameList, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
+import { AgeBars, Card, EmptyState, FilterChips, NameList, own, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
 import { action, areaTakeaway, attention, busiest, depthRows, depthTakeaway, dots, effort, headline, peopleTakeaway, readers, severityTakeaway, weekend, why } from "./homedata";
 import { useApp } from "../ctx";
 import { Load, unread } from "./common";
@@ -240,7 +240,7 @@ function ActRow({ r, prot }: { r: Act; prot: NonNullable<HomePage["protection"]>
   const mask = r.num === "6", cols = prot.unmasked_columns;
   const act = mask ? { text: `Mask ${cols.toLocaleString("en-US")} sensitive ${cols === 1 ? "column" : "columns"}`, kind: "Protect" } : action(r.num, r.subjects, rule?.fix, r.title);
   const some = r.names.slice(0, TOP).map((x) => x.id.replace(/ \(user\)$/, "")).join(", ") + (r.subjects > TOP ? ` and ${(r.subjects - TOP).toLocaleString("en-US")} more` : "");
-  const reason = mask ? `${prot.unmasked_names.slice(0, TOP).map((x) => `${x.column} in ${x.object.split(".").pop()}`).join(", ")}${cols > TOP ? ` and ${(cols - TOP).toLocaleString("en-US")} more` : ""}` : `${some} ${why(r.num, r.title)}`;
+  const reason = mask ? `${prot.unmasked_names.slice(0, TOP).map((x) => `${x.column} in ${own(x.object)}`).join(", ")}${cols > TOP ? ` and ${(cols - TOP).toLocaleString("en-US")} more` : ""}` : `${some} ${why(r.num, r.title)}`;
   const go = () => c.nav("rules", { rule: r.num, sev: r.severity });
   return (
     <details className="ae-act-row">

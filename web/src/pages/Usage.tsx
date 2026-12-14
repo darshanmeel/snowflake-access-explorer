@@ -2,7 +2,7 @@
 // queries, last use and a suggestion. The unused grants go to the change plan (simulated on What if, never run).
 import { get, useApi } from "../api/client";
 import type { ListItem, UsagePage, UsageRow } from "../api/types";
-import { Fold, AccessPill, Card, CodeOutput, EmptyState, FilterChips, ListToolbar, Pager, Tabs } from "../components";
+import { Fold, AccessPill, Card, CodeOutput, EmptyState, FilterChips, ListToolbar, own, Pager, Tabs } from "../components";
 import { download } from "../components/table";
 import { apiParams, useApp, useOpen } from "../ctx";
 import { addTo, changeText, inPlan, plan, planTexts, useSaved } from "./changeplan";
@@ -136,7 +136,7 @@ function Row({ r, weeks, open }: { r: UsageRow; weeks: string[]; open: (id: stri
   return (
     <div className="ae-urow" role="row">
       <span className="ae-ocell">
-        <button type="button" className="ae-link ae-mono ae-oname" onClick={() => open(r.object)}>{r.object.split(".").pop()}</button>
+        <button type="button" className="ae-link ae-mono ae-oname" onClick={() => open(r.object)}>{own(r.object)}</button>
         <span className="ae-muted ae-osub">{r.type.toLowerCase()}{ns ? ` · ${ns}` : ""}{r.sensitive && <span className="ae-sens-word"> · sensitive</span>}</span>
       </span>
       <AccessPill level={r.level} />

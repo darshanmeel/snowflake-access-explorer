@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
 import type { AccessObject, AccessPage, ListItem, RolePage } from "../api/types";
-import { Card, Figs, Tabs, EmptyState, FilterChips, FindingChip, KindChips, IdentityCard, ListToolbar, Pager, Toggle } from "../components";
+import { Card, Figs, Tabs, EmptyState, FilterChips, FindingChip, KindChips, IdentityCard, ListToolbar, own, Pager, Toggle } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
 import { ActivityTab } from "./Activity";
 import { ChangeFeed } from "./Changes";
@@ -127,7 +127,7 @@ function Body({ d }: { d: AccessPage }) {
                     <Fragment key={id}>
                       <div className="ae-orow" role="row">
                         <span className="ae-ocell">
-                          <button type="button" className="ae-link ae-mono ae-oname" onClick={() => lo.open(x.object)}>{x.label ?? x.object.split(".").pop()}</button>
+                          <button type="button" className="ae-link ae-mono ae-oname" onClick={() => lo.open(x.object)}>{x.label ?? own(x.object)}</button>
                           <span className="ae-muted ae-osub">{x.type.toLowerCase()}{x.schema ? ` · ${x.database}.${x.schema}` : ""}</span>
                           {x.findings.length > 0 && isOpen && <span className="ae-ochips">{x.findings.map((f) => <FindingChip key={f.num} {...f} onOpen={() => ruleLink(f.num)} />)}</span>}
                         </span>
@@ -189,7 +189,7 @@ function Body({ d }: { d: AccessPage }) {
       {figs}
       {n.read > 0 && objects_}
       {d.runs_total + d.powers_total > 0 && <Card help={HELP["access.run"]} title="Can also run">
-        <ul className="ae-runlist">{[...powers.slice(0, 2), ...runs.slice(0, 5)].map((x) => <li key={x.object + x.privileges.join()}><span><b className="ae-mono">{x.category === "account" ? x.privileges.join(", ") : x.object.split(".").pop()}</b> <span className={x.category === "account" ? "ae-bad" : "ae-muted"}>{x.category === "account" ? (x.object === "ACCOUNT" ? "account power" : `on ${x.object}`) : `${x.type.toLowerCase()}${x.level === "own" ? " (owns)" : ""}`}</span></span><span className="ae-mono ae-muted">{x.holder === "PUBLIC" ? "PUBLIC (everyone)" : x.holder}</span></li>)}</ul>
+        <ul className="ae-runlist">{[...powers.slice(0, 2), ...runs.slice(0, 5)].map((x) => <li key={x.object + x.privileges.join()}><span><b className="ae-mono">{x.category === "account" ? x.privileges.join(", ") : own(x.object)}</b> <span className={x.category === "account" ? "ae-bad" : "ae-muted"}>{x.category === "account" ? (x.object === "ACCOUNT" ? "account power" : `on ${x.object}`) : `${x.type.toLowerCase()}${x.level === "own" ? " (owns)" : ""}`}</span></span><span className="ae-mono ae-muted">{x.holder === "PUBLIC" ? "PUBLIC (everyone)" : x.holder}</span></li>)}</ul>
         {d.runs_total + d.powers_total > Math.min(2, powers.length) + Math.min(5, runs.length) && <button type="button" className="ae-link" onClick={() => c.set({ show: "runs" })}>All {(d.runs_total + d.powers_total).toLocaleString("en-US")}</button>}
       </Card>}
       <details className="ae-fold"><summary>Why, risks, identity, other questions</summary><div className="ae-fold-in">
