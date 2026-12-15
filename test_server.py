@@ -2238,6 +2238,66 @@ def test_kept_while_busy():
         assert got == {"home": 200, "page": 200}, got
 
 
+def lineage_big(n=6000, layers=12, back=1500):
+    """The fake data plus n objects in layers, each built from 3 of the layer before and one further back (views:
+    defined; tables: copied), the first layer beside a sensitive table, and back hops that close loops through views
+    and copies. Returns (data, a table in the middle)."""
+    import random
+    rnd, d = random.Random(5), a.fake()
+    day = d["run"]["FINISHED_AT"][:10]
+    lay = [[f"SALES.MART.LV{L:02}_{i:05}" for i in range(n // layers)] for L in range(layers)]
+    view = lambda o: o.startswith("SALES.MART.LV") and int(o[13:15]) % 3 > 0
+    for o in (o for x in lay for o in x):
+        d["GRANT"].append(dict(GRANTEE_ROLE=a.TECH + "SALES_MART_READ", PRIVILEGE="SELECT", GRANTED_ON="VIEW" if view(o) else "TABLE",
+                               OBJECT_NAME=o, IS_FUTURE=False))
+    lay[0].append("SALES.CORE.TBL_CUSTOMER")
+
+    def hop(s, o):
+        if view(o):
+            d["DEPENDENCY"].append(dict(OBJECT_NAME=o, OBJECT_TYPE="VIEW", REFERENCED_NAME=s, REFERENCED_TYPE="TABLE", DEPENDENCY_TYPE="BY_NAME"))
+        else:
+            d["ACTIVITY"].append(dict(DAY=day, USER_NAME="SVC_DEPLOY", ROLE_NAME=a.FUNC + "DEPLOY", CLIENT="PythonConnector", OBJECT_NAME=o,
+                                      ACTION="MOVE", QUERY_TYPE="INSERT", QUERIES=1, LAST_USED=f"{day} 06:00", HOURS={"6": 1}, APP=None, SOURCE=s))
+    for L in range(1, layers):
+        for o in lay[L]:
+            for s in rnd.sample(lay[L - 1], 3) + [rnd.choice(lay[rnd.randrange(L)])]:
+                hop(s, o)
+    for _ in range(back):
+        L = rnd.randrange(3, layers)
+        hop(rnd.choice(lay[L]), rnd.choice(lay[rnd.randrange(1, L - 1)]))
+    return d, next(o for o in lay[layers // 2] if not view(o))
+
+
+def test_lineage_perf():
+    """Table lineage opened cold on a big lineage with loops: the first meta (build and every rule check, rule 30 over
+    deep view chains) and the first table lineage. 20 s and more before the walks were bounded (rule 30 per view, a
+    whole-graph walk per loop); about 2 s now. PERF=0 skips it."""
+    if os.environ.get("PERF") == "0":
+        return
+    import test_access
+    d, o = lineage_big()
+    old, got = server.read_shared, {}
+
+    def reset():
+        server.cache.MEM.pop(server.KEY, None)
+        server.forget()
+        a.memo.clear()
+        a.built.clear()
+
+    def open_cold():
+        assert c.get("/api/meta").status_code == 200
+        got["cl"] = js(f"/api/collineage?names={o}&tables=1")
+    try:
+        server.read_shared = lambda key=None: d
+        reset()
+        test_access.timed(open_cold, 8, reset, runs=3)
+        assert len(got["cl"]["loops"]) > 50 and len(got["cl"]["objects"]) > 1000
+        assert sum(f["num"] == "30" for f in a.cached("findings", a.findings)) > 1000
+    finally:
+        server.read_shared = old
+        reset()
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

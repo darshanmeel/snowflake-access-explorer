@@ -2624,14 +2624,39 @@ def loops(names):
                     elif not x["seen"]:
                         walk(x)
             walk(a.lineage_tree(o, up))
+    feeds = lambda x: a.dep_of.get(x, {}).keys() | a.moved_to.get(x, {}).keys()
+    fed_by = lambda x: a.deps.get(x, {}).keys() | a.moved_from.get(x, {}).keys()
+
     def cycle(s_, d_):  # d_ ... s_ the fewest steps, then back to d_: the whole loop in data-flow order
+        # Meet in the middle first (d_ down, s_ up, the smaller side a level at a time), then the fewest-steps walk from
+        # d_ kept to the objects on a fewest-steps chain: the same chain, without walking the whole graph per loop.
+        f, b, ends, meet = {d_: 0}, {s_: 0}, [[d_], [s_]], {d_} & {s_}
+        while not meet:
+            k = int(len(ends[0]) > len(ends[1]))
+            dist, other, nxt, new = (b, f, fed_by, []) if k else (f, b, feeds, [])
+            for x in ends[k]:
+                for y in nxt(x) - dist.keys():
+                    dist[y] = dist[x] + 1
+                    new.append(y)
+            ends[k] = new
+            if not new:
+                return [s_, d_]
+            meet = {y for y in ends[k] if y in other}
+        on = set(meet)
+        for dist, nxt in ((f, fed_by), (b, feeds)):  # from where they meet back to d_, and on to s_
+            todo = list(meet)
+            for x in todo:
+                for y in nxt(x):
+                    if dist.get(y) == dist[x] - 1 and y not in on:
+                        on.add(y)
+                        todo.append(y)
         prev, todo = {d_: None}, [d_]
         for x in todo:
-            for y in sorted(set(a.dep_of.get(x, {})) | set(a.moved_to.get(x, {}))):
+            if s_ in prev:
+                break
+            for y in sorted(feeds(x) & on):
                 if y not in prev:
                     prev[y], _ = x, todo.append(y)
-        if s_ not in prev:
-            return [s_, d_]
         chain = [s_]
         while prev[chain[-1]] is not None:
             chain.append(prev[chain[-1]])
@@ -2707,7 +2732,7 @@ def collineage_page(p, view):
     for r in out["objects"]:
         r["loop"] = r["object"] in in_loop
     if not picks:
-        return shared(names, out | between_of(mark_loops(tables_graph(names, between), out["loops"])) | split([(o, tables_graph([o])) for o in names]))
+        return shared(names, out | between_of(mark_loops(tables_graph(names, between), out["loops"])) | split([(o, tables_graph([o])) for o in names] if len(names) > 1 else []))
     rows = []
     for k, x in enumerate(picks, 1):
         o = next(o for o in names if x.startswith(o + "."))
@@ -2802,14 +2827,16 @@ def relations(names):
     """How the picked tables depend on each other: [dict(src, dst, steps)] when dst is downstream of src (the fewest
     steps over the lineage, defined or copied)."""
     out = []
-    for s_ in names:
-        seen, todo = {s_: 0}, [s_]
-        while todo:
-            x = todo.pop(0)
+    for s_ in names if len(names) > 1 else []:
+        seen, todo, left = {s_: 0}, [s_], set(names) - {s_}
+        for x in todo:
+            if not left:  # every other pick found at its fewest steps: the rest can't change them
+                break
             for y in list(a.dep_of.get(x, {})) + list(a.moved_to.get(x, {})):
                 if y not in seen and seen[x] < a.LINEAGE_MAX:
                     seen[y] = seen[x] + 1
                     todo.append(y)
+                    left.discard(y)
         out += [dict(src=s_, dst=d_, steps=seen[d_]) for d_ in names if d_ != s_ and d_ in seen]
     return out
 

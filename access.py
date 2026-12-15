@@ -8780,12 +8780,39 @@ def rule30():
     reaches a sensitive object with data in clear (bare_cols) that the role cannot read itself."""
     out, reads = [], {}  # reads: read_roles per sensitive object, once, not once per view and role
     bare = {b: c for b in sensitive() if (c := bare_cols(b)) is not None}
-    for v in sorted(o for o in deps if is_data(kinds.get(o, "")) and kinds[o] != "STREAM"):  # streams: rule 22
-        hit = {b: (chain, bare[b]) for b, chain in bases(v).items() if b in bare}
+    # One walk down from each bare object (its steps to every object built on it), not a walk up from every view:
+    # that copied a chain per object reached and never finished on deep or looped view chains.
+    below, built_on = {}, {}
+    for b in bare:
+        dist, todo = {b: 0}, [b]
+        for x in todo:
+            for y in dep_of.get(x, {}):
+                if y not in dist:
+                    dist[y] = dist[x] + 1
+                    todo.append(y)
+                    built_on.setdefault(y, []).append(b)
+        below[b] = dist
+
+    def way_up(v, b):  # bases(v)[b]: its walk up from v, kept to the objects one step nearer b, gives the same chain
+        dist, prev, todo = below[b], {v: None}, [v]
+        for x in todo:
+            if b in prev:
+                break
+            for y in sorted(deps.get(x, {})):
+                if y not in prev and dist.get(y) == dist[x] - 1:
+                    prev[y] = x
+                    todo.append(y)
+        c = [b]
+        while prev[c[-1]] is not None:
+            c.append(prev[c[-1]])
+        return c[::-1]
+    for v in sorted(o for o in built_on if is_data(kinds.get(o, "")) and kinds[o] != "STREAM"):  # streams: rule 22
+        hit = {b: (way_up(v, b), bare[b]) for b in built_on[v]}
         if not hit:
             continue
-        best = {}
+        best, kind = {}, {}
         for r, pv, k in on.get(v, []):  # the shortest path per role, as rule 22
+            kind.setdefault((r, pv), k)  # holder_edge's kind without its scan of every grant the holder has
             for (x, u), (_, q) in up_rows(r).items() if pv in READ_PRIVS else ():
                 p = q[::-1]
                 if (not u and role_kind(x) in ("functional", "group") and not is_build(x)
@@ -8798,7 +8825,7 @@ def rule30():
                 if x not in reads[b]:
                     via = f" through {', '.join(chain[1:-1])}" if len(chain) > 2 else ""
                     out.append(find("30", x, f"reads {v}, built on sensitive {b}{via}, but cannot read {b}"
-                                    + (f" (in clear: {', '.join(cols)})" if cols else ""), p + [v], [holder_edge(p[-1], pv, v)]))
+                                    + (f" (in clear: {', '.join(cols)})" if cols else ""), p + [v], [priv_edge(p[-1], pv, kind[p[-1], pv], v)]))
     return out
 
 
