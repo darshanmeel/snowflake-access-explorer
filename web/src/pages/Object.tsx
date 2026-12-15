@@ -94,33 +94,6 @@ function Who({ d }: { d: WhoPage }) {
     <>
       <BuiltinNote b={d.builtin} />
       {d.app && <AppNote app={d.app} />}
-      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "detail" ? null : k, part: null })} tabs={[
-        { key: "detail", label: admin ? "Admin holders table" : "Graph & trace" },
-        { key: "people", label: "Who", count: d.counts.people },
-        ...(cols ? [{ key: "columns", label: "Columns" }] : []),
-        ...(lin ? [{ key: "lineage", label: "Lineage" }] : []),
-        ...(admin ? [] : [{ key: "activity", label: "Activity" }, { key: "history", label: "History" }]),
-      ]} />
-      {show === "detail" && (admin ? <AdminDetail /> : <><Detail id={o.id ?? ""} part="summary" /><List d={d} only="trace" /><Answer d={d} /></>)}
-      {show === "people" && <>
-        {part === "level" ? <><List d={d} only="trace" />{!admin && <Answer d={d} />}<List d={d} only="table" /><For d={d} /><UsedNoGrant d={d} /></> : <Detail id={o.id ?? ""} part={part} />}
-        {!admin && lvl2([{ key: "level", label: "Who and how" }, { key: "who", label: "By path" }, { key: "users", label: "Users × privileges" }], "level")}
-      </>}
-      {show === "columns" && <>
-        {d.columns.length > 0 && <p className="ae-answer">{bare} of {plural(d.columns.length, "sensitive column")} {bare === 1 ? "has" : "have"} no mask</p>}
-        {!d.columns.length && o.sensitive && <p className="ae-answer">The whole object is tagged sensitive, not single columns</p>}
-        <Detail id={o.id ?? ""} part={part} />
-        {part === "sens" && d.columns.length > 0 && <Fold label="How many see each column"><ColumnsCard d={d} /></Fold>}
-        {d.by_role && lvl2([{ key: "sens", label: "Per column" }, { key: "sees", label: "By role" }], "sens")}
-      </>}
-      {show === "detail" && ln && <ExposedNote ln={ln} />}
-      {show === "lineage" && ln && <>
-        <Tabs nav={2} active={c.params.lsub === "full" ? "full" : "overview"} onChange={(k) => c.set({ lsub: k === "overview" ? null : k }, { stay: true })}
-          tabs={[{ key: "overview", label: "Overview" }, { key: "full", label: "Full lineage" }]} />
-        {c.params.lsub === "full" ? <LineageTab ln={ln} links={d.links} deep={d.deep} /> : <LineageOverview ln={ln} links={d.links} deep={d.deep} />}</>}
-      {show === "activity" && <ActivityTab what="object" name={o.id ?? ""} user={c.params.as} />}
-      {show === "history" && <ChangeFeed subject={o.id ?? ""} />}
-      {(show === "people" || show === "detail") && <Risks list={d.risks} />}
       <div className="ae-objhead">
         <div>
           {o.database && <div className="ae-muted ae-crumb">{[o.database, o.schema].filter(Boolean).join(" › ")} ›</div>}
@@ -134,6 +107,33 @@ function Who({ d }: { d: WhoPage }) {
           {csvOn && show !== "lineage" && <button type="button" className="ae-btn" onClick={save}>Export CSV</button>}
         </div>
       </div>
+      {(show === "people" || show === "detail") && <Risks list={d.risks} />}
+      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "detail" ? null : k, part: null })} tabs={[
+        { key: "detail", label: admin ? "Admin holders table" : "Graph & trace" },
+        { key: "people", label: "Who", count: d.counts.people },
+        ...(cols ? [{ key: "columns", label: "Columns" }] : []),
+        ...(lin ? [{ key: "lineage", label: "Lineage" }] : []),
+        ...(admin ? [] : [{ key: "activity", label: "Activity" }, { key: "history", label: "History" }]),
+      ]} />
+      {show === "detail" && (admin ? <AdminDetail /> : <><Detail id={o.id ?? ""} part="summary" /><List d={d} only="trace" /><Answer d={d} /></>)}
+      {show === "people" && <>
+        {!admin && lvl2([{ key: "level", label: "Who and how" }, { key: "who", label: "By path" }, { key: "users", label: "Users × privileges" }], "level")}
+        {part === "level" ? <><List d={d} only="trace" />{!admin && <Answer d={d} />}<List d={d} only="table" /><For d={d} /><UsedNoGrant d={d} /></> : <Detail id={o.id ?? ""} part={part} />}
+      </>}
+      {show === "columns" && <>
+        {d.columns.length > 0 && <p className="ae-answer">{bare} of {plural(d.columns.length, "sensitive column")} {bare === 1 ? "has" : "have"} no mask</p>}
+        {!d.columns.length && o.sensitive && <p className="ae-answer">The whole object is tagged sensitive, not single columns</p>}
+        {d.by_role && lvl2([{ key: "sens", label: "Per column" }, { key: "sees", label: "By role" }], "sens")}
+        <Detail id={o.id ?? ""} part={part} />
+        {part === "sens" && d.columns.length > 0 && <Fold label="How many see each column"><ColumnsCard d={d} /></Fold>}
+      </>}
+      {show === "detail" && ln && <ExposedNote ln={ln} />}
+      {show === "lineage" && ln && <>
+        <Tabs nav={2} active={c.params.lsub === "full" ? "full" : "overview"} onChange={(k) => c.set({ lsub: k === "overview" ? null : k }, { stay: true })}
+          tabs={[{ key: "overview", label: "Overview" }, { key: "full", label: "Full lineage" }]} />
+        {c.params.lsub === "full" ? <LineageTab ln={ln} links={d.links} deep={d.deep} /> : <LineageOverview ln={ln} links={d.links} deep={d.deep} />}</>}
+      {show === "activity" && <ActivityTab what="object" name={o.id ?? ""} user={c.params.as} />}
+      {show === "history" && <ChangeFeed subject={o.id ?? ""} />}
     </>
   );
 }
