@@ -11,7 +11,7 @@ export { PathText } from "./PathText";
 export { PathStrip, foldPath } from "./PathStrip";
 export { GroupedGrantees, groupGrantees, StatusDot } from "./Grantees";
 export { Findings as FindingList, firstTab, groupByRule, SEVERITIES } from "./Findings";
-export { Banner, Card, Chips, Figs, Fold, KpiRow, Root, SqlCtx, Tabs, type CardHelp, type ChipItem, type Kpi, type TabItem } from "./parts";
+export { Banner, Card, Chips, Figs, Fold, KpiRow, Root, SideSlot, SqlCtx, Tabs, type CardHelp, type ChipItem, type Kpi, type TabItem } from "./parts";
 export { TOKENS, themeVars, kindStyle, KIND_LABEL, PCLASS, type ThemeName , SERIES, FRESH, FREQ } from "./theme";
 export { TAB_ORDER, TAB_LABEL, privTab, tabList, tabRows, tabRoles, byObject } from "./tabs";
 export { buckets, combine, edgeTip, bridge, expand, fold, foldLanes, foldRoles, keepPath, nameMatch, own, type NameMode, legendOf, normKind, pathGraph, related, MAX_BOXES, withinLevels, levelsOf } from "./graphs";

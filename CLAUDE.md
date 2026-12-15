@@ -105,7 +105,10 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   (`collineage`): up to 5 tables, 10 ticked columns.
 - Keep `FAKE=1` mode on the fake data in `access.py`, so it runs without Snowflake. Fake data keeps at least
   one finding per rule.
-- UI: a short left menu, one entry per question (`MENU` in `App.tsx`; an entry with several pages shows them as tabs on top), a page's sections as a tab bar on the page (`Tabs nav`, level 2 as chips), never stacked one under the other; long lists fold (first few, then +N more). Level 1 tabs are folder tabs on a
+- UI (the audit app's layout): a short left menu by topic (Access / Data flow / Risk / Governance; `MENU` in `App.tsx`; an
+  entry with several pages shows them as tabs on top); the open entry lists its page's main sections nested under it
+  (`Tabs nav` portals into `SideSlot`; folded or narrow menu: on the page), the page opens with a tinted header band and
+  its inner tabs (`Tabs nav={2}`) as folder tabs, never stacked one under the other; long lists fold (first few, then +N more). Level 1 tabs are folder tabs on a
   ruled line (the audit app's look), arrow keys move between tabs. A long page opens on an Overview sub-tab with its
   main figures, each other sub-tab one part in full (Activity: Overview / Who and how / Files and loads / Through views /
   When / Detail and SQL / Checks, URL `asub=`, kept out of the API fetch). Small charts (bars, heat grid,

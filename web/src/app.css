@@ -44,6 +44,12 @@ body { background: #E6F2F8; }
 .side nav button:hover { background: var(--ae-sunk); }
 .side nav button.on { background: var(--ae-accent_soft); color: var(--ae-accent_ink); font-weight: 600; box-shadow: inset 2px 0 0 var(--ae-accent); }
 .side nav button.open { font-weight: 600; color: var(--ae-ink); }
+/* the open entry's sections, nested under it (the audit app's menu) */
+.side-slot:empty { display: none; }
+.side-subs { display: grid; gap: 1px; margin: 2px 0 6px 12px; padding-left: 8px; border-left: 1px solid var(--ae-line); }
+.side nav .side-subs button { min-height: 30px; font-size: 13px; padding: 0 8px; }
+.side nav .side-subs button.on { background: none; box-shadow: inset 2px 0 0 var(--ae-accent); color: var(--ae-ink); font-weight: 600; }
+.side-sub-n { font-family: var(--ae-mono); font-size: 11px; color: var(--ae-muted); }
 .side-hide, .side-open { font: inherit; font-size: 15px; line-height: 1; border: 1px solid var(--ae-line); background: var(--ae-panel); color: var(--ae-muted); border-radius: 6px; cursor: pointer; min-width: 28px; min-height: 28px; }
 .side-hide { float: right; margin: -4px -2px 4px 4px; }
 .side-hide:hover, .side-open:hover { color: var(--ae-ink); }
@@ -1295,3 +1301,8 @@ span.ae-route-node { cursor: default; }
 @media (max-width: 1100px) { .ae-who2-split { grid-template-columns: 1fr; } }
 /* a clicked fold keeps no focus box; the keyboard still shows it */
 summary:focus:not(:focus-visible) { outline: none; }
+
+/* the page's header band (the audit app's look): its subject and picker on a tinted band above the tabs */
+.main > .ae-headrow, .main > .ae-pagehead:not(.ae-pagehead-quiet) { background: var(--ae-accent_soft); margin: -4px -4px 16px; padding: 16px 20px;
+  border-radius: 10px; align-items: center; }
+@media print { .main > .ae-headrow, .main > .ae-pagehead { background: none; padding: 0; margin: 0 0 8px; } }

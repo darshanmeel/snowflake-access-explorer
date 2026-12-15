@@ -1,5 +1,6 @@
 // Small building blocks: Card, Tabs, Chips, Banner, KpiRow. Colours only through --ae-* variables (themeVars).
-import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { copyText } from "./kit";
 import { themeVars } from "./theme";
 
@@ -61,22 +62,39 @@ export function Card({ title, sub, right, children, scroll = false, sql, help }:
 
 export interface TabItem { key: string; label: string; count?: number | null; tone?: "bad" | "warn" | null }
 
-/** `nav`: the page's own tabs (1 or true the main ones, 2 the tabs inside the open one, drawn as chips). */
+/** Where a page's main tabs go: under its entry in the left menu (the audit app's layout), null when the menu is
+ * folded or narrow (the tabs then stay on the page). */
+export const SideSlot = createContext<HTMLElement | null>(null);
+
+/** `nav`: the page's own tabs (1 or true the main ones, 2 the tabs inside the open one, drawn as chips). With the left
+ * menu open, the main ones are listed under the page's menu entry and the inner ones are the page's folder tabs. */
 export function Tabs({ tabs, active, onChange, nav }: { tabs: TabItem[]; active: string; onChange: (key: string) => void; nav?: boolean | number }) {
+  const slot = useContext(SideSlot);
   const level = nav === true ? 1 : nav || 0;
+  const move = (e: KeyboardEvent<HTMLButtonElement>, i: number) => { // arrows move along the tabs (roving focus), Home / End to the ends
+    const n = ["ArrowRight", "ArrowDown"].includes(e.key) ? i + 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+    if (n === null) return;
+    e.preventDefault();
+    const j = (n + tabs.length) % tabs.length;
+    onChange(tabs[j].key);
+    (e.currentTarget.parentElement!.children[j] as HTMLElement).focus();
+  };
+  if (level === 1 && slot) return createPortal(
+    <div className="side-subs" role="tablist" aria-orientation="vertical">
+      {tabs.map((t, i) => (
+        <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active ? 0 : -1}
+          className={t.key === active ? "on" : ""} onClick={() => onChange(t.key)} onKeyDown={(e) => move(e, i)}>
+          <span>{t.label}</span>{t.count != null && <span className={`side-sub-n${t.tone ? ` ae-tone-${t.tone}` : ""}`}>{t.count}</span>}
+        </button>
+      ))}
+    </div>, slot);
+  const shown = level === 2 && slot ? 1 : level; // the menu holds the main tabs: the inner ones take their folder look
   return (
-    <div className={`ae-tabs${level ? ` ae-tabs-l${level}` : ""}`} role="tablist">
+    <div className={`ae-tabs${shown ? ` ae-tabs-l${shown}` : ""}`} role="tablist">
       {tabs.map((t, i) => (
         <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active || !tabs.some((x) => x.key === active) && !i ? 0 : -1}
           className={`ae-tab${t.key === active ? " on" : ""}${t.tone ? ` ae-tone-${t.tone}` : ""}`} onClick={() => onChange(t.key)}
-          onKeyDown={(e) => { // arrows move along the tabs (roving focus), Home / End to the ends
-            const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
-            if (n === null) return;
-            e.preventDefault();
-            const j = (n + tabs.length) % tabs.length;
-            onChange(tabs[j].key);
-            (e.currentTarget.parentElement!.children[j] as HTMLElement).focus();
-          }}>
+          onKeyDown={(e) => move(e, i)}>
           {t.label}
           {t.count != null && <span className="ae-tab-count">{t.count}</span>}
         </button>

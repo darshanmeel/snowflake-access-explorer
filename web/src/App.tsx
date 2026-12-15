@@ -1,10 +1,10 @@
 // App shell: header (logo to Home, find, data mode, snapshot time, demo badge, theme), side nav in groups (Answers,
 // Admin, Detail) that folds into a menu below 1000px, URL state with redirects from old links, page switch.
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { clearCache, get, peek, post, useApi } from "./api/client";
 import type { FindItem, Meta, MineState, Page, Progress } from "./api/types";
-import { Banner, Card, Combo, CsvOn, LoadLog, Root, SEVERITIES, SqlCtx, TOKENS, Waiting, type ThemeName } from "./components";
+import { Banner, Card, Combo, CsvOn, LoadLog, Root, SEVERITIES, SideSlot, SqlCtx, TOKENS, Waiting, type ThemeName } from "./components";
 import { AppCtx, type Ctx, type Params } from "./ctx";
 import { AccessPageView } from "./pages/Access";
 import { AllActivityPageView } from "./pages/AllActivity";
@@ -36,10 +36,10 @@ const SHARED_ONLY: Page[] = ["review", "flow", "changes", "objuse", "activity"];
 export const viewPage = (page: Page, mine: boolean): Page => (mine && SHARED_ONLY.includes(page) ? "access" : page);
 const PAGES: Page[] = ["home", "access", "user", "role", "object", "tablelineage", "collineage", "check", "graph", "see", "compare", "request", "sensitive", "flow", "rules", "review", "whatif", "usage", "objuse", "activity", "changes"];
 const LABEL: Record<Page, string> = {
-  home: "Home", access: "Access", user: "User paths", role: "Role paths", object: "An object", tablelineage: "Table lineage", collineage: "Column lineage", check: "Can they?", graph: "Access graph",
+  home: "Home", access: "Access", user: "User paths", role: "Role paths", object: "Objects", tablelineage: "Table lineage", collineage: "Column lineage", check: "Check access", graph: "Access map",
   see: "What they see", compare: "Compare", request: "Request access",
-  sensitive: "Sensitive data", flow: "How it flows", rules: "Risks", review: "Review & sign-off", whatif: "Change plan",
-  usage: "Grants to trim", objuse: "Objects", activity: "Activity", changes: "What changed",
+  sensitive: "Sensitive data", flow: "How it flows", rules: "Findings", review: "Access review", whatif: "Change plan",
+  usage: "Grants to trim", objuse: "Objects", activity: "Activity log", changes: "What changed",
 };
 
 /** Old links to the new screens (docs/redesign-notes.md). No page: Home; an unknown page: Home. */
@@ -189,14 +189,16 @@ function PrintHead({ meta, page, params }: { meta: Meta; page: Page; params: Par
   );
 }
 
-/** The menu: one entry per question. An entry with several pages opens its first; the others are tabs on top of it. */
-const MENU: [string, { label: string; pages: Page[]; role?: boolean }[]][] = [
+/** The menu: one entry per topic. An entry with several pages opens its first; the others are tabs on top of it. The
+ * open entry lists its page's main tabs under it (SideSlot). person / role: the Access page asked for a user or a role. */
+const MENU: [string, { label: string; pages: Page[]; role?: boolean; person?: boolean }[]][] = [
   ["", [{ label: "Home", pages: ["home"] }]],
-  ["Ask", [{ label: "Can they?", pages: ["check"] }, { label: "A person", pages: ["access", "see", "user"] }, { label: "A role", pages: ["access", "see", "role"], role: true },
-    { label: "An object", pages: ["object"] }, { label: "Table lineage", pages: ["tablelineage"] }, { label: "Column lineage", pages: ["collineage"] }, { label: "Access graph", pages: ["graph"] }, { label: "Activity", pages: ["activity"] }, { label: "Compare & request", pages: ["compare", "request"] }]],
-  ["Act", [{ label: "Risks", pages: ["rules"] }, { label: "Sensitive data", pages: ["sensitive", "flow"] },
-    { label: "Used or not", pages: ["objuse", "usage"] }, { label: "Change plan", pages: ["whatif"] }]],
-  ["Govern", [{ label: "Review & sign-off", pages: ["review"] }, { label: "What changed", pages: ["changes"] }]],
+  ["Access", [{ label: "Check access", pages: ["check"] }, { label: "People", pages: ["access", "see", "user"], person: true }, { label: "Roles", pages: ["access", "see", "role"], role: true },
+    { label: "Objects", pages: ["object"] }, { label: "Access map", pages: ["graph"] }, { label: "Compare roles", pages: ["compare", "request"] }]],
+  ["Data flow", [{ label: "Table lineage", pages: ["tablelineage"] }, { label: "Column lineage", pages: ["collineage"] }, { label: "Activity log", pages: ["activity"] }]],
+  ["Risk", [{ label: "Findings", pages: ["rules"] }, { label: "Sensitive data", pages: ["sensitive", "flow"] },
+    { label: "Unused access", pages: ["objuse", "usage"] }, { label: "Change plan", pages: ["whatif"] }]],
+  ["Governance", [{ label: "Access review", pages: ["review"] }, { label: "What changed", pages: ["changes"] }]],
 ];
 const NAV_HIDDEN = new Set<Page>(["user", "role"]); // Access shows them; the pages still open from links
 
@@ -207,7 +209,7 @@ export function family(page: Page, here: Page[]): Page[] {
   return xs.length > 1 && page !== "access" ? xs : []; // a person's first page links What they see itself
 }
 
-function Side({ meta, page, params, nav, onShut, foot, asked }: { meta: Meta; page: Page; params: Params; nav: (p: Page, params?: Params) => void; onShut: () => void; foot: ReactNode; asked: Asked }) {
+function Side({ meta, page, params, nav, onShut, foot, asked, onSlot }: { meta: Meta; page: Page; params: Params; nav: (p: Page, params?: Params) => void; onShut: () => void; foot: ReactNode; asked: Asked; onSlot: (el: HTMLElement | null) => void }) {
   const wide = useWide();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (menu.current) menu.current.open = wide; }, [wide, page]); // narrow: a pick folds the menu again
@@ -223,9 +225,10 @@ function Side({ meta, page, params, nav, onShut, foot, asked }: { meta: Meta; pa
             <nav key={title} aria-label={title || undefined}>
               {title && <h4>{title}</h4>}
               {xs.map((e) => {
-                const on = e.pages.includes(page) && (e.role == null && e.label !== "A person" ? true : !!e.role === (page === "role" || !!params.role || params.kind === "role"));
-                return <button key={e.label} type="button" className={on ? "on" : ""} aria-current={on ? "page" : undefined}
-                  onClick={() => nav(e.first!, e.role ? (asked.role ? { role: asked.role } : { kind: "role" }) : e.label === "A person" ? (asked.user ? { user: asked.user } : {}) : undefined)}><span>{e.label}</span></button>;
+                const on = e.pages.includes(page) && (e.role == null && !e.person ? true : !!e.role === (page === "role" || !!params.role || params.kind === "role"));
+                return <Fragment key={e.label}><button type="button" className={on ? "on" : ""} aria-current={on ? "page" : undefined}
+                  onClick={() => nav(e.first!, e.role ? (asked.role ? { role: asked.role } : { kind: "role" }) : e.person ? (asked.user ? { user: asked.user } : {}) : undefined)}><span>{e.label}</span></button>
+                  {on && wide && <div className="side-slot" ref={onSlot} />}</Fragment>;
               })}
             </nav>
           ) : null;
@@ -384,6 +387,7 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
   // data they have; inside Streamlit it answers when done
   const [bg, setBg] = useState<{ job: number; what: string; line: string } | null>(null);
   const [logOpen, setLogOpen] = useState(false);  // the load log: its own panel, opened from the top bar
+  const [slot, setSlot] = useState<HTMLElement | null>(null); // under the open menu entry: the page's main tabs go there
   const [shut, setShutState] = useState(() => { try { return localStorage.getItem("ae-side") === "shut"; } catch { return false; } });
   const setShut = (v: boolean) => { setShutState(v); try { localStorage.setItem("ae-side", v ? "shut" : "open"); } catch { /* no storage */ } };
   const title = (what: string, ok: boolean | null) => what === "rebuild" ? (ok ? "Snapshot rebuilt" : "Snapshot not rebuilt")
@@ -488,9 +492,10 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
         <div className="top-lock" {...lock}>
         {!meta ? <aside className="side">{controls}</aside> : shut
           ? <aside className="side side-rail"><button type="button" className="side-open" onClick={() => setShut(false)} title="Show the menu" aria-label="Show the menu">»</button>{controls}</aside>
-          : <Side meta={meta} page={loc.page} params={loc.params} asked={loc.mine ? {} : asked.current} nav={(p, params) => nav(p, params ?? startWith(p, loc.mine ? {} : asked.current))} onShut={() => setShut(true)} foot={controls} />}
+          : <Side meta={meta} page={loc.page} params={loc.params} asked={loc.mine ? {} : asked.current} nav={(p, params) => nav(p, params ?? startWith(p, loc.mine ? {} : asked.current))} onShut={() => setShut(true)} foot={controls} onSlot={setSlot} />}
         </div>
         </div>
+        <SideSlot.Provider value={shut ? null : slot}>
         <main className="main">
           {meta && <PrintHead meta={meta} page={loc.page} params={loc.params} />}
           {sql !== null && hasData && <SqlPanel page={loc.page} hint={sql} params={{ ...(PERSON.has(loc.page) && !["user", "role", "name", "a"].some((k) => loc.params[k]) ? { user: meta?.default_user ?? undefined } : {}), ...loc.params, view }} onClose={() => setSql(null)} />}
@@ -531,6 +536,7 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
             </AppCtx.Provider>
           )}
         </main>
+        </SideSlot.Provider>
       </div>
       </CsvOn.Provider>
       </SqlCtx.Provider>
