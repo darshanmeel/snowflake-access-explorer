@@ -1502,6 +1502,7 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
                 LEFT JOIN {AU}.ROW_ACCESS_POLICIES A ON A.POLICY_ID = R.POLICY_ID AND A.DELETED IS NULL
                 WHERE R.POLICY_KIND IN ('MASKING_POLICY', 'ROW_ACCESS_POLICY')"""
     act = use = lin = None  # activity_start's / use_start's / lineage_start's error, if any: that step then fails alone
+    lkeep = []  # the earlier read's LINEAGE rows still in the window: kept too when this read fails
     if not unread["ACCESS_HISTORY"]:  # Enterprise edition; only the weeks / days old_use / old lack are read
         try:
             reuse, ustart = use_start(old_use, now)
@@ -1805,8 +1806,8 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
             raise lin
         d["LINEAGE"] = lineage_merge(lkeep, take("LINEAGE"))
         note("lineage", "ACCOUNT_USAGE", None)
-    except Exception as e:
-        d["LINEAGE"] = []
+    except Exception as e:  # the 365-day read failed: the earlier rows stay, so the next read reads only the gap
+        d["LINEAGE"] = lkeep
         note("lineage", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
 
     try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query, no SHOW fallback: a refused or slow

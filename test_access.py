@@ -828,6 +828,29 @@ def test_live():
                                            for g in plain)
 
 
+def test_live_lineage_kept():
+    """Direct mode: a failed column lineage read (a 365-day scan that timed out) keeps the earlier read's rows and says
+    UNAVAILABLE, so the page says the lineage is not current; the next read reads only the days after them."""
+    d = a.fake()
+    query, calls = fake_snowflake(d, True)
+    lin = [x for x in d["LINEAGE"] if x["HOW"] != "JOIN"]
+
+    def slow(sql):
+        if "'COPY' AS HOW" in sql:
+            raise TimeoutError("timeout")
+        return query(sql)
+    s = a.live(slow, None, None, lin, "2026-12-04 07:00")  # at: after HOPS_SINCE, so the rows are kept
+    assert s["LINEAGE"] == lin and s["run"]["SOURCES"]["lineage"] == "UNAVAILABLE" and s["run"]["NOTES"]["lineage"] == "timeout"
+    a.build(s)
+    assert a.col_state() == (False, "timeout")
+    calls.clear()
+    t = a.live(query, None, None, s["LINEAGE"], "2026-12-04 07:00")
+    sql = next(c for c in calls if "'COPY' AS HOW" in c)
+    assert "'2026-11-01 00:00:00 +00:00'" in sql and "'2025-" not in sql, sql  # the day before the newest kept row
+    assert t["run"]["SOURCES"]["lineage"] == "ACCOUNT_USAGE" and sorted(map(str, t["LINEAGE"])) == sorted(map(str, d["LINEAGE"]))
+    a.build(a.fake())
+
+
 def test_live_inside():
     """SOURCE=direct inside Streamlit in Snowflake: config gives direct without a snapshot location; live() with the
     owner role, where USE SECONDARY ROLES, CURRENT_DATABASE() and every SHOW are refused, still loads from

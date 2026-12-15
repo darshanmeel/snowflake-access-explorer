@@ -6,6 +6,7 @@ import re
 import sys
 import threading
 from collections import Counter
+from datetime import date, timedelta
 from types import ModuleType, SimpleNamespace
 
 import os
@@ -623,7 +624,7 @@ def test_columns():
 def test_column_lineage():
     """SP_ACCESS_SNAPSHOT's column lineage step: the same SELECT as access.lineage_cols_sql; keeps the last OK run's
     rows in the window and reads from the day before their newest; skipped with ACTIVITY=0, not readable (DuckDB has
-    no ACCESS_HISTORY) -> UNAVAILABLE, no rows."""
+    no ACCESS_HISTORY) -> UNAVAILABLE, no rows of its own read, the last run's rows kept (the next run reads the gap)."""
     import inspect
     assert inspect.getsource(a.lineage_cols_sql) in SETUP
     ns = snapshot_proc()
@@ -645,7 +646,15 @@ def test_column_lineage():
     src, why = ns["column_lineage"](session, "run-9", None)()  # a newer run: its rows are kept, even without a JOIN row
     ins = next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
     assert src == "UNAVAILABLE" and "WHERE RUN_ID = 'run-2'" in ins and "GROUP BY OBJECT_NAME, COLUMN_NAME" in ins, (src, why)
-    assert not con.execute("SELECT * FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-9'").fetchall()
+    cols = "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, LAST_USED"
+    kept = sorted(map(str, con.execute(f"SELECT {cols} FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-9'").fetchall()))
+    assert kept and kept == sorted(map(str, con.execute(f"SELECT {cols} FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-2'").fetchall()))
+    con.execute("UPDATE TBL_ACCESS_RUN SET RUN_ID = 'run-9', FINISHED_AT = CURRENT_TIMESTAMP + INTERVAL 1 MINUTE WHERE RUN_ID = 'run-2'")
+    con.execute("DELETE FROM TBL_ACCESS_LINEAGE WHERE RUN_ID = 'run-2'")
+    sent.clear()
+    ns["column_lineage"](session, "run-10", None)()  # the next run: keeps the failed run's rows, reads only the gap
+    ins = next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
+    assert "WHERE RUN_ID = 'run-9'" in ins and str(date.today() - timedelta(days=1)) in ins, ins
 
 
 def snapshot_proc():
@@ -746,7 +755,7 @@ def test_object_use_weeks():
     """Object use copies the last OK run's weeks but its last two and reads ACCESS_HISTORY from that Monday on
     (SP_ACCESS_SNAPSHOT, and access.use_start in Direct mode): the same rows as a read of every week of the window."""
     import random
-    from datetime import datetime, timedelta
+    from datetime import datetime
     rnd, t0 = random.Random(7), datetime(2026, 11, 2, 7)
     log = [(f"q{i}", rnd.choice("AB"), rnd.choice(["D.S.T1", "D.S.T2"]), rnd.choice(["READ", "WRITE"]),
             t0 - timedelta(days=200) + timedelta(hours=rnd.randrange(24 * 215))) for i in range(3000)]

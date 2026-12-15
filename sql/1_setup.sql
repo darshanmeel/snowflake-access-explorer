@@ -1344,8 +1344,9 @@ def column_lineage(session, run_id, why):
     """Column lineage (lineage_cols_sql, as access.lineage_cols_sql). A row keeps only its last time seen, so the last
     OK run's rows still in the window are kept and the days from the one before their newest are read again, folded
     per hop with the latest LAST_USED (access.lineage_start / lineage_merge); a last run finished before HOPS_SINCE
-    is read again whole. why: run()'s ACCESS_HISTORY probe. An async job (later); an error: UNAVAILABLE,
-    the run stays OK."""
+    is read again whole. why: run()'s ACCESS_HISTORY probe. An async job (later); an error: UNAVAILABLE, the run
+    stays OK and keeps the last run's rows in the window (copy), so the next run reads only the gap, not the year."""
+    copy = None
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
@@ -1356,14 +1357,32 @@ def column_lineage(session, run_id, why):
         since = max(first, last - timedelta(days=1)) if last else first
         keep = (f"SELECT {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}' UNION ALL "
                 if last else "")
+        copy = last and f"""INSERT INTO {LINEAGE} (RUN_ID, {LIN_COLS}, LAST_USED)
+            SELECT '{run_id}', {LIN_COLS}, LAST_USED FROM {LINEAGE} WHERE RUN_ID = '{prev}' AND LAST_USED >= '{first}'"""
         sql = f"""INSERT INTO {LINEAGE} (RUN_ID, {LIN_COLS}, LAST_USED)
             SELECT '{run_id}', {LIN_COLS}, MAX(LAST_USED) FROM (
                 {keep}SELECT * FROM ({lineage_cols_sql(since.isoformat())}))
             GROUP BY {LIN_COLS}"""
-        return later(session, LINEAGE, run_id, sql, ("ACCOUNT_USAGE", None))
+        job = later(session, LINEAGE, run_id, sql, ("ACCOUNT_USAGE", None))
+
+        def wait():  # a failed read deleted this run's rows: the last run's come back, unless the run failed
+            got = job()
+            if got[0] == "UNAVAILABLE" and not STOP:
+                back(session, copy)
+            return got
+        return wait
     except Exception as e:
         session.sql(f"DELETE FROM {LINEAGE} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
+        back(session, copy)
         return ready("UNAVAILABLE", first_line(e))
+
+
+def back(session, copy):  # the last run's lineage rows; a failed copy leaves the step without rows, the run OK
+    try:
+        if copy:
+            session.sql(copy).collect(**TIMED)
+    except Exception:
+        pass
 
 
 def history_sql(use_since, act_since, client=True):
