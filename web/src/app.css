@@ -1327,3 +1327,9 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-readbar .ae-readbar-thru { opacity: .45; border-radius: 0 3px 3px 0; }
 .ae-writer { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--ae-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .ae-writer-hand { border-color: var(--ae-bad_bd); background: var(--ae-bad_bg); }
+
+/* the answer line with its period and kind menus on the right (Activity) */
+.ae-act-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.ae-act-head .ae-log-lead { margin: 0; flex: 1 1 420px; }
+.ae-act-picks { display: flex; gap: 8px; align-items: center; }
+.ae-pick-s .ae-input { min-height: 34px; padding: 4px 10px; font-size: 13.5px; }

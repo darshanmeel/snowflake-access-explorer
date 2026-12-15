@@ -38,8 +38,10 @@ export function AllActivityPageView() {
       <Tabs nav active={r} onChange={(k) => c.set({ r: k === "user" ? null : k, c: null })} tabs={ORDER.map((k) => ({ key: k, label: TAB[k], count: s.data?.n?.[k] ?? null }))} />
       <Load s={s}>{(d) => !d.available ? <Card><EmptyState title="– No table activity" art="wait">{d.reason}</EmptyState></Card> : (
         <div className="ae-log">
-          <FilterChips label="Period" value={days} onPick={(v) => c.set({ days: v === "30" ? null : v })}
-            items={d.periods.map((n) => ({ key: String(n), label: n === 7 ? "Last 7 days" : n === 30 ? "Last month" : `Last ${n} days` }))} />
+          <label className="ae-pick-s ae-act-picks"><span className="ae-sr">Period</span>
+            <select className="ae-input" value={days} onChange={(e) => c.set({ days: e.target.value === "30" ? null : e.target.value })}>
+              {d.periods.map((n) => <option key={n} value={String(n)}>{`Last ${n} days`}</option>)}
+            </select></label>
           {d.note && <Banner title="Activity partly read" lines={[d.note]} />}
           {!d.total ? <p className="ae-log-lead">No use recorded in the last {d.days} days.</p> : <>
             <p className="ae-log-lead">{r === "object" ? tail(d.dims![r][0].key) : d.dims![r][0].key} {r === "object" ? "gets" : r === "client" ? "brings" : "makes"} {Math.round((100 * d.dims![r][0].n) / d.total)}% of all queries</p>

@@ -17,7 +17,7 @@ export { TAB_ORDER, TAB_LABEL, privTab, tabList, tabRows, tabRoles, byObject } f
 export { buckets, combine, edgeTip, bridge, expand, fold, foldLanes, foldRoles, keepPath, nameMatch, own, type NameMode, legendOf, normKind, pathGraph, related, MAX_BOXES, withinLevels, levelsOf } from "./graphs";
 export { tabGraph, tabPaths } from "./tabgraph";
 export { cellText, CsvOn, filterRows, sortRows, toCsv, useCsv } from "./table";
-export { AccessPill, CodeOutput, copyText, EmptyState, RiskStrip, RISK_WORD, type RiskLine, FilterChips, FindingChip, KindChips, IdentityCard, LEVEL_WORD, ListToolbar, MaskDots, MiniBar, NameList, PathChips, Rows, SensitiveCell, StackBar, Toggle, Waiting, type Art, type BarPart, type FilterItem, type NameItem } from "./kit";
+export { AccessPill, CodeOutput, copyText, EmptyState, RiskStrip, RISK_WORD, type RiskLine, FilterChips, FindingChip, KindChips, KindPick, IdentityCard, LEVEL_WORD, ListToolbar, MaskDots, MiniBar, NameList, PathChips, Rows, SensitiveCell, StackBar, Toggle, Waiting, type Art, type BarPart, type FilterItem, type NameItem } from "./kit";
 export { ActiveTag, activeWords, AGE, AgeBars, CutPath, DayStack, DayStrip, Overlap, PatternTag, patternWords, StripKey, STRIP_WORD } from "./visuals";
 export { expiryOf, newRoleOf, sqlOf, terraformOf, ticketOf, type Change, type Note } from "./codegen";
 export { paint, LineModePick, LineModeLegend, type LineMode } from "./paint";

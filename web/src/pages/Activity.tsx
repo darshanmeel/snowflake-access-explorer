@@ -8,7 +8,7 @@ import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, ChangedBy, Inferred, Readers, Through } from "../api/types";
-import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager, Tabs, type TabItem } from "../components";
+import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindPick, NameList, own, Pager, Tabs, type TabItem } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
 import { FileSections } from "./Files";
@@ -170,8 +170,10 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   const objs = d.by!.object.length, total = d.daily!.reduce((a, v) => a + v, 0);
   const one = d.what === "object" || d.what === "app";
   const days = Math.min(Number(period), all);
-  const periods = <FilterChips label="Period" value={period} onPick={setPeriod}
-    items={([["7", "Last 7 days"], ["30", "Last month"], [String(all), `Last ${all} days`]] as const).filter(([k], i) => i === 2 || Number(k) < all).map(([key, label]) => ({ key, label }))} />;
+  const periods = <label className="ae-pick-s"><span className="ae-sr">Period</span>
+    <select className="ae-input" value={period} onChange={(e) => setPeriod(e.target.value)}>
+      {([["7", "Last 7 days"], ["30", "Last 30 days"], [String(all), `Last ${all} days`]] as const).filter(([k], i) => i === 2 || Number(k) < all).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+    </select></label>;
   // the log's parts as sub-tabs (URL asub=): Overview has the main figures, each other tab one part in full
   const nf = d.findings?.length ?? 0;
   const subs: TabItem[] = [{ key: "overview", label: "Overview" }, { key: "who", label: "Who and how" },
@@ -183,12 +185,14 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   return (
     <SectionSql.Provider value={secSql}>
     <div className="ae-log">
-      <div className="ae-row">{periods}<KindChips value={c.params.kinds} onPick={(v) => c.set({ kinds: v })} /></div>
       {d.note && <Banner title="Activity partly read" lines={[d.note]} />}
       {rows.length < (d.total ?? 0) && <Banner tone="warn" title={`Detail uses the ${fmt(rows.length)} busiest of ${fmt(d.total!)} rows`}
         lines={["Off-hours, who touched what, hours, the matrix, clients and the object detail count only these rows, so quiet use (often the odd-hours rows) may be missing. Moving the business time recounts the days from them too. The DDL list has every change."]} />}
-      {!rows.length ? <p className="ae-log-lead">No use in the last {days} days. Pick a longer period above.</p> : <>
-      <p className="ae-log-lead">{lead(d, objs, total, days, from)}</p>
+      <div className="ae-act-head">
+        <p className="ae-log-lead">{rows.length ? lead(d, objs, total, days, from) : `No use in the last ${days} days. Pick a longer period.`}</p>
+        <span className="ae-act-picks">{periods}<KindPick value={c.params.kinds} onPick={(v) => c.set({ kinds: v })} /></span>
+      </div>
+      {!rows.length ? null : <>
       <Tabs nav={2} tabs={subs} active={sub} onChange={(k) => c.set({ asub: k === "overview" ? undefined : k }, { stay: true })} />
       {sub === "overview" && d.what === "object" && <ObjOverview d={d} work={work} from={from} open={open} go={(k) => c.set({ asub: k }, { stay: true })} />}
       {sub === "overview" && d.what !== "object" && <>

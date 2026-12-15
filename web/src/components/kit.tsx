@@ -73,7 +73,7 @@ export function FilterChips({ items, value, onPick, label }: { items: FilterItem
   );
 }
 
-const KINDS = [["read", "Read"], ["dml", "DML"], ["ddl", "DDL"], ["execute", "Execute"]] as const;
+export const KINDS = [["read", "Read"], ["dml", "DML"], ["ddl", "DDL"], ["execute", "Execute"]] as const;
 const KIND_HELP: Record<string, string> = { read: "SELECT, REFERENCES", dml: "INSERT, UPDATE, DELETE, TRUNCATE", ddl: "OWNERSHIP, CREATE, MODIFY, APPLY", execute: "procedures, functions, tasks" };
 
 /** The access-kind filter (kinds=read,dml,...): any combination, none picked = all. The same on every page that has it. */
@@ -87,6 +87,19 @@ export function KindChips({ value, onPick }: { value?: string | null; onPick: (v
         <button key={k} type="button" aria-pressed={on.has(k)} className={on.has(k) ? "on" : ""} title={KIND_HELP[k]} onClick={() => flip(k)}>{l}</button>
       ))}
     </div>
+  );
+}
+
+/** The access kind as one small menu (the header line's form of KindChips): all, or one kind. */
+export function KindPick({ value, onPick }: { value?: string | null; onPick: (v: string | null) => void }) {
+  const one = KINDS.some(([k]) => k === value) ? value! : "";
+  return (
+    <label className="ae-pick-s"><span className="ae-sr">Kind</span>
+      <select className="ae-input" value={one} onChange={(e) => onPick(e.target.value || null)}>
+        <option value="">All kinds</option>
+        {KINDS.map(([k, l]) => <option key={k} value={k} title={KIND_HELP[k]}>{l} only</option>)}
+      </select>
+    </label>
   );
 }
 
