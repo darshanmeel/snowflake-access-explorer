@@ -779,10 +779,10 @@ def test_object_use_weeks():
 
     t1 = t0 + timedelta(days=10)
     prev, full = read(first(t0), t0), Counter(map(key, read(first(t1), t1)))
-    keep, since = a.use_start(prev, t1)  # Direct mode
-    assert since.weekday() == 0 and since > first(t1) and keep
+    keep, since, _, head = a.use_start(prev, t1)  # Direct mode
+    assert since.weekday() == 0 and since > first(t1) and keep and head is None  # rows from the window's first week on
     same(Counter(map(key, keep + read(since, t1))), full, "use_start")
-    assert a.use_start(None, t1) == ([], first(t1))
+    assert a.use_start(None, t1) == ([], first(t1), first(t1), None)
 
     con = load(a.fake(), build=False)  # the procedure, with run-2 as the last OK run
     con.execute("CREATE OR REPLACE TABLE TBL_ACCESS_OBJECT_USE (RUN_ID VARCHAR, USER_NAME VARCHAR, OBJECT_NAME VARCHAR, "
@@ -812,6 +812,89 @@ def test_object_use_weeks():
     got = Counter(map(key, query(con, f"SELECT {COLS['OBJECT_USE']} FROM TBL_ACCESS_OBJECT_USE WHERE RUN_ID = 'run-9'")))
     assert scans == [since], scans  # the same Monday as use_start
     same(got, full, "SP_ACCESS_SNAPSHOT object use")
+
+
+def test_window_head():
+    """SP_ACCESS_SNAPSHOT after a window widened (activity 30 -> 60 days, object use 90 -> 180), as access.activity_start
+    / use_start in Direct mode: the last OK run's rows are copied, the head it lacks [window start, its SOURCES
+    <step>_from) is read once, the newer days as before, and FROM holds the window start for SOURCES; the next run
+    reads only the gap. Lineage puts its head into its one INSERT."""
+    import inspect
+    assert inspect.getsource(a.head_end) in SETUP
+    t1 = date(2026, 12, 21)  # a Monday
+    first, ufirst = t1 - timedelta(days=a.ACTIVITY_DAYS), a.monday(t1 - timedelta(days=a.USE_DAYS))
+    acts = [(first + timedelta(days=i), i + 1) for i in range(a.ACTIVITY_DAYS)]
+    uses = [(ufirst + timedelta(days=7 * i), i + 1) for i in range((t1 - ufirst).days // 7)]
+    con = load(a.fake(), build=False)
+    con.execute("CREATE OR REPLACE TABLE TBL_ACCESS_ACTIVITY (RUN_ID VARCHAR, DAY DATE, USER_NAME VARCHAR, ROLE_NAME VARCHAR, "
+                "CLIENT VARCHAR, OBJECT_NAME VARCHAR, ACTION VARCHAR, QUERY_TYPE VARCHAR, QUERIES BIGINT, LAST_USED TIMESTAMP, "
+                "HOURS VARCHAR, APP VARCHAR, SOURCE VARCHAR)")
+    con.execute("CREATE OR REPLACE TABLE TBL_ACCESS_OBJECT_USE (RUN_ID VARCHAR, USER_NAME VARCHAR, OBJECT_NAME VARCHAR, "
+                "WEEK DATE, ACTION VARCHAR, QUERIES BIGINT, LAST_USED TIMESTAMP)")
+
+    def put(table, col, run_id, xs):
+        con.executemany(f"INSERT INTO TBL_ACCESS_{table} (RUN_ID, {col}, USER_NAME, OBJECT_NAME, ACTION, QUERIES) "
+                        "VALUES (?, ?, 'U', 'D.S.T', 'READ', ?)", [(run_id, d, n) for d, n in xs])
+
+    def got(table, col, run_id):
+        return sorted(con.execute(f"SELECT {col}, QUERIES FROM TBL_ACCESS_{table} WHERE RUN_ID = '{run_id}'").fetchall())
+
+    con.execute("UPDATE TBL_ACCESS_RUN SET FINISHED_AT = TIMESTAMP '2026-12-16 07:00', SOURCES = ? WHERE RUN_ID = 'run-2'",
+                [json.dumps({"activity_from": str(t1 - timedelta(days=30)), "object_use_from": str(ufirst + timedelta(days=91))})])
+    put("ACTIVITY", "DAY", "run-2", [x for x in acts if x[0] >= t1 - timedelta(days=30)])
+    put("OBJECT_USE", "WEEK", "run-2", [x for x in uses if x[0] >= ufirst + timedelta(days=91)])
+    ns, session, scans = snapshot_proc(), fake_session(con), []
+    duck_sql = session.sql
+
+    def sql(text, params=None):
+        if text.strip() == "SELECT CURRENT_DATE() AS D":
+            return SimpleNamespace(collect=lambda **k: [Row(D=t1)])
+        if "ACCOUNT_USAGE.ACCESS_HISTORY" in text:  # an INSERT of a read: its days of the log
+            m = re.search(r"ACCESS_HISTORY WHERE QUERY_START_TIME >= '([0-9-]+)[^']*'::TIMESTAMP_L?TZ"
+                          r"(?: AND QUERY_START_TIME < '([0-9-]+))?", text)
+            lo, hi = date.fromisoformat(m[1]), m[2] and date.fromisoformat(m[2])
+            table, col, xs = ("OBJECT_USE", "WEEK", uses) if "DAYOFWEEKISO" in text else ("ACTIVITY", "DAY", acts)
+            run_id = re.search(r"SELECT '([^']+)'", text)[1]
+            return SimpleNamespace(collect=lambda **k: scans.append((table, str(lo), str(hi or ""))) or put(
+                table, col, run_id, [x for x in xs if lo <= x[0] < (hi or date.max)]))
+        return duck_sql(text, params)
+
+    session.sql = sql
+    assert ns["activity"](session, "run-9", None)()[0] == ns["object_use"](session, "run-9", None)()[0] == "ACCOUNT_USAGE"
+    assert scans == [("ACTIVITY", str(first), str(t1 - timedelta(days=30))), ("ACTIVITY", str(t1 - timedelta(days=2)), ""),
+                     ("OBJECT_USE", str(ufirst), str(ufirst + timedelta(days=91))),
+                     ("OBJECT_USE", str(t1 - timedelta(days=14)), "")], scans  # each head once, before the newer days
+    assert got("ACTIVITY", "DAY", "run-9") == acts and got("OBJECT_USE", "WEEK", "run-9") == uses
+    assert ns["FROM"] == {"activity": str(first), "object_use": str(ufirst)}
+    body = re.search(r"PROCEDURE &DB\.&SCHEMA\.SP_ACCESS_SNAPSHOT.*?\$\$(.*?)\$\$", SETUP, re.S).group(1)
+    assert 'result["sources"][f"{name}_from"] = FROM[name]' in body and "FROM.clear()" in body
+
+    con.execute("UPDATE TBL_ACCESS_RUN SET RUN_ID = 'run-9', FINISHED_AT = TIMESTAMP '2026-12-17 07:00', SOURCES = ? "
+                "WHERE RUN_ID = 'run-2'", [json.dumps({"activity_from": str(first), "object_use_from": str(ufirst)})])
+    scans.clear()  # the next run: only the gap
+    ns["activity"](session, "run-10", None)()
+    ns["object_use"](session, "run-10", None)()
+    assert scans == [("ACTIVITY", str(t1 - timedelta(days=2)), ""), ("OBJECT_USE", str(t1 - timedelta(days=14)), "")], scans
+    assert got("ACTIVITY", "DAY", "run-10") == acts and got("OBJECT_USE", "WEEK", "run-10") == uses
+
+    sent = []  # lineage: the last run covered only from a later day, its head goes into the one INSERT
+    con.execute("UPDATE TBL_ACCESS_RUN SET SOURCES = ? WHERE RUN_ID = 'run-9'",
+                [json.dumps({"lineage_from": str(t1 - timedelta(days=100))})])
+    con.execute("UPDATE TBL_ACCESS_LINEAGE SET RUN_ID = 'run-9', LAST_USED = '2026-12-01 06:15'")
+    session.sql = lambda text, params=None: sent.append(text) or duck_sql(text, params)
+    ns["column_lineage"](session, "run-11", None)()
+    ins = next(t for t in sent if t.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE"))
+    lfirst = date.today() - timedelta(days=a.LINEAGE_DAYS)
+    assert f"'{lfirst} 00:00:00 +00:00'::TIMESTAMP_TZ AND QUERY_START_TIME < '{t1 - timedelta(days=100)} " in ins, ins
+
+    def fail(text, params=None):  # the lineage read fails: the kept rows keep that run's first day, no head next time
+        if text.startswith("INSERT INTO main.TBL_ACCESS_LINEAGE") and "GROUP BY" in text:
+            raise RuntimeError("Statement reached its statement or warehouse timeout")
+        return duck_sql(text, params)
+    session.sql = fail
+    ns["FROM"].clear()
+    assert ns["column_lineage"](session, "run-12", None)()[0] == "UNAVAILABLE"
+    assert ns["FROM"]["lineage"] == str(t1 - timedelta(days=100)), ns["FROM"]
 
 
 def test_same_queries():

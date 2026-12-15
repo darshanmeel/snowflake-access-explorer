@@ -416,7 +416,9 @@ role) and rules 24-28 read `ACCESS_HISTORY` with `QUERY_HISTORY` (role, statemen
 last 60 days (`ACTIVITY_DAYS`), aggregated per UTC day, user, role, client, object, Streamlit app (from the query tag) and statement, with the queries
 per UTC hour (`HOURS`): query metadata, never query text. Off-hours are worked out in the app from `HOURS` and
 `WORK_HOURS`. To keep the cost down, a new read copies the days the last one already has and reads only the days after them
-(the last day again, as ACCESS_HISTORY lags up to 3 hours). Days start at UTC midnight whatever the session's time zone.
+(the last day again, as ACCESS_HISTORY lags up to 3 hours). Each read records the first day it covered (`SOURCES`
+`activity_from`, `object_use_from`, `lineage_from`): after a wider window (say `ACTIVITY_DAYS` 30 -> 60) the next read
+also reads the missing older days once; a read from before this record reads the days before its earliest row once. Days start at UTC midnight whatever the session's time zone.
 A table read only through a view the query named (`BASE_OBJECTS_ACCESSED`) is kept as a `BASE` row with that view as
 `SOURCE` (the first by name when a query named several, so each query counts once); the Activity tabs and page show it
 as "through VW_X", apart from the direct counts, and rules 24-28 never count it. A read finished before these rows

@@ -353,7 +353,8 @@ def old(key, base=None):
     days it need not read again, and when it finished), kept with the parts: a resumed load asks for the same days, so each part's SQL, and so its name,
     stays the same."""
     d = last(base or key) or {}
-    keep = {k: d.get(k) for k in ("ACTIVITY", "OBJECT_USE", "LINEAGE")} | {"AT": (d.get("run") or {}).get("FINISHED_AT")}
+    run = d.get("run") or {}  # FROM: the run's SOURCES, whose <step>_from says the first day each read covered
+    keep = {k: d.get(k) for k in ("ACTIVITY", "OBJECT_USE", "LINEAGE")} | {"AT": run.get("FINISHED_AT"), "FROM": run.get("SOURCES")}
     if not local():
         return keep
     f = parts_dir(key) / "old.pkl"

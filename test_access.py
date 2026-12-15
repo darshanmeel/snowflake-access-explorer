@@ -661,8 +661,8 @@ def test_lineage():
     assert not into["SALES.CLEAN.TBL_ORDER"]["joined"] and into["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["joined"]
     assert not a.late("SALES.PIPELINE.TBL_CUSTOMER_CHANGES", "SALES.CORE.TBL_CUSTOMER")  # a joined table feeds no rows
     old = [x for x in d["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # a read from before joins were told apart: read again whole
-    assert a.activity_start(old, "2026-11-02", "2026-12-02 21:00") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
-    assert a.activity_start(old, "2026-11-02", "now") == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
+    assert a.activity_start(old, "2026-11-02", "2026-12-02 21:00")[:2] == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
+    assert a.activity_start(old, "2026-11-02", "now")[:2] == ([], a.day("2026-11-02") - a.timedelta(days=a.ACTIVITY_DAYS))
     cols = a.lineage("SALES.CORE.TBL_CUSTOMER")["columns"]  # column lineage: copied in, read through the view
     assert [(r["way"], r["level"], r["start"], r["at"], r["column"], r["other"], r["other_column"], r["how"], r["sensitive"])
             for r in cols] == [  # followed to both ends: EMAIL back to the raw orders, PHONE ends at the clean ones
@@ -695,10 +695,10 @@ def test_lineage():
     old = [dict(OBJECT_NAME="X", COLUMN_NAME="C", SOURCE_NAME="Y", SOURCE_COLUMN="D", HOW="COPY", LAST_USED="2026-10-30 08:00"),
            dict(OBJECT_NAME="X", COLUMN_NAME="E", SOURCE_NAME="Y", SOURCE_COLUMN="F", HOW="COPY", LAST_USED="2026-08-01 08:00")]
     old.append(dict(OBJECT_NAME="X", COLUMN_NAME=None, SOURCE_NAME="Y", SOURCE_COLUMN=None, HOW="JOIN", LAST_USED="2025-10-01 08:00"))
-    keep, since = a.lineage_start(old, "2026-11-02 07:00", "2026-12-03")  # LINEAGE_DAYS: out of the year dropped, its newest day read again
+    keep, since = a.lineage_start(old, "2026-11-02 07:00", "2026-12-03")[:2]  # LINEAGE_DAYS: out of the year dropped, its newest day read again
     assert keep == old[:2] and since.isoformat() == "2026-10-29", (keep, since)
     assert a.lineage_start(old[:2], "2026-11-02 07:00", "2026-12-03")[0] == old[:2]  # no JOIN row of its own: still kept
-    assert a.lineage_start(old, "2026-11-02 07:00", None) == ([], a.day("2025-11-02"))  # before HOPS_SINCE: read the year again
+    assert a.lineage_start(old, "2026-11-02 07:00", None)[:2] == ([], a.day("2025-11-02"))  # before HOPS_SINCE: read the year again
     new = [dict(old[0], LAST_USED="2026-11-01 09:00")]
     assert a.lineage_merge(keep[:1], new) == new  # one row per hop, the latest time
     older = a.moved_from["FINANCE.REPORT.TBL_REVENUE"]["SALES.CLEAN.TBL_ORDER"]  # a copy before the activity window
@@ -849,6 +849,64 @@ def test_live_lineage_kept():
     assert "'2026-11-01 00:00:00 +00:00'" in sql and "'2025-" not in sql, sql  # the day before the newest kept row
     assert t["run"]["SOURCES"]["lineage"] == "ACCOUNT_USAGE" and sorted(map(str, t["LINEAGE"])) == sorted(map(str, d["LINEAGE"]))
     a.build(a.fake())
+
+
+def test_window_head():
+    """A window widened after an earlier read (ACTIVITY_DAYS 30 -> 60): the head it lacks, [window start, the first day
+    it covered), is read once, merged with the kept rows and the newer days; the next refresh reads only the gap. The
+    first day is recorded (SOURCES <step>_from), so quiet days at the start are no head; a read without the record
+    reads the days before its earliest row once. Object use and lineage the same."""
+    day, td = a.day, a.timedelta
+    first = day("2026-11-02") - td(days=a.ACTIVITY_DAYS)
+    old = [dict(DAY="2026-10-10"), dict(DAY="2026-10-31")]
+    assert a.activity_start(old, "2026-11-02", a.BASE_SINCE, "2026-10-03")[1:] == (day("2026-10-30"), first, day("2026-10-03"))
+    assert a.activity_start(old, "2026-11-02", a.BASE_SINCE, first.isoformat())[3] is None  # quiet start: covered
+    assert a.activity_start(old, "2026-11-02", a.BASE_SINCE, "2026-08-01")[3] is None  # covered from before the window
+    assert a.activity_start(old, "2026-11-02", a.BASE_SINCE)[3] == day("2026-10-10")  # no record: before its earliest row
+    u = a.use_start([dict(WEEK="2026-08-03"), dict(WEEK="2026-10-26")], "2026-11-02", "2026-08-03")  # USE_DAYS 90 -> 180
+    assert u[2] == a.monday(day("2026-11-02") - td(days=a.USE_DAYS)) and u[3] == day("2026-08-03"), u[1:]
+    lin = [dict(LAST_USED="2026-06-01 08:00"), dict(LAST_USED="2026-10-30 08:00")]
+    assert a.lineage_start(lin, "2026-11-02", "2026-12-04", "2026-05-06")[1:] == (  # LINEAGE_DAYS 180 -> 365
+        day("2026-10-29"), day("2025-11-02"), day("2026-05-06"))
+
+    d = a.fake()  # live(), now 2026-11-03: the window starts 2026-09-04, the earlier read covered from 2026-10-04
+    query, calls = fake_snowflake(d, True)
+
+    def windowed(sql):  # each read apart, an activity read gives only its days
+        if "'USE' AS PART" in sql:
+            raise RuntimeError("SQL compilation error")
+        if "OBJECT_MODIFIED_BY_DDL" in sql:
+            calls.append(sql)
+            m = re.search(r"ACCESS_HISTORY WHERE QUERY_START_TIME >= '([0-9-]+) 00:00:00 \+00:00'::TIMESTAMP_TZ"
+                          r"(?: AND QUERY_START_TIME < '([0-9-]+) )?", sql)
+            return [dict(x) for x in d["ACTIVITY"] if m[1] <= x["DAY"] < (m[2] or "9")]
+        return query(sql)
+
+    def reads():
+        return sorted(re.findall(r"QUERY_START_TIME >= '([0-9-]+) 00:00:00 \+00:00'::TIMESTAMP_TZ(?: AND QUERY_START_TIME < '([0-9-]+) )?", c)[0]
+                      for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)
+
+    want = sorted(map(str, d["ACTIVITY"]))
+    old = [x for x in d["ACTIVITY"] if x["DAY"] >= "2026-10-04"]
+    for frm in ({"activity_from": "2026-10-04"}, None):  # recorded, or an older read without it: the same head
+        calls.clear()
+        s = a.live(windowed, old, None, None, a.BASE_SINCE + " 07:00", frm)
+        assert reads() == [("2026-09-04", "2026-10-04"), ("2026-11-01", "")], reads()  # the head once, then the newer days
+        assert sorted(map(str, s["ACTIVITY"])) == want and s["run"]["SOURCES"]["activity"] == "ACCOUNT_USAGE"
+    src = s["run"]["SOURCES"]
+    assert (src["activity_from"], src["lineage_from"]) == ("2026-09-04", "2025-11-03"), src
+    assert src["object_use_from"] == a.monday(day("2026-11-03") - td(days=a.USE_DAYS)).isoformat(), src
+    calls.clear()
+    t = a.live(windowed, s["ACTIVITY"], None, None, a.BASE_SINCE + " 07:00", src)  # the next refresh: only the gap
+    assert reads() == [("2026-11-01", "")] and sorted(map(str, t["ACTIVITY"])) == want, reads()
+
+    def no_lineage(sql):  # a failed lineage read keeps the earlier rows and their first day: the next read has no head
+        if "HOW IN ('MOVE', 'JOIN')" in sql:
+            raise RuntimeError("Statement reached its statement or warehouse timeout")
+        return windowed(sql)
+    lin = [dict(x, LAST_USED="2026-10-30 08:00") for x in d["LINEAGE"]]
+    f = a.live(no_lineage, t["ACTIVITY"], None, lin, a.BASE_SINCE + " 07:00", src)["run"]["SOURCES"]
+    assert f["lineage"] == "UNAVAILABLE" and f["lineage_from"] == "2025-11-03", f
 
 
 def test_live_inside():
@@ -2765,11 +2823,11 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     a.build(dict(a.fake(), ACTIVITY=None))
     assert a.act_state()[0] is False and "TBL_ACCESS_ACTIVITY" in a.act_state()[1] and not a.rules_activity()
     old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="JOIN")]
-    keep, since = a.activity_start(old, "2026-11-02 07:00", a.BASE_SINCE)  # kept up to the day before the last, older than 60 days dropped
+    keep, since = a.activity_start(old, "2026-11-02 07:00", a.BASE_SINCE)[:2]  # kept up to the day before the last, older than 60 days dropped
     assert keep == old[1:2] and since.isoformat() == "2026-10-30"
-    assert a.activity_start(None, "2026-11-02", None) == ([], a.day("2026-09-03"))
+    assert a.activity_start(None, "2026-11-02", None) == ([], a.day("2026-09-03"), a.day("2026-09-03"), None)
     assert a.activity_start(old[:1], "2026-11-02", a.BASE_SINCE)[1] == a.day("2026-09-03")  # a read older than the window: all again
-    assert a.activity_start(old, "2026-11-02 07:00", "2026-12-03") == ([], a.day("2026-09-03"))  # before BASE_SINCE: no BASE rows, all again
+    assert a.activity_start(old, "2026-11-02 07:00", "2026-12-03")[:2] == ([], a.day("2026-09-03"))  # before BASE_SINCE: no BASE rows, all again
 
 
 def test_through():  # reads through a view (BASE rows) apart from direct use; a view in the middle inferred from the dependencies

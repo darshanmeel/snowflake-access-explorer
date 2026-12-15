@@ -1079,7 +1079,9 @@ AU = "SNOWFLAKE.ACCOUNT_USAGE"
 READS = dict(GRANT="GRANTS_TO_ROLES", USER_ROLE="GRANTS_TO_USERS", USER="USERS", USAGE="QUERY_HISTORY usage",
              TAG="TAG_REFERENCES", POLICY="POLICY_REFERENCES", OBJECT_USE="ACCESS_HISTORY object use",
              ACTIVITY="ACCESS_HISTORY activity",
-             HISTORY="ACCESS_HISTORY object use + activity", LINEAGE="ACCESS_HISTORY column lineage")  # live()'s heavy reads, as the progress lines name them
+             HISTORY="ACCESS_HISTORY object use + activity", LINEAGE="ACCESS_HISTORY column lineage",
+             OBJECT_USE_HEAD="ACCESS_HISTORY object use, older weeks", ACTIVITY_HEAD="ACCESS_HISTORY activity, older days",
+             LINEAGE_HEAD="ACCESS_HISTORY column lineage, older days")  # live()'s heavy reads, as the progress lines name them
 USE_COLS = ("USER_NAME", "OBJECT_NAME", "WEEK", "ACTION", "QUERIES", "LAST_USED")  # use_sql's columns
 ACT_COLS = ("DAY", "USER_NAME", "ROLE_NAME", "CLIENT", "OBJECT_NAME", "ACTION", "QUERY_TYPE", "QUERIES", "LAST_USED",
             "HOURS", "APP", "SOURCE")  # activity_sql's columns
@@ -1389,12 +1391,13 @@ def schema_list(many, dbl, au, text):
         why.append(f"{what}: {text(got[0])}")
     return "UNAVAILABLE", {}, "; ".join(why)
 
-def live(query, old=None, old_use=None, old_lin=None, old_at=None):
+def live(query, old=None, old_use=None, old_lin=None, old_at=None, old_from=None):
     """The whole account, read now with the caller's role, kept in memory: what SP_ACCESS_SNAPSHOT('AUTO') writes to the
     tables, for accounts where procedures can't be created. ACCOUNT_USAGE where readable, else INFORMATION_SCHEMA, else SHOW
     (keep in step with sql/1_setup.sql). Writes nothing. query(sql) -> list of dicts; same dict as snapshot().
     old / old_use / old_lin: ACTIVITY / OBJECT_USE / LINEAGE rows of an earlier read finished at old_at, so only the
-    days / weeks they lack are read."""
+    days / weeks they lack are read; old_from: that read's SOURCES, whose <step>_from says the first day each step
+    covered (head_end), recorded again for this read."""
     def rows(sql):  # lower-case keys: SHOW columns are lower case, views upper case
         return [{k.lower(): v for k, v in r.items()} for r in query(sql)]
 
@@ -1509,23 +1512,31 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
                 WHERE R.POLICY_KIND IN ('MASKING_POLICY', 'ROW_ACCESS_POLICY')"""
     act = use = lin = None  # activity_start's / use_start's / lineage_start's error, if any: that step then fails alone
     lkeep = []  # the earlier read's LINEAGE rows still in the window: kept too when this read fails
+    frm = old_from or {}  # the first day each step of the earlier read covered: a wider window reads its head too
     if not unread["ACCESS_HISTORY"]:  # Enterprise edition; only the weeks / days old_use / old lack are read
         try:
-            reuse, ustart = use_start(old_use, now)
+            reuse, ustart, ufirst, uhead = use_start(old_use, now, frm.get("object_use_from"))
             sqls["OBJECT_USE"] = use_sql(ustart.isoformat())
-            say(f"ACCESS_HISTORY object use: keeping {len({x['WEEK'] for x in reuse})} weeks, reading from {ustart}")
+            if uhead:
+                sqls["OBJECT_USE_HEAD"] = use_sql(ufirst.isoformat(), uhead.isoformat())
+            say(f"ACCESS_HISTORY object use: keeping {len({x['WEEK'] for x in reuse})} weeks, reading from {ustart}"
+                + (f" and {ufirst} to {uhead}" if uhead else ""))
         except Exception as e:
             use = e
         try:
-            lkeep, lstart = lineage_start(old_lin, now, old_at)
+            lkeep, lstart, lfirst, lhead = lineage_start(old_lin, now, old_at, frm.get("lineage_from"))
             sqls["LINEAGE"] = lineage_cols_sql(lstart.isoformat())
+            if lhead:
+                sqls["LINEAGE_HEAD"] = lineage_cols_sql(lfirst.isoformat(), lhead.isoformat())
         except Exception as e:
             lin = e
         try:
-            keep, start = activity_start(old, now, old_at)
+            keep, start, afirst, ahead = activity_start(old, now, old_at, frm.get("activity_from"))
             sqls["ACTIVITY"] = activity_sql(start.isoformat(), unread["SESSIONS"] is None)
+            if ahead:
+                sqls["ACTIVITY_HEAD"] = activity_sql(afirst.isoformat(), unread["SESSIONS"] is None, ahead.isoformat())
             say(f"ACCESS_HISTORY activity: copying {len({x['DAY'] for x in keep})} days, "
-                f"reading {(day(now) - start).days + 1}")
+                f"reading {(day(now) - start).days + 1}" + (f" and {(ahead - afirst).days} before them" if ahead else ""))
         except Exception as e:
             act = e
     alone = {}  # object use and activity read apart, if their shared read fails
@@ -1787,8 +1798,9 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
             raise RuntimeError(why)
         if use:
             raise use
-        d["OBJECT_USE"] = reuse + take("OBJECT_USE")
+        d["OBJECT_USE"] = reuse + take("OBJECT_USE") + (take("OBJECT_USE_HEAD") if uhead else [])
         note("object_use", "ACCOUNT_USAGE", None)
+        src["object_use_from"] = ufirst.isoformat()
     except Exception as e:
         d["OBJECT_USE"] = []
         note("object_use", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
@@ -1799,8 +1811,9 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
         if act:
             raise act
         cw = unread["SESSIONS"]
-        d["ACTIVITY"] = keep + hours_of(take("ACTIVITY"))
+        d["ACTIVITY"] = keep + hours_of(take("ACTIVITY") + (take("ACTIVITY_HEAD") if ahead else []))
         note("activity", "ACCOUNT_USAGE", cw and f"{cw}: no client")
+        src["activity_from"] = afirst.isoformat()
     except Exception as e:
         d["ACTIVITY"] = []
         note("activity", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
@@ -1810,10 +1823,13 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
             raise RuntimeError(why)
         if lin:
             raise lin
-        d["LINEAGE"] = lineage_merge(lkeep, take("LINEAGE"))
+        d["LINEAGE"] = lineage_merge(lkeep, take("LINEAGE"), take("LINEAGE_HEAD") if lhead else [])
         note("lineage", "ACCOUNT_USAGE", None)
+        src["lineage_from"] = lfirst.isoformat()
     except Exception as e:  # the 365-day read failed: the earlier rows stay, so the next read reads only the gap
         d["LINEAGE"] = lkeep
+        if lkeep and frm.get("lineage_from"):  # the kept rows still cover from there: no head read next time
+            src["lineage_from"] = frm["lineage_from"]
         note("lineage", "SKIPPED" if why == SKIP_ACTIVITY else "UNAVAILABLE", line(e))
 
     try:  # streams: ACCOUNT_USAGE.STREAMS when ACCOUNT_USAGE is read (one query, no SHOW fallback: a refused or slow
@@ -1872,15 +1888,17 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None):
     return d | {"run": dict(RUN_ID="direct", FINISHED_AT=now, SOURCES=src, NOTES=notes)}
 
 
-def use_sql(since):
+def use_sql(since, until=None):
     """Object usage from ACCESS_HISTORY (query metadata, never table data), aggregated in Snowflake per user, object,
     ISO week (its Monday, whatever WEEK_START says) and READ (objects read) / WRITE (objects modified) /
     BASE (tables read only through a view, or by an owner's-rights procedure or task). since: first
     Monday read ('YYYY-MM-DD'), cut at the session's midnight like the weeks, so a week read again replaces a whole
-    week; ACCESS_HISTORY is scanned once. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    week; until: the Monday after the last week read (a head read, the weeks an earlier read lacks), else up to now.
+    ACCESS_HISTORY is scanned once. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    end = f" AND QUERY_START_TIME < '{until}'::TIMESTAMP_LTZ" if until else ""
     return f"""WITH A AS (
             SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED
-            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since}'::TIMESTAMP_LTZ),
+            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since}'::TIMESTAMP_LTZ{end}),
         H AS (
             SELECT A.USER_NAME, A.QUERY_ID, A.T, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
@@ -1898,13 +1916,13 @@ def use_sql(since):
         FROM B WHERE OBJECT_NAME IS NOT NULL GROUP BY 1, 2, 3, 4"""
 
 
-def activity_sql(since, client=True):
+def activity_sql(since, client=True, until=None):
     """Table activity from ACCESS_HISTORY (query metadata, never query text or table data), aggregated in Snowflake per
     day, user, role, client, object, ACTION (READ: objects read, WRITE: objects modified, DDL: created, altered or
     dropped) and QUERY_TYPE (SELECT, INSERT, MERGE, ...). Role and statement type come from QUERY_HISTORY, the client
     from SESSIONS (client=False: not readable, CLIENT stays empty). since: first day read ('YYYY-MM-DD'); both history
-    views are cut at its UTC midnight (not the session's), so Snowflake prunes them, and ACCESS_HISTORY is scanned once.
-    The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
+    views are cut at its UTC midnight (not the session's), so Snowflake prunes them, and ACCESS_HISTORY is scanned once;
+    until: the first day not read (a head read, the days an earlier read lacks), else up to now. The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
     working hours without reading again. APP: the Streamlit app the query ran for (Snowflake tags them with
     {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. MOVE rows: a write (COPY INTO, CTAS, INSERT,
@@ -1914,6 +1932,9 @@ def activity_sql(since, client=True):
     query counts once; NULL when it named none (an owner's-rights procedure). NULL on the other rows. The same
     text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     col = "S.CLIENT" if client else "NULL"
+
+    def end(c):  # until's UTC midnight on c
+        return f" AND {c} < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
     tag, app = (v.replace("\\", "\\\\").replace("'", "''") for v in (QUERY_TAG, APP_ST))  # quotes cannot end the strings
     # SESSIONS from a week before since: unbounded it scans a year of sessions; a session open longer has no CLIENT
     join = (f"""LEFT JOIN (SELECT SESSION_ID, REGEXP_REPLACE(CLIENT_APPLICATION_ID, ' [0-9][0-9.]*$', '') AS CLIENT
@@ -1922,7 +1943,7 @@ def activity_sql(since, client=True):
     return f"""WITH A AS (
             SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED,
                    OBJECT_MODIFIED_BY_DDL, CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
-            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
+            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("QUERY_START_TIME")}),
         D AS (  -- each object a query named (READ) and each base object under them (BASE)
             SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
@@ -1959,7 +1980,7 @@ def activity_sql(since, client=True):
                    COALESCE(TRY_PARSE_JSON(QUERY_TAG):StreamlitName::STRING,
                             REGEXP_SUBSTR(QUERY_TAG, 'streamlitName: ?([^,]+)', 1, 1, 'e')) AS APP
             FROM {AU}.QUERY_HISTORY
-            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ AND COALESCE(QUERY_TAG, '') <> '{tag}'
+            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")} AND COALESCE(QUERY_TAG, '') <> '{tag}'
               AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
         G AS (
             SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
@@ -1972,18 +1993,19 @@ def activity_sql(since, client=True):
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
 
-def lineage_cols_sql(since):
+def lineage_cols_sql(since, until=None):
     """Column lineage from ACCESS_HISTORY (query metadata, never data), per (object, column, source object, source
     column, HOW) with the last time seen. HOW = COPY: a write filled the column from that source column (the
     directSources of OBJECTS_MODIFIED's columns: COPY INTO, CREATE TABLE AS, INSERT, MERGE, UPDATE); READ: a query that
     read only this one object read that base column through it (a view's base columns; COLUMN_NAME NULL); MOVE: a
     write read SOURCE_NAME and wrote OBJECT_NAME (an object copy hop, both columns NULL; a stage too); JOIN: the
     same, but no written column came from SOURCE_NAME (joined or filtered on). since:
-    first day read ('YYYY-MM-DD', UTC midnight). The app's TBL_ACCESS_ tables are left out. The same text is in
-    access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    first day read ('YYYY-MM-DD', UTC midnight); until: the first day not read (a head read), else up to now. The app's
+    TBL_ACCESS_ tables are left out. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    end = f" AND QUERY_START_TIME < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
     return f"""WITH A AS (
             SELECT QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED
-            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
+            FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end}),
         C AS (
             SELECT O.VALUE:"objectName"::STRING AS OBJECT_NAME, K.VALUE:"columnName"::STRING AS COLUMN_NAME,
                    S.VALUE:"objectName"::STRING AS SOURCE_NAME, S.VALUE:"columnName"::STRING AS SOURCE_COLUMN,
@@ -2040,16 +2062,27 @@ def history_rows(rows):
             [{c: x.get(c) for c in ACT_COLS} for x in rows if x.get("PART") == "ACT"])
 
 
-def use_start(old, now):
-    """(OBJECT_USE rows of an earlier read to keep, first Monday to read): the window is USE_DAYS back from now in whole
-    ISO weeks; an earlier read is kept but for its last two weeks, which are read again (ACCESS_HISTORY lags up to 3
-    hours), so a refresh reads one or two weeks and gives the same rows as a read of every week. SP_ACCESS_SNAPSHOT
-    does the same in SQL."""
+def head_end(first, since, frm, kept):
+    """The first day not read of the head [first, it) an earlier read lacks, None when it lacks none: the window starts
+    before the first day that read covered (frm, its SOURCES <step>_from; a wider window since), or, for a read without
+    that record, before its earliest row (kept: the days of its rows), read once. Quiet days at the start are no head:
+    frm is recorded, not guessed from the rows. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    end = min(date.fromisoformat(str(frm)[:10]) if frm else min(kept, default=since), since)
+    return end if end > first else None
+
+
+def use_start(old, now, frm=None):
+    """(OBJECT_USE rows of an earlier read to keep, first Monday to read, the window's first Monday, the end of the head
+    to read or None): the window is USE_DAYS back from now in whole ISO weeks; an earlier read is kept but for its last
+    two weeks, which are read again (ACCESS_HISTORY lags up to 3 hours), so a refresh reads one or two weeks and gives
+    the same rows as a read of every week; the weeks before the first one it covered (frm, head_end) are read too.
+    SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = monday(day(now) - timedelta(days=USE_DAYS))
     old = [x for x in old or [] if dated(x.get("WEEK"))]  # a row without a week is read again, not an error
     last = max((day(x["WEEK"]) for x in old or []), default=None)
     since = max(first, last - timedelta(days=7)) if last else first
-    return [x for x in old or [] if first <= day(x["WEEK"]) < since], since
+    return ([x for x in old or [] if first <= day(x["WEEK"]) < since], since, first,
+            head_end(first, since, frm, [day(x["WEEK"]) for x in old]))
 
 
 LIN_KEY = ("OBJECT_NAME", "COLUMN_NAME", "SOURCE_NAME", "SOURCE_COLUMN", "HOW")
@@ -2068,16 +2101,20 @@ def hops_ok(at, since=HOPS_SINCE):
         return False
 
 
-def lineage_start(old, now, at):
-    """(LINEAGE rows of an earlier read to keep, first day to read): the window is LINEAGE_DAYS back from now; a row
-    holds only its last time seen, so the earlier rows still in the window are kept whole and the days from the one
-    before their newest are read again (ACCESS_HISTORY lags up to 3 hours); lineage_merge folds them together. A read
-    finished at `at` before joined sources were told apart from copies (hops_ok) is read again whole. SP_ACCESS_SNAPSHOT
-    does the same in SQL."""
+def lineage_start(old, now, at, frm=None):
+    """(LINEAGE rows of an earlier read to keep, first day to read, the window's first day, the end of the head to read
+    or None): the window is LINEAGE_DAYS back from now; a row holds only its last time seen, so the earlier rows still
+    in the window are kept whole and the days from the one before their newest are read again (ACCESS_HISTORY lags up
+    to 3 hours), and the days before the first one it covered (frm, head_end); lineage_merge folds them together. A
+    read finished at `at` before joined sources were told apart from copies (hops_ok) is read again whole.
+    SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = day(now) - timedelta(days=LINEAGE_DAYS)
-    old = [x for x in old or [] if hops_ok(at) and dated(x.get("LAST_USED")) and day(x["LAST_USED"]) >= first]
+    old = [x for x in old or [] if hops_ok(at) and dated(x.get("LAST_USED"))]
+    days = [day(x["LAST_USED"]) for x in old]
+    old = [x for x in old if day(x["LAST_USED"]) >= first]
     last = max((day(x["LAST_USED"]) for x in old), default=None)
-    return old, max(first, last - timedelta(days=1)) if last else first
+    since = max(first, last - timedelta(days=1)) if last else first
+    return old, since, first, head_end(first, since, frm, days)
 
 
 def lineage_merge(*parts):
@@ -2090,16 +2127,19 @@ def lineage_merge(*parts):
     return list(out.values())
 
 
-def activity_start(old, now, at):
-    """(rows of an earlier read to keep, first day to read): the window is ACTIVITY_DAYS back from now; an earlier read
-    is kept up to the day before its last day, which is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh
-    reads only the days it lacks; a read finished at `at` before BASE rows were read (BASE_SINCE, after HOPS_SINCE)
-    is read again whole, so the hops and reads through views cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
+def activity_start(old, now, at, frm=None):
+    """(rows of an earlier read to keep, first day to read, the window's first day, the end of the head to read or
+    None): the window is ACTIVITY_DAYS back from now; an earlier read is kept up to the day before its last day, which
+    is read again (ACCESS_HISTORY lags up to 3 hours), so a refresh reads only the days it lacks: those and the days
+    before the first one it covered (frm, head_end: a window widened from 30 to 60 days); a read finished at `at`
+    before BASE rows were read (BASE_SINCE, after HOPS_SINCE) is read again whole, so the hops and reads through views
+    cover the window. SP_ACCESS_SNAPSHOT does the same in SQL."""
     first = day(now) - timedelta(days=ACTIVITY_DAYS)
     old = [x for x in old or [] if hops_ok(at, BASE_SINCE) and dated(x.get("DAY"))]
     last = max((day(x["DAY"]) for x in old or []), default=None)
     since = max(first, last - timedelta(days=1)) if last else first
-    return [x for x in old or [] if first <= day(x["DAY"]) < since], since
+    return ([x for x in old or [] if first <= day(x["DAY"]) < since], since, first,
+            head_end(first, since, frm, [day(x["DAY"]) for x in old]))
 
 
 def only(d, user):
