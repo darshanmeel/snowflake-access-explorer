@@ -1146,6 +1146,16 @@ as its own user, so they are never in `opened`; `people` are those who can open 
 same UTC hour as that user. The page's `housekeeping` is the count of the app's queries on itself and its version stage
 (`a.app_self`), left out of `rows`. Rule 24 skips runtime users (`a.is_service`). Opening an app without a table query leaves no row, so `opened` only has users whose
 queries touched an object. A user in `opened` but not in `can` opened it without access now.
+`through` holds the reads through a view (`a.through`, `BASE` rows of `TBL_ACCESS_ACTIVITY`), never in `daily`, `by`,
+`rows` or the findings: `{queries, n, via: [{key, n}], rows: [{object, via, user, role, queries, days, last, daily}]}`,
+busiest first, the first 200 (`MAX_THRU`); `n` counts all rows. `via` is the object the query named (the first by name when
+it named several: ACCESS_HISTORY does not say which led to which table), null when it named none (an owner's-rights
+procedure). `as` and `kinds` narrow it as they do `rows`. `inferred` (an object without `as`, else null) is set when the
+object has no direct use but objects built on it were read (`a.used_through`: `TBL_ACCESS_DEPENDENCY` walked up,
+cycle-safe, `INFER_MAX` objects): `{tops: [{object, queries, users, last, path}], capped}`, `path` from this object to the
+one read; a guess, since Snowflake never records views in between. Null when it was used directly or nothing above it was.
+Without `name`, `user` or `role` (the Activity page, `days=7|30|60`, `r=` by `c=`; `a.activity_all`) the answer has
+`through` too, over the `days` picked (`a.through("", "all", days=...)`), not in its `total`, `dims`, `cross` or `who`.
 When `available` is false, only the head fields are returned (`view` to `note`).
 
 For a warehouse (`kind` `WAREHOUSE`) there are no ACCESS_HISTORY rows: the answer is `{view, what: "warehouse", kind, name,

@@ -3610,7 +3610,8 @@ MAX_ACTIVITY = 2000  # Activity rows sent (user, role, client, object, statement
 def activity_page(p, view):
     """Activity tab of an object (name=), a person (user=) or a role (role=): table use per day over ACTIVITY_DAYS,
     by user, role, client and statement, DDL changes and the rule 24-28 findings on it; else why there is none. None of
-    them: the whole account (Activity page), days= back, r= by c= (a.ACT_DIMS)."""
+    them: the whole account (Activity page), days= back, r= by c= (a.ACT_DIMS). through: reads through a view, apart
+    from the direct counts (a.through); inferred: an object's use through the views built on it (a.used_through)."""
     if not (p.get("name") or p.get("user") or p.get("role")):
         ok, why = a.act_state()
         if view == "mine":
@@ -3630,7 +3631,8 @@ def activity_page(p, view):
         known = dict(user=set(a.users), role=set(a.roles), object=set(a.kinds))
         seen = {(k, v) for k in known for v in [w[k] for w in x["who"]] + [d["key"] for d in x["dims"][k]]}
         seen |= {(k, v) for k, vs in ((r, x["cross"]["rows"]), (c, x["cross"]["cols"])) if k in known for v in vs}
-        return out | x | dict(gone=sorted({v for k, v in seen if v not in known[k]}))  # used, not in the snapshot: no page
+        return out | x | dict(gone=sorted({v for k, v in seen if v not in known[k]}),  # used, not in the snapshot: no page
+                              through=a.through("", "all", days=int(days)))
     what = "object" if p.get("name") else "user" if p.get("user") else "role"
     name = p.get("name") or p.get("user") or p.get("role") or ""
     kind = a.kinds.get(name) if what == "object" else None
@@ -3651,6 +3653,8 @@ def activity_page(p, view):
     if not ok:
         return out
     x = a.activity(name, what, who, a.kinds_of(p.get("kinds")))
+    x |= dict(through=a.through(name, what, who, a.kinds_of(p.get("kinds"))),
+              inferred=a.used_through(name) if what == "object" and not who else None)
     g, gone = a.activity_graph(name, what, x["rows"]) if what not in ("app", "scope") else (None, [])
     data = what == "object" and a.is_data(a.kinds.get(name, ""))
     return out | x | dict(

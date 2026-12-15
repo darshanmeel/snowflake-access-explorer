@@ -365,6 +365,8 @@ def test_activity():
     exec(proc_text(body).replace("&QUERY_TAG", a.QUERY_TAG)
          .replace("&STREAMLIT_APP", a.APP_ST), ns)
     assert ns["ACTIVITY_DAYS"] == a.ACTIVITY_DAYS and ns["QUERY_TAG"] == a.QUERY_TAG and ns["APP_ST"] == a.APP_ST
+    # a last run from before BASE rows (reads through a view) keeps no activity: the window is read again whole
+    assert ns["BASE_SINCE"] == a.BASE_SINCE and ns["HOPS_SINCE"] == a.HOPS_SINCE and "prev = last_ok(session, BASE_SINCE)" in body
     session = fake_session(con)
     src, why = ns["activity"](session, "run-9", ns["fallback"](session, "ACCESS_HISTORY", "AUTO"))()
     assert src == "UNAVAILABLE" and "ACCESS_HISTORY" in why

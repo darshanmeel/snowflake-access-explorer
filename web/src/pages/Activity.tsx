@@ -7,7 +7,7 @@
 import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
-import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive } from "../api/types";
+import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, Inferred, Through } from "../api/types";
 import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
@@ -155,12 +155,14 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   if (!raw.rows!.length) return (
     <div className="ae-log">
       {d.what === "app" && d.app && <AppViewers d={d} />}
-      <Card><EmptyState title={d.note ? "Activity partly read" : "No table use"} art={d.note ? "wait" : "clear"}>{d.note && <>{d.note}. </>}
-        {d.what === "user" || d.what === "role" ? `${d.name} touched no table or view in ACCESS_HISTORY` : d.user ? `${d.user} did not use ${d.name}` : `Nothing used ${d.name}`} between {d.first} and {d.last}.
+      <Card><EmptyState title={d.note ? "Activity partly read" : d.through?.n || d.inferred ? "No direct use" : "No table use"} art={d.note ? "wait" : "clear"}>{d.note && <>{d.note}. </>}
+        {d.what === "user" || d.what === "role" ? `${d.name} touched no table or view in ACCESS_HISTORY` : d.user ? `${d.user} did not use ${d.name}` : d.through?.n || d.inferred ? `No query named ${d.name}` : `Nothing used ${d.name}`} between {d.first} and {d.last}.
         {(d.what === "user" || d.what === "role") && " Admin and other statements (GRANT, SHOW, CREATE USER, ...) are not recorded here."}
         {d.admin && <> <button type="button" className="ae-link" onClick={() => c.nav("rules", { rule: "26" })}>Rule 26: admin role used on data</button>.</>}
         {d.kind && !["TABLE", "VIEW", "MATERIALIZED VIEW", "DYNAMIC TABLE", "EXTERNAL TABLE", "STREAMLIT", "DATABASE", "SCHEMA", "STAGE", "FUNCTION"].includes(d.kind)
           && ` Snowflake records table and view use in ACCESS_HISTORY; a ${d.kind.toLowerCase()} may not show up there. Who can use it is under Who has access.`}</EmptyState></Card>
+      {d.through && <ThroughCard t={d.through} what={d.what} open={open} />}
+      {d.inferred && <InferredCard x={d.inferred} open={open} />}
     </div>
   );
   const objs = d.by!.object.length, total = d.daily!.reduce((a, v) => a + v, 0);
@@ -180,6 +182,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} />}
       <WithWhat d={d} work={work} open={open} />
       <WhoUsed d={d} work={work} open={open} />
+      {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
       <Fold label={`Business time ${tzl(work)}`} on={work.tz !== 0}>
       <div className="ae-log-bar-top">
         <label className="ae-log-slide ae-log-biz"><span className="ae-log-tl">Business time</span><b>{tzl(work)}</b>
@@ -899,6 +902,53 @@ function WhoUsed({ d, work, open }: { d: ActivityPage; work: Work; open: Open })
       <p className="ae-muted ae-log-legend">
         {shown.length > 15 && <button type="button" className="ae-link" onClick={() => setMore(!more)}>{more ? "Show fewer" : `Show ${shown.length - 15} more`}</button>}</p>
     </Sec>
+  );
+}
+
+const tail2 = (v: string) => v.split(".").slice(-2).join(".");
+
+/** Reads through a view (BASE rows): the table under the view the query named, marked "through VW_X", never in the
+ *  direct counts above it. from: the first day index of the period (the tab's period chips; 0 on the Activity page,
+ *  which the server already cut). */
+export function ThroughCard({ t, what, from = 0, open }: { t: Through; what: string; from?: number; open: Open }) {
+  type R = Through["rows"][number] & { n: number };
+  const rows: R[] = t.rows.map((r) => ({ ...r, n: from ? r.daily.slice(from).reduce((a, v) => a + v, 0) : r.queries })).filter((r) => r.n > 0);
+  if (!rows.length) return null;
+  const n = rows.reduce((a, r) => a + r.n, 0);
+  const one = what === "object";
+  return (
+    <Card help={HELP[what === "all" ? "all.through" : "activity.through"]} title={one ? "Read through a view" : "Tables read through a view"}
+      sub={`${fmt(n)} queries${t.n > t.rows.length ? ` · the busiest ${t.rows.length} of ${fmt(t.n)} rows` : ""} · not in the counts above: the query named the view, Snowflake recorded the table under it`}>
+      <DataTable rows={rows} csv="read_through_view.csv" filter={rows.length > 10} sort={{ key: "n", dir: -1 }} columns={[
+        ...(one ? [] : [col<R>("object", "Table", (r) => r.object, { wrap: "wrap", render: (r) => <button type="button" className="ae-link ae-mono" title={r.object} onClick={() => open("object", r.object)}>{tail2(r.object)}</button> })]),
+        col<R>("via", "Through", (r) => r.via ?? "", { wrap: "wrap", render: (r) => r.via
+          ? <span className="ae-tag">through <button type="button" className="ae-link ae-mono" title={r.via} onClick={() => open("object", r.via!)}>{tail2(r.via)}</button></span>
+          : <span className="ae-muted" title="The query named no view: an owner's-rights procedure or task">no view named</span> }),
+        ...(what === "user" ? [] : [col<R>("user", "User", (r) => r.user, { render: (r) => <button type="button" className="ae-link ae-mono" onClick={() => open("user", r.user)}>{r.user}</button> })]),
+        ...(what === "role" ? [] : [col<R>("role", "Role used", (r) => r.role, { render: (r) => <span className="ae-mono">{r.role}</span> })]),
+        col<R>("n", "Queries", (r) => r.n, { num: true }),
+        col<R>("last", "Last", (r) => r.last, { wrap: "nowrap", render: (r) => r.last.slice(5, 16) }),
+      ]} />
+      {t.via.length > 1 && <p className="ae-muted">A query that names several views counts under the first by name: ACCESS_HISTORY does not say which view led to which table.</p>}
+    </Card>
+  );
+}
+
+/** A view or table in the middle: no direct use, but views built on it were read. Inferred from the dependencies. */
+function InferredCard({ x, open }: { x: Inferred; open: Open }) {
+  type T = Inferred["tops"][number];
+  return (
+    <Card help={HELP["activity.inferred"]} title="Used through views built on it (inferred)"
+      sub="Snowflake records the view a query named and the tables at the bottom, never the views in between. Guessed from the dependencies: not a recorded use.">
+      {x.capped && <Banner tone="warn" title="Only the first objects above it" lines={["The walk up the dependencies stopped early: more views may be built on it."]} />}
+      <DataTable rows={x.tops} csv="used_through_views.csv" filter={x.tops.length > 10} sort={{ key: "queries", dir: -1 }} columns={[
+        col<T>("object", "Used through", (r) => r.object, { wrap: "wrap", render: (r) => <span className="ae-tag">through <button type="button" className="ae-link ae-mono" title={r.object} onClick={() => open("object", r.object)}>{tail2(r.object)}</button></span> }),
+        col<T>("path", "Chain", (r) => r.path.join(" > "), { wrap: "wrap", render: (r) => <span className="ae-mono ae-muted">{r.path.map(tail2).join(" → ")}</span> }),
+        col<T>("queries", "Queries on the view", (r) => r.queries, { num: true }),
+        col<T>("users", "Users", (r) => r.users, { num: true }),
+        col<T>("last", "Last", (r) => r.last, { wrap: "nowrap", render: (r) => r.last.slice(5, 16) }),
+      ]} />
+    </Card>
   );
 }
 

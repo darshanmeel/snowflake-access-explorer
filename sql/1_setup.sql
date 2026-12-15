@@ -113,13 +113,13 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_ACTIVITY (   -- table use per 
     ROLE_NAME VARCHAR(255),          -- the query's primary role
     CLIENT VARCHAR(255),             -- SESSIONS.CLIENT_APPLICATION_ID without its version; NULL when SESSIONS is not readable
     OBJECT_NAME VARCHAR(2000),       -- DB.SCHEMA.OBJECT as ACCESS_HISTORY names it
-    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified), DDL (created, altered, dropped), MOVE, JOIN
+    ACTION VARCHAR(10),              -- READ (objects read), WRITE (objects modified), DDL (created, altered, dropped), MOVE, JOIN, BASE (read through a view)
     QUERY_TYPE VARCHAR(100),         -- QUERY_HISTORY.QUERY_TYPE: SELECT, INSERT, MERGE, DELETE, ALTER_TABLE_..., ...
     QUERIES NUMBER,
     LAST_USED TIMESTAMP_LTZ,
     HOURS VARIANT,                   -- {UTC hour of day: queries}; DAY is the UTC day too
     APP VARCHAR(2000),               -- the Streamlit app the queries ran for (QUERY_TAG StreamlitName), else NULL
-    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME; JOIN: only joined or filtered on
+    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME; JOIN: only joined or filtered on; BASE: the view the query named
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_ACTIVITY_HOURS (may fail)
@@ -271,6 +271,7 @@ USE_DAYS = 180  # object usage kept from ACCESS_HISTORY
 ACTIVITY_DAYS = 60  # table activity kept (the app's ACTIVITY_DAYS)
 LINEAGE_DAYS = 365  # column lineage and copy hops kept (the app's LINEAGE_DAYS)
 HOPS_SINCE = "2026-12-03"  # runs finished before this day counted joined sources as copies: read again whole (access.HOPS_SINCE)
+BASE_SINCE = "2026-12-16"  # activity of runs finished before this day has no BASE rows: read again whole (access.BASE_SINCE)
 QUERY_TAG = "&QUERY_TAG"  # the app's own queries, left out of the activity
 APP_ST = "&STREAMLIT_APP"  # the app inside Snowflake: its queries carry this StreamlitName
 TIMEOUT = int("&STATEMENT_TIMEOUT")  # seconds per statement (settings.sql), 0 = Snowflake's own
@@ -1223,7 +1224,10 @@ def activity_sql(since, client=True):
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
     working hours without reading again. APP: the Streamlit app the query ran for (Snowflake tags them with
     {"StreamlitName": ...}, older ones "streamlitName: ..."), else NULL. MOVE rows: a write (COPY INTO, CTAS, INSERT,
-    MERGE, ...) copied from SOURCE (an object it read, a stage too) into OBJECT_NAME; NULL on the other rows. The same
+    MERGE, ...) copied from SOURCE (an object it read, a stage too) into OBJECT_NAME. BASE rows: a table (or view) the
+    query read only through an object it named (BASE_OBJECTS_ACCESSED; one it also named stays a READ); SOURCE: that
+    object, the first by name when the query named several (ACCESS_HISTORY does not say which led to which), so each
+    query counts once; NULL when it named none (an owner's-rights procedure). NULL on the other rows. The same
     text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     col = "S.CLIENT" if client else "NULL"
     tag, app = (v.replace("\\", "\\\\").replace("'", "''") for v in (QUERY_TAG, APP_ST))  # quotes cannot end the strings
@@ -1232,13 +1236,26 @@ def activity_sql(since, client=True):
                        FROM {AU}.SESSIONS WHERE CREATED_ON >= DATEADD(DAY, -7, '{since} 00:00:00 +00:00'::TIMESTAMP_TZ)) S
                 ON S.SESSION_ID = Q.SESSION_ID""" if client else "")
     return f"""WITH A AS (
-            SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, OBJECTS_MODIFIED, OBJECT_MODIFIED_BY_DDL,
-                   CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
+            SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED,
+                   OBJECT_MODIFIED_BY_DDL, CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ),
-        H AS (
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION,
-                   NULL AS SOURCE
+        D AS (  -- each object a query named (READ) and each base object under them (BASE)
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
+            UNION ALL
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'BASE'
+            FROM A, LATERAL FLATTEN(A.BASE_OBJECTS_ACCESSED) O),
+        V AS (  -- per query the object it read its base objects through: of those it named that are no base object, the
+            -- first by name, one per query
+            SELECT QUERY_ID, MIN(OBJECT_NAME) AS SOURCE
+            FROM (SELECT QUERY_ID, OBJECT_NAME FROM D GROUP BY QUERY_ID, OBJECT_NAME HAVING COUNT_IF(ACTION = 'BASE') = 0)
+            GROUP BY QUERY_ID),
+        R AS (  -- a base object the query also named stays a READ
+            SELECT D.QUERY_ID, D.USER_NAME, D.T, D.L, D.OBJECT_NAME, D.ACTION, IFF(D.ACTION = 'BASE', V.SOURCE, NULL) AS SOURCE
+            FROM D LEFT JOIN V ON V.QUERY_ID = D.QUERY_ID
+            QUALIFY D.ACTION = 'READ' OR COUNT_IF(D.ACTION = 'READ') OVER (PARTITION BY D.QUERY_ID, D.OBJECT_NAME) = 0),
+        H AS (
+            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_NAME, ACTION, SOURCE FROM R
             UNION ALL
             SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE', NULL
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O
@@ -1270,22 +1287,22 @@ def activity_sql(since, client=True):
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
         FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
 
-def last_ok(session):
-    """The last OK run whose activity and lineage rows can be kept: None when it finished before HOPS_SINCE."""
+def last_ok(session, since=HOPS_SINCE):
+    """The last OK run whose activity and lineage rows can be kept: None when it finished before since."""
     r = session.sql(f"""SELECT MAX_BY(RUN_ID, FINISHED_AT) AS R, MAX(FINISHED_AT) AS F FROM {RUN}
                         WHERE STATUS = 'OK'""").collect(**TIMED)[0]
-    return r["R"] if r["F"] and r["F"].date().isoformat() >= HOPS_SINCE else None
+    return r["R"] if r["F"] and r["F"].date().isoformat() >= since else None
 
 def activity(session, run_id, why, plan=False):
     """Table activity per day, user, role, client, object and statement (access.activity_sql has the same text). To
     keep the cost down only the days the last OK run lacks are read: its rows are copied up to the day before its last
-    day (none when it finished before HOPS_SINCE, when joined sources were counted as copies), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
+    day (none when it finished before BASE_SINCE, when reads through views were not read), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
     same). why: run()'s ACCESS_HISTORY probe. No fallback: UNAVAILABLE, the run stays OK and the Activity tabs explain it.
     plan: for history(), (first day read, this step's own INSERT, its (source, note), SESSIONS readable) instead."""
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
-        prev = last_ok(session)
+        prev = last_ok(session, BASE_SINCE)
         first = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"] - timedelta(days=ACTIVITY_DAYS)
         last = prev and session.sql(f"SELECT MAX(DAY) AS D FROM {ACTIVITY} WHERE RUN_ID = '{prev}'").collect(**TIMED)[0]["D"]
         since = max(first, last - timedelta(days=1)) if last else first

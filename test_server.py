@@ -1413,7 +1413,15 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     assert not js("/api/activity?name=SALES.CORE&as=HR_01")["rows"]  # a schema: only that person's use too
     assert {r["area"] for r in js("/api/meta")["rules"] if 24 <= int(r["num"]) <= 28} == {"Activity"}
     al = js("/api/activity?days=60", ["total", "dims", "n", "cross", "who", "who_total"])  # the whole account
-    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] not in a.HOPS]  # copy hops are lineage, not activity
+    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] not in a.HOPS + ("BASE",)]  # copy hops are lineage, BASE rows apart
+    base = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] == "BASE"]
+    assert al["through"]["queries"] == sum(x["QUERIES"] for x in base) and al["through"]["rows"][0]["via"]  # reads through a view, apart
+    t = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["through"]
+    assert {r["via"] for r in t["rows"]} == {"SALES.MART.VW_CUSTOMER"} and t["queries"] > 0
+    assert js("/api/activity?user=HR_01")["through"]["rows"][0]["object"] == "HR.PAYROLL.TBL_PAY_00"
+    mid = js("/api/activity?name=HR.PAYROLL.VW_PAY_MONTH")  # a view between: no row of its own, used through VW_PAY_YEAR
+    assert not mid["rows"] and mid["inferred"]["tops"][0]["object"] == "HR.PAYROLL.VW_PAY_YEAR"
+    assert js("/api/activity?name=HR.PAYROLL.VW_PAY_YEAR")["inferred"] is None
     assert al["total"] == sum(x["QUERIES"] for x in acts) == al["reads"] + al["writes"] + al["ddl"]
     assert al["n"]["user"] == len({x["USER_NAME"] for x in acts}) and sum(x["n"] for x in al["dims"]["client"]) == al["total"]
     for r_, c_ in (("user", "client"), ("role", "object"), ("client", "user")):

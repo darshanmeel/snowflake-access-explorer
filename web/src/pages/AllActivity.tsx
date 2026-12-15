@@ -5,7 +5,7 @@ import { useApi } from "../api/client";
 import type { ActDim, AllActivityPage } from "../api/types";
 import { Banner, Card, DataTable, EmptyState, FilterChips, Fold, Tabs } from "../components";
 import { useApp } from "../ctx";
-import { Heat } from "./Activity";
+import { Heat, ThroughCard } from "./Activity";
 import { col, Head, Load } from "./common";
 import { HELP } from "./help";
 
@@ -60,6 +60,7 @@ export function AllActivityPageView() {
               ]} />
               <p className="ae-muted"><span className="ae-sens-dot" /> sensitive</p>
             </Card>
+            {d.through && <ThroughCard t={d.through} what="all" open={(k, v) => open(k as ActDim, v)} />}
             <When d={d} />
             <p className="ae-muted">ACCESS_HISTORY with QUERY_HISTORY and SESSIONS, {d.days} days to {d.last}. No query text.</p>
           </>}

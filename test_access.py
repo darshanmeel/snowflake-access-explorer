@@ -793,7 +793,7 @@ def test_live():
             calls.clear()
             old = [x for x in d["ACTIVITY"] if x["DAY"] < "2026-10-20"]  # an earlier read: only the days it lacks
             lin = [x for x in d["LINEAGE"] if x["HOW"] != "JOIN"]  # an account without a join-only hop: still only new days
-            s = a.live(query, old, None, lin, "2026-12-04 07:00")
+            s = a.live(query, old, None, lin, a.BASE_SINCE + " 07:00")
             sql = next(c for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)
             assert "'2026-10-18 00:00:00 +00:00'::TIMESTAMP_TZ" in sql and s["ACTIVITY"][:3] == [x for x in old if x["DAY"] < "2026-10-18"][:3]
             assert "'2025-" not in next(c for c in calls if "'COPY' AS HOW" in c)
@@ -2765,10 +2765,40 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     a.build(dict(a.fake(), ACTIVITY=None))
     assert a.act_state()[0] is False and "TBL_ACCESS_ACTIVITY" in a.act_state()[1] and not a.rules_activity()
     old = [dict(DAY="2026-08-01"), dict(DAY="2026-10-20"), dict(DAY="2026-10-30"), dict(DAY="2026-10-31", ACTION="JOIN")]
-    keep, since = a.activity_start(old, "2026-11-02 07:00", "2026-12-03")  # kept up to the day before the last, older than 60 days dropped
+    keep, since = a.activity_start(old, "2026-11-02 07:00", a.BASE_SINCE)  # kept up to the day before the last, older than 60 days dropped
     assert keep == old[1:2] and since.isoformat() == "2026-10-30"
     assert a.activity_start(None, "2026-11-02", None) == ([], a.day("2026-09-03"))
-    assert a.activity_start(old[:1], "2026-11-02", "2026-12-03")[1] == a.day("2026-09-03")  # a read older than the window: all again
+    assert a.activity_start(old[:1], "2026-11-02", a.BASE_SINCE)[1] == a.day("2026-09-03")  # a read older than the window: all again
+    assert a.activity_start(old, "2026-11-02 07:00", "2026-12-03") == ([], a.day("2026-09-03"))  # before BASE_SINCE: no BASE rows, all again
+
+
+def test_through():  # reads through a view (BASE rows) apart from direct use; a view in the middle inferred from the dependencies
+    d = a.fake()
+    a.build(dict(d, ACTIVITY=[x for x in d["ACTIVITY"] if x["ACTION"] != "BASE"]))
+    without = sorted(map(repr, a.checks()))
+    direct = a.activity("SALES.CORE.TBL_CUSTOMER", "object")
+    a.build(d)
+    assert a.thru and all(x["ACTION"] == "BASE" for x in a.thru) and not [x for x in a.acts if x["ACTION"] == "BASE"]
+    assert sorted(map(repr, a.checks())) == without  # rules 24-28 count direct use only: BASE rows add no finding
+    assert a.activity("SALES.CORE.TBL_CUSTOMER", "object") == direct  # the direct counts stay as they were
+    t = a.through("SALES.CORE.TBL_CUSTOMER", "object")
+    assert t["via"] == [dict(key="SALES.MART.VW_CUSTOMER", n=t["queries"])] and t["queries"] == sum(
+        int(x["QUERIES"]) for x in d["ACTIVITY"] if x["OBJECT_NAME"] == "SALES.MART.VW_CUSTOMER" and x["ACTION"] == "READ")
+    assert {r["user"] for r in t["rows"]} == {"REPORT_01", "ANALYST_01", "SUPPORT_01"} and len(t["rows"][0]["daily"]) == a.ACTIVITY_DAYS
+    assert a.through("SALES.CORE.TBL_CUSTOMER", "object", "REPORT_01")["n"] == 1
+    assert a.through("SALES.CORE.TBL_CUSTOMER", "object", kinds={"dml"})["n"] == 0  # a read through a view is a read
+    assert a.through("HR_01", "user")["rows"][0]["object"] == "HR.PAYROLL.TBL_PAY_00"
+    assert a.through("", "all", days=7)["queries"] < a.through("", "all")["queries"]
+    m = a.used_through("HR.PAYROLL.VW_PAY_MONTH")  # between VW_PAY_YEAR (read) and TBL_PAY_00: no row of its own
+    assert [(x["object"], x["path"]) for x in m["tops"]] == [("HR.PAYROLL.VW_PAY_YEAR", ["HR.PAYROLL.VW_PAY_MONTH", "HR.PAYROLL.VW_PAY_YEAR"])]
+    assert m["tops"][0]["queries"] == a.through("HR.PAYROLL.TBL_PAY_00", "object")["queries"] and not m["capped"]
+    assert a.used_through("HR.PAYROLL.VW_PAY_YEAR") is None and a.used_through("HR.PAYROLL.TBL_PAY_00") is None  # used directly
+    a.dep_of["HR.PAYROLL.VW_PAY_YEAR"] = {"HR.PAYROLL.VW_PAY_MONTH": "VIEW"}  # a cycle ends the walk
+    try:
+        assert len(a.used_through("HR.PAYROLL.VW_PAY_MONTH")["tops"]) == 1
+    finally:
+        a.dep_of.pop("HR.PAYROLL.VW_PAY_YEAR")
+    a.build(d)
 
 
 def test_review_fixes():  # service users are never dormant on the new screens, search answers, row policies, subjects

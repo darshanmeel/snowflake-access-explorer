@@ -1613,6 +1613,18 @@ export interface AllActivityPage {
   who?: { user: string; role: string; client: string; object: string; queries: number; read: number; write: number; ddl: number; off: number; last: string; kind: string; sensitive: boolean }[];
   who_total?: number;
   gone?: string[]; // names used but not in this snapshot (dropped since, or not granted): no page to open
+  through?: Through; // reads through a view in the period, not in the counts above
+}
+/** Reads through a view (ACCESS_HISTORY BASE_OBJECTS_ACCESSED), apart from the direct counts. via: the object the query
+ *  named, the first by name when it named several; null: it named none (an owner's-rights procedure). */
+export interface Through {
+  queries: number; n: number; via: { key: string | null; n: number }[];
+  rows: { object: string; via: string | null; user: string; role: string; queries: number; days: number; last: string; daily: number[] }[]; // busiest 200
+}
+/** Use of a view or table in the middle, inferred: no direct use, but views built on it (dependencies) were read. */
+export interface Inferred {
+  tops: { object: string; queries: number; users: number; last: string; path: string[] }[]; // path: this object first, the view read last
+  capped: boolean; // the walk up the dependencies stopped early
 }
 export interface ActivityPage {
   view: View;
@@ -1648,6 +1660,8 @@ export interface ActivityPage {
   query_sql?: string; // copy-only SQL: every query behind the tab, one by one
   section_sql?: Record<string, string>; // the SQL behind each section (tiles, client, kinds, matrix, ...), copy-only
   objects?: Record<string, { kind: string; sensitive: boolean }>;
+  through?: Through; // reads through a view, not in the counts above
+  inferred?: Inferred | null; // an object only: used through the views built on it (no direct use)
   refs?: Refs;
 }
 

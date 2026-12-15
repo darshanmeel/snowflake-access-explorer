@@ -11,6 +11,18 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["Each column of the table or view, back to its first source and on to its last use", "Fill: the object's type; border: before or after it"],
     use: ["See where a column's data comes from before trusting or changing it", "Follow sensitive data column by column; click a box to move to that table"],
   },
+  "activity.through": {
+    shows: ["Tables read only through a view the query named, marked through that view", "Kept out of the counts above and out of rules 24-28"],
+    use: ["See who really reads a table behind a view", "Check a view does not open a table to people with no grant on it"],
+  },
+  "activity.inferred": {
+    shows: ["Views built on this one that were read, with the chain down to it", "A guess from the dependencies: Snowflake never records views in between"],
+    use: ["Keep a view that looks unused but sits under a used one", "Check what breaks before dropping or changing it"],
+  },
+  "all.through": {
+    shows: ["Tables read only through a view in the period, marked through that view", "Not in the counts above: those count what the query named"],
+    use: ["See which tables views open up, and to whom", "Find views that carry most reads of a table"],
+  },
   "activity.ddl": {
     shows: ["Every CREATE, ALTER and DROP in the window", "Who ran it, with which role, and when"],
     use: ["Spot changes made by hand instead of by deployment", "Find who changed an object before an incident"],
