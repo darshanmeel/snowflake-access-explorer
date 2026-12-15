@@ -454,9 +454,16 @@ export function withinLevels(g: Graph, n: number | null): Graph {
   if (n == null) return g;
   const lanes = g.lanes.filter((l) => Number(STEPS.exec(l.label)?.[1] ?? 0) <= n);
   const at = new Map(lanes.map((l, i) => [l.index, i]));
-  const nodes = g.nodes.filter((x) => at.has(x.lane)).map((x) => ({ ...x, lane: at.get(x.lane)! }));
-  const ids = new Set(nodes.map((x) => x.id));
-  return { ...g, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes, edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+  const nodes0 = g.nodes.filter((x) => at.has(x.lane));
+  const ids0 = new Set(nodes0.map((x) => x.id));
+  const edges0 = g.edges.filter((e) => ids0.has(e.source) && ids0.has(e.target));
+  // a procedure or task box (runs=1) stays only while both ends of a copy it ran are shown; else its lane may go too
+  const kept = nodes0.filter((x) => !x.run || (edges0.some((e) => e.target === x.id) && edges0.some((e) => e.source === x.id)));
+  const ids = new Set(kept.map((x) => x.id));
+  const edges = edges0.filter((e) => ids.has(e.source) && ids.has(e.target));
+  const lanes2 = lanes.filter((l) => !/^Run by/.test(l.label) || kept.some((x) => x.lane === l.index));
+  const at2 = new Map(lanes2.map((l, i) => [l.index, i]));
+  return { ...g, lanes: lanes2.map((l, i) => ({ ...l, index: i })), nodes: kept.map((x) => ({ ...x, lane: at2.get(x.lane)! })), edges };
 }
 
 /** How many levels each way a lineage graph has: its furthest "n steps before/after" lane. */

@@ -23,6 +23,22 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["Tables read only through a view in the period, marked through that view", "Not in the counts above: those count what the query named"],
     use: ["See which tables views open up, and to whom", "Find views that carry most reads of a table"],
   },
+  "activity.changed_by": {
+    shows: ["Who wrote or changed it: each procedure, task or direct writer, with its statements, usual UTC hours, rows, role, warehouse and caller", "Taken from what Snowflake recorded as modified, never from query text"],
+    use: ["Find the job behind a table before changing it", "Copy the session SQL to see the steps of its newest run in a worksheet"],
+  },
+  "activity.files": {
+    shows: ["Files per day: external table refreshes, COPY and Snowpipe loads, writes to a stage with a directory table", "The usual cadence, hour and volume, and a square per day marking missed, late, early, unusual or failed days"],
+    use: ["Spot a feed that stopped, came late or started failing", "Check the volume before trusting a day's load"],
+  },
+  "activity.file_commands": {
+    shows: ["LIST, REMOVE, PUT, GET and unloads on this stage per day, with who ran them", "REMOVE in red: it deletes real files"],
+    use: ["Find who cleans or downloads the stage's files", "Check deletes happen only from the expected job"],
+  },
+  "activity.runs": {
+    shows: ["The tables this procedure or task wrote and read in the activity window", "Statement types, how many queries, on how many days"],
+    use: ["See what a job touches before changing or dropping it", "Open a table to see its other writers"],
+  },
   "activity.ddl": {
     shows: ["Every CREATE, ALTER and DROP in the window", "Who ran it, with which role, and when"],
     use: ["Spot changes made by hand instead of by deployment", "Find who changed an object before an incident"],
@@ -103,6 +119,10 @@ export const HELP: Record<string, CardHelp> = {
   "obj.lineage": {
     shows: ["What it is built from (left) and what is built on it (right), one level per lane", "Dashed: defined (a view reads it); blue: copied by a write; crowded levels in schema boxes"],
     use: ["See what breaks if this object changes", "Trace sensitive data back to where it lands first"],
+  },
+  "obj.links": {
+    shows: ["Each external table reading this stage's files, and each pipe loading from it into a table", "Read from SHOW EXTERNAL TABLES and SHOW PIPES: only what the snapshot role may see"],
+    use: ["See every table that breaks when the stage or its files change", "Open the other end to check its files and loads"],
   },
   "obj.lineage_table": {
     shows: ["Every object before and after it: level, how it links, the last copy and its roles"],

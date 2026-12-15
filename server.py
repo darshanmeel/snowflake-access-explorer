@@ -175,7 +175,7 @@ def read_shared(key=KEY):
     if DIRECT:
         old = cache.old(key, KEY)  # kept with the parts: a resumed load asks for the same activity days
         d = with_query(lambda q: a.live(q, old.get("ACTIVITY"), old.get("OBJECT_USE"), old.get("LINEAGE"), old.get("AT"),
-                                         old.get("FROM")), key)
+                                         old.get("FROM"), old.get("FILES")), key)
     else:  # the same run: one small query; with parts each table is a part of its own, read once
         d = with_query(lambda q: a.snapshot(q, WHERE, old=cache.last(KEY)), key)
     d["_read"] = time.time()  # a new build key (and rule check) even when the run is the same: a failed table read again
@@ -219,6 +219,7 @@ def built(d):
             kept_rules("shared", shared_key(d), False, save=True)  # written beside the pages, not before them
         with a.step("Preparing the pages"):
             a.cached("sens", a.sensitive)
+            a.files_index(), a.writes_index(), a.last_reads()  # one scan each of the Files and activity rows, not on the first lineage
 
 
 def load_shared(ask=False):
@@ -2611,6 +2612,90 @@ def lineage_of(o):
                      check_sql=a.drop_check_sql([o]), loops=lp)
 
 
+def lin_extra(n):
+    """A lineage box's signals: active (read in the last USE_DAYS days, a.active) and pattern (its files' or writes'
+    usual pattern and what is off, a.pattern_pill)."""
+    return dict(active=a.active(n), pattern=a.pattern_pill(n))
+
+
+def lin_line(src, dst, c):
+    """A lineage line's extras: link (a stage or pipe link: STAGE_LOCATION, PIPE_SOURCE, PIPE_TARGET), via (who ran the
+    copies: a.via_of) and runs (their labels, "via procedure X: n runs/day, last ..., rows ...")."""
+    via = a.via_of(src, dst) if c else []
+    runs = [f"via {v['kind']} {v['name']}" + (f" (task {v['task']})" if v["task"] and v["task"] != v["name"] else "")
+            + f": {v['per_day']:g} runs/day, last {v['last']}" + (f", {v['rows']:,} rows" if v["rows"] else "")
+            for v in via if v["kind"] != "direct"]
+    return dict(link=a.file_link.get((src, dst)), via=via, runs=runs)
+
+
+def with_runs(g):
+    """g (a lineage graph) with each copy a procedure or task ran drawn through a box of its own, source -> procedure
+    or task -> target (the "Show procedures and tasks as boxes" switch); a line also defined stays as it was."""
+    if not g:
+        return g
+    lane = {n["id"]: n["lane"] for n in g["nodes"]}
+    boxes, edges = {}, []
+    for e in g["edges"]:
+        vs = [v for v in e.get("via") or [] if v["kind"] != "direct"]
+        if not vs or e["source"] not in lane or e["target"] not in lane:
+            edges.append(e)
+            continue
+        if "defined" in e["privs"] or any(v["kind"] == "direct" for v in e["via"]):
+            edges.append(e)
+        for v in vs:
+            r = v["name"]
+            if r not in lane:  # a procedure already drawn as a box of the lineage keeps its place
+                boxes[r] = min(boxes.get(r, 99999), lane[e["source"]] * 2 + 1)
+            tip = f"{v['kind'].capitalize()} {r} copies {e['source']} into {e['target']}: {v['per_day']:g} runs/day, last {v['last']}"
+            edges += [dict(e, id=f"{e['source']}>{r}", target=r, tip=tip, via=[v], runs=[]),
+                      dict(e, id=f"{r}>{e['target']}", source=r, tip=tip, via=[v], runs=[])]
+    if not boxes and len(edges) == len(g["edges"]):
+        return g
+    keys = sorted({v * 2 for v in lane.values()} | set(boxes.values()))
+    idx = {k: i for i, k in enumerate(keys)}
+    old = {x["index"]: x for x in g["lanes"]}
+    nodes = [dict(n, lane=idx[n["lane"] * 2]) for n in g["nodes"]]
+    for r, k in boxes.items():
+        db, sc, nm = a.split_name(r, a.kinds.get(r))
+        typ = a.kinds.get(r) or ("TASK" if any(v["kind"] == "task" and v["name"] == r for e in g["edges"] for v in e.get("via") or [])
+                                 else "PROCEDURE")
+        nodes.append(dict(id=r, name=r, label=nm or a.BLANK, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, typ.lower()])),
+                          kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[k], depth=None,
+                          badge="", tip=r, marks=[], rules=[], group=None, fresh=None, run=True,
+                          action=dict(kind="page", page="object", params=dict(name=r)) if r in a.kinds else None))
+    lanes = [dict(old[k // 2], index=idx[k]) if k % 2 == 0 else dict(index=idx[k], label="Run by", depth=None) for k in keys]
+    ids = list(dict.fromkeys(e["id"] for e in edges))
+    seen = {e["id"]: e for e in edges}
+    return dict(g, nodes=nodes, lanes=lanes, edges=[seen[i] for i in ids], header=g["header"] + " · procedures and tasks as boxes")
+
+
+ACT_STATES = ("active", "inactive")  # the lineage pages' act= filter
+
+
+def lin_view(ln, p):
+    """A lineage answer as the page asked for it: runs=1 draws procedures and tasks as boxes (with_runs); act=active |
+    inactive marks the boxes that do not match off and keeps only the matching objects in the objects table."""
+    act = p.get("act") if p.get("act") in ACT_STATES else None
+    runs = p.get("runs") == "1"
+    if not ln or not (act or runs):
+        return ln and ln | dict(act=None, runs=False)
+    out = dict(ln, act=act, runs=runs)
+    for k in ("graph", "whole"):
+        g = out.get(k)
+        if g and runs:
+            g = with_runs(g)
+        if g and act:
+            g = dict(g, nodes=[dict(n, off=bool(n.get("active")) and n["active"]["state"] != act and not n.get("pick")
+                                    and n["id"] != g.get("selected")) for n in g["nodes"]])
+        if k in out:
+            out[k] = g
+    if "graphs" in out:
+        out["graphs"] = [dict(x, graph=lin_view(dict(graph=x["graph"]), p)["graph"]) for x in out["graphs"]]
+    if act and out.get("objects") is not None:
+        out["objects"] = [r for r in out["objects"] if r["active"]["state"] == act]
+    return out
+
+
 def loops(names):
     """The links in the lineage of names that close a cycle (A feeds B, which feeds A again, at any length):
     [dict(src, dst)] in data-flow order, src fed by dst somewhere along the way. The walks stop at them (a.lineage_tree's
@@ -2687,6 +2772,10 @@ FOLD_AT = 3  # picked tables this many steps apart or more: the objects between 
 
 
 def collineage_page(p, view):
+    return lin_view(collineage_answer(p, view), p)
+
+
+def collineage_answer(p, view):
     """Column lineage of one or more tables or views (names=, comma list; name= too) as a table-level diagram. cols=
     (comma list of DB.SCHEMA.OBJECT.COLUMN, up to MAX_COL_PICKS) ticks columns: each one numbered, followed to its first
     source and its last use (a.column_lineage), the tables it flows through marked with its number. No column ticked:
@@ -2778,10 +2867,12 @@ def lineage_objects(names):
                     c = moves.get(x, {}).get(y)
                     loads = list(a.moved_from.get(y, {}).values())
                     last = max(loads, key=lambda e: e["last"]) if loads else None
+                    hop = (y, x) if way == "upstream" else (x, y)  # data-flow order
                     out[y] = dict(object=y, type=a.kinds.get(y), way=way, steps=len(chain) - 1, pick=o,
                                   how="joined" if c and c.get("joined") else "copied" if c else "defined",
                                   path=chain if way == "upstream" else chain[::-1], fresh=a.freshness(y),
-                                  last=a.last_loads().get(y), freq=a.how_often(last) if last else None)
+                                  last=a.last_loads().get(y), freq=a.how_often(last) if last else None) | lin_extra(y) | dict(
+                                      link=a.file_link.get(hop), runs=lin_line(*hop, c)["runs"])
     return sorted(out.values(), key=lambda r: (r["way"] != "upstream", r["steps"], r["object"]))
 
 
@@ -2939,7 +3030,7 @@ def multi_graph(title, centre, lane, links, edge, extra=None, between=None):
         return dict(id=n, name=n, label=nm or a.BLANK, sub=" · ".join(filter(None, [f"{db}.{sc}" if sc else db, (typ or "").lower()])) or None,
                     kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[lane[n]], depth=None,
                     badge="", tip=n, marks=["sensitive"] if n in S["sens"] else [], rules=[], group=None, fresh=a.freshness(n), pick=n in centre,
-                    action=None if n in centre else dict(kind="page", page="collineage", params=dict(names=",".join(others + [n])))) | (extra(n) if extra else {})
+                    action=None if n in centre else dict(kind="page", page="collineage", params=dict(names=",".join(others + [n])))) | lin_extra(n) | (extra(n) if extra else {})
     nodes = [node(n) for n in sorted(lane, key=lambda n: (lane[n], n))]
     return dict(title=title, header=f"{len(nodes)} objects, {len(lanes)} levels", level="lineage", note=None, full=True, levels=lane,
                 selected=centre[0] if len(centre) == 1 else None, lanes=[dict(index=i, label=label(v), depth=None) for i, v in enumerate(lanes)],
@@ -2972,14 +3063,14 @@ def tables_graph(names, between=None):
         return None
 
     def edge(s_, d_, x):
-        c = x["copy"]
+        c, more = x["copy"], lin_line(s_, d_, x["copy"])
         slow = bool(c) and a.late(s_, d_)
-        tip = (f"{d_} is defined on {s_}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
+        tip = ((a.link_tip(s_, d_) or f"{d_} is defined on {s_}") if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
             f"{'joined or filtered on' if c['joined'] else 'copied'} {s_} {'while writing' if c['joined'] else 'into'} {d_}, last {c['last']}" + (f", runs {c['freq']}" if c["freq"] != "older" else "") if c else "") + (
-            f"; {s_} was loaded after {d_}" if slow else "")
+            f"; {s_} was loaded after {d_}" if slow else "") + "".join(f"; {r}" for r in more["runs"])
         return dict(id=f"{s_}>{d_}", source=s_, target=d_, cls=hop_cls(c, slow),
                     privs=["defined"] * x["defined"] + (["joined" if c["joined"] else "copied"] if c else []), count=None, back=False, rules=[], has=None, lacks=None, tip=tip,
-                    age=c["age"] if c else None, freq=c["freq"] if c else None)
+                    age=c["age"] if c else None, freq=c["freq"] if c else None) | more
     return multi_graph("Table lineage", names, place(names, list(links)), links, edge, between=between)
 
 
@@ -3072,21 +3163,22 @@ def lineage_graph(o, up, down):
                     kind="object", raw_kind=None, type=typ, db=db or None, schema=sc or None, lane=idx[at[n]], depth=None,
                     badge="", tip=n + ("" if x["known"] else " (not in this data: dropped, in a share, or not visible)"),
                     marks=["sensitive"] if x["sensitive"] else [], rules=[], group=None, fresh=a.freshness(n),
-                    action=dict(kind="page", page="object", params=dict(name=n)) if x["known"] and n != o else None)
+                    action=dict(kind="page", page="object", params=dict(name=n)) if x["known"] and n != o else None) | lin_extra(n)
 
     def edge(src, dst, x):
-        c = x["copy"]
+        c, more = x["copy"], lin_line(src, dst, x["copy"])
         how = ["defined"] * x["defined"] + (c["types"] if c else [])
-        tip = (f"{dst} is defined on {src}" if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
+        tip = ((a.link_tip(src, dst) or f"{dst} is defined on {src}") if x["defined"] else "") + ("; " if x["defined"] and c else "") + (
             "" if not c else f"a write {'joined or filtered on' if c['joined'] else 'copied'} {src} {'while writing' if c['joined'] else 'into'} {dst}, last {c['last']} (older than the last {a.ACTIVITY_DAYS} "
             "days: no statement type or role)" if c.get("older") else
             f"{', '.join(c['types'])} {'joined or filtered on' if c['joined'] else 'copied'} {src} {'while writing' if c['joined'] else 'into'} {dst}: {c['queries']:,} queries, last {c['last']}, by {', '.join(c['roles'])}")
         slow = bool(c) and a.late(src, dst)
         tip += f"; {src} was loaded after {dst} last was: {dst} may have missed a refresh" if slow else ""
         tip += f"; runs {c['freq']}" if c and c["freq"] not in ("older",) else ""
+        tip += "".join(f"; {r}" for r in more["runs"])
         return dict(id=f"{src}>{dst}", source=src, target=dst, cls=hop_cls(c, slow), privs=how,
                     count=None, back=False, rules=[], has=None, lacks=None, tip=tip[0].upper() + tip[1:],
-                    age=c["age"] if c else None, freq=c["freq"] if c else None)
+                    age=c["age"] if c else None, freq=c["freq"] if c else None) | more
     label = lambda v: "This object" if v == 0 else f"{-v} step{'s' if v < -1 else ''} before" if v < 0 else f"{v} step{'s' if v > 1 else ''} after"
     nodes = [node(n) for n in sorted(at, key=lambda n: (at[n], n))]
     return dict(title="Lineage", header=f"{len(nodes) - 1} objects, {len(lanes)} levels: sources on the left, "
@@ -3129,8 +3221,48 @@ def who_page(p, view):
                 shown=dict(people=len(people), roles=len(roles), groups=len(every)), st=st, kinds=sorted(ks, key=a.KINDS.index),
                 used=None if x["used"] is None else dict(days=a.ACTIVITY_DAYS, total=len(x["used"]), rows=x["used"][:MAX_WHO],
                                                          users=len({r["user"] for r in x["used"]})),
-                app=x["app"], lineage=x["lineage"], counts=x["counts"], columns=x["columns"], default_user=du,
-                builtin=a.builtin_on(x["o"]) if x["o"] else None)
+                app=x["app"], lineage=lin_view(x["lineage"], p), counts=x["counts"], columns=x["columns"], default_user=du,
+                builtin=a.builtin_on(x["o"]) if x["o"] else None, **object_extra(x["o"], view))
+
+
+def files_card(o):
+    """An object's Files: rows (a.files_of, newest first, up to MAX_ACTIVITY), the usual patterns with their day strips
+    (a.file_patterns), totals per source and action, and the read's note; None when no Files row names it."""
+    return a.cached(("files_card", o), lambda: files_make(o))
+
+
+def files_make(o):
+    rows = a.files_of(o)
+    if not rows and not a.file_patterns(o):
+        return None
+    tot = {}
+    for r in rows:
+        t = tot.setdefault((r["source"], r["action"], r["target"], r["via"]),
+                           dict(source=r["source"], action=r["action"], target=r["target"], via=r["via"], files=0, bytes=0,
+                                rows=0, days=0, last="", danger=r["danger"]))
+        t["files"] += r["files"]
+        t["bytes"] += r["bytes"]
+        t["rows"] += r["rows"] or 0
+        t["days"] += 1
+        t["last"] = max(t["last"], r["last"] or r["day"])
+    return dict(rows=rows[:MAX_ACTIVITY], total=len(rows), patterns=a.file_patterns(o), pill=a.pattern_pill(o),
+                totals=sorted(tot.values(), key=lambda t: (t["source"], t["action"])), days=a.FILES_DAYS,
+                note=(a.run.get("NOTES") or {}).get("files"), source=(a.run.get("SOURCES") or {}).get("files"))
+
+
+RUNNERS = ("PROCEDURE", "TASK")
+
+
+def object_extra(o, view):
+    """The object page's file and run signals (shared data only): active (a.active), files (files_card: a stage,
+    external table, pipe or loaded table), links (its stage and pipe links: stage -> external table, stage -> pipe ->
+    table), runs (a procedure or task: the tables it reads and writes, a.run_objects), changed_by (who writes it)."""
+    if not o or view != "shared":
+        return dict(active=None, files=None, links=[], runs=None, changed_by=[])
+    links = [dict(source=s_, target=d_, how=k, text=a.link_tip(s_, d_)) for (s_, d_), k in sorted(a.file_link.items())
+             if o in (s_, d_)]
+    return dict(active=a.active(o), files=files_card(o), links=links,
+                runs=a.run_objects(o) if a.kinds.get(o) in RUNNERS else None, changed_by=a.changed_by(o))
 
 
 def who_csv(p, view):
@@ -3668,7 +3800,10 @@ def activity_page(p, view):
         objects={o: dict(kind=(a.kinds.get(o) or "").lower() or "gone", sensitive=o in a.sens)
                  for o in dict.fromkeys(r["object"] for r in x["rows"])},
         mark=a.mark_sensitive(name) if data and name not in a.sens else None,
-        app=a.app_use(name, x["rows"], a.day(x["first"])) if what == "app" else None, findings=[
+        app=a.app_use(name, x["rows"], a.day(x["first"])) if what == "app" else None,
+        files=files_card(name) if what == "object" else None, changed_by=a.changed_by(name) if what == "object" else [],
+        file_cmds=a.file_commands(name) if kind == "STAGE" else [],
+        runs=a.run_objects(name) if kind in RUNNERS else None, findings=[
         dict(num=r["num"], title=r["title"], severity=r["severity"], grantee=r["grantee"], detail=r["detail"])
         for r in S["rows"] if int(r["num"]) >= 24 and (r["grantee"] == name or name in r["path"])
         and (not who or r["grantee"] == who)])

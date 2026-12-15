@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { get, useApi } from "../api/client";
 import type { ColHopRow, ColLineagePage, LinObject, Loop, Graph as G, ListItem, Page } from "../api/types";
-import { bridge, levelsOf, withinLevels, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
+import { ActiveTag, PatternTag, bridge, levelsOf, withinLevels, Card, DataTable, EmptyState, Fold, foldLanes, Graph, keepPath, LineageLegend, LineModeLegend, LineModePick, nameMatch, paint, SERIES, type LineMode, type NameMode } from "../components";
 import { useApp } from "../ctx";
-import { col, Load, Pick, PickFirst } from "./common";
+import { col, Load, Pick, PickFirst, Tog } from "./common";
+import { runWords } from "../components/Graph";
 import { HELP } from "./help";
 import { BeforeDrop, PathCell2, UsedOnly } from "./Object";
 
@@ -23,7 +24,7 @@ function Lineages({ tables = false }: { tables?: boolean }) {
   const c = useApp();
   const page: Page = tables ? "tablelineage" : "collineage";
   const names = list(c.params.names ?? c.params.name);
-  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: tables ? undefined : c.params.cols, between: c.params.between, tables: tables ? "1" : undefined });
+  const s = useApi<ColLineagePage>(names.length ? "collineage" : null, { view: c.view, names: names.join(","), cols: tables ? undefined : c.params.cols, between: c.params.between, tables: tables ? "1" : undefined, act: c.params.act, runs: c.params.runs });
   const add = (v: string) => !names.includes(v) && c.nav(page, { names: [...names, v].join(","), ...(c.params.cols && !tables ? { cols: c.params.cols } : {}) });
   // a column picked from the search: its table added (up to 5) and the column ticked (up to 10)
   const addCols = (ids: string[]) => {
@@ -186,6 +187,9 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           {most > 1 && <LevelPick value={lv} most={most} onPick={setLevels} />}
           {anyShared && <ShowPick common={common} setCommon={setCommon} />}
           <LineModePick value={lines} onPick={setLines} />
+          <ReadPick value={d.act ?? ""} onPick={(v) => c.set({ act: v || null }, { stay: true })} />
+          <Tog label="Show procedures and tasks as boxes" on={!!d.runs} onPick={(v) => c.set({ runs: v ? "1" : null }, { stay: true })}
+            help="A copy a procedure or task ran goes source → procedure or task → target, in a Run by lane" />
           <label className="ae-field"><span>Database</span><select className="ae-input" value={db} onChange={(e) => { setDb(e.target.value); setSc(""); }}>
             <option value="">Any database</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="ae-field"><span>Schema</span><select className="ae-input" value={sc} onChange={(e) => setSc(e.target.value)}>
@@ -202,6 +206,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           {typeN.map(([k, n]) => <label key={k}><input type="checkbox" checked={types.includes(k)} onChange={() => setTypes(types.includes(k) ? types.filter((x) => x !== k) : [...types, k])} />{k} <span className="ae-muted">{n}</span></label>)}
           {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
         </fieldset>}
+        {d.act && <p className="ae-muted ae-small">Faded: {d.act === "active" ? "not read" : "read"} in the last 6 months. They stay so the chains stay whole; the objects table below lists only the matches.</p>}
         <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : open(n.action.params as Record<string, string>))} />
         <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
         <LoopNote loops={d.loops ?? []} />
@@ -212,7 +217,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
       </Card> : <EmptyState title={d.picks.length ? "No hop for the ticked columns" : "No lineage for these tables"}>Nothing was copied or read through a view in the last {d.days} days.</EmptyState>)}
       {!apart && <Loops loops={d.loops ?? []} />}
       {!apart && g && tables && (d.objects?.length ?? 0) > 0 && <Card title={`Objects in the lineage · ${d.objects!.length}`}
-        sub="Each object once, at its fewest steps from a picked table; the path runs the way the data flows">
+        sub={`Each object once, at its fewest steps from a picked table; the path runs the way the data flows${d.act ? ` · only those ${d.act === "active" ? "" : "not "}read in the last 6 months` : ""}`}>
         <DataTable csv="lineage_objects.csv" rows={d.objects!} limit={25} columns={[
           col("o", "Object", (r: LinObject) => r.object, { wrap: "wrap", render: (r: LinObject) => obj(r.object) }),
           col("t", "Type", (r: LinObject) => (r.type ?? "").toLowerCase(), { wrap: "nowrap" }),
@@ -223,6 +228,10 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           col("l", "Last load", (r: LinObject) => r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen"), { wrap: "nowrap",
             render: (r: LinObject) => <span title={r.fresh?.age}>{r.last ?? (r.fresh?.age === "files" ? "reads files" : "none seen")}{r.fresh && r.last ? <span className="ae-muted"> · {r.fresh.age}</span> : null}</span> }),
           col("f", "Loaded", (r: LinObject) => r.freq ?? "", { wrap: "nowrap" }),
+          col("a", "Read in 6 months", (r: LinObject) => r.active?.text ?? "", { wrap: "nowrap", render: (r: LinObject) => r.active ? <ActiveTag a={r.active} /> : null }),
+          col("pt", "Files or writes", (r: LinObject) => r.pattern?.text ?? "", { wrap: "nowrap", render: (r: LinObject) => r.pattern ? <PatternTag p={r.pattern} /> : null }),
+          col("rb", "Run by", (r: LinObject) => (r.runs ?? []).join("; ") || (r.link ? r.link.toLowerCase().replace("_", " ") : ""), { wrap: "wrap",
+            render: (r: LinObject) => r.runs?.length ? <span title={r.runs.join("\n")}>{runWords(r.runs)}</span> : r.link ? <span className="ae-muted">{LINK_WORD[r.link]}</span> : null }),
           col("p", "Path", (r: LinObject) => r.path.join(" > "), { wrap: "wrap", render: (r: LinObject) => <PathCell2 path={r.path} /> }),
         ]} />
       </Card>}
@@ -300,6 +309,14 @@ function Columns({ t, ticked, max, setCols }: { t: ColLineagePage["tables"][numb
 function sharedOnly(g: G): G {
   const { keep } = keepPath(g, new Set(g.nodes.filter((n) => n.pick).map((n) => n.id)), (n) => (n.shared ?? 0) >= 2);
   return { ...g, nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
+}
+
+const LINK_WORD = { STAGE_LOCATION: "reads the stage's files", PIPE_SOURCE: "pipe on the stage", PIPE_TARGET: "loaded by a pipe" } as const;
+
+/** Read in the last 6 months (USE_DAYS): every object, only those read, only those not read. The server applies it. */
+export function ReadPick({ value, onPick }: { value: string; onPick: (v: string) => void }) {
+  return <label className="ae-field"><span>Read in 6 months</span><select className="ae-input" value={value} onChange={(e) => onPick(e.target.value)}>
+    <option value="">any</option><option value="active">read (active)</option><option value="inactive">not read (inactive)</option></select></label>;
 }
 
 function ShowPick({ common, setCommon }: { common: boolean; setCommon: (v: boolean) => void }) {

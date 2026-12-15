@@ -18,6 +18,6 @@ export { buckets, combine, edgeTip, bridge, expand, fold, foldLanes, foldRoles, 
 export { tabGraph, tabPaths } from "./tabgraph";
 export { cellText, CsvOn, filterRows, sortRows, toCsv, useCsv } from "./table";
 export { AccessPill, CodeOutput, copyText, EmptyState, RiskStrip, RISK_WORD, type RiskLine, FilterChips, FindingChip, KindChips, IdentityCard, LEVEL_WORD, ListToolbar, MaskDots, MiniBar, NameList, PathChips, Rows, SensitiveCell, StackBar, Toggle, Waiting, type Art, type BarPart, type FilterItem, type NameItem } from "./kit";
-export { AGE, AgeBars, CutPath, DayStack, Overlap } from "./visuals";
+export { ActiveTag, activeWords, AGE, AgeBars, CutPath, DayStack, DayStrip, Overlap, PatternTag, patternWords, StripKey, STRIP_WORD } from "./visuals";
 export { expiryOf, newRoleOf, sqlOf, terraformOf, ticketOf, type Change, type Note } from "./codegen";
 export { paint, LineModePick, LineModeLegend, type LineMode } from "./paint";

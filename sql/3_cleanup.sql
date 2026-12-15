@@ -1,4 +1,4 @@
--- 3 · cleanup (developer role): deletes the Streamlit app and its stage (4_streamlit.sql, if made), the snapshot task (README, if made), the procedures, table functions, code stage and the 15 TBL_ACCESS_ tables with their
+-- 3 · cleanup (developer role): deletes the Streamlit app and its stage (4_streamlit.sql, if made), the snapshot task (README, if made), the procedures, table functions, code stage and the 16 TBL_ACCESS_ tables with their
 -- data. The schema stays.
 -- SnowSQL: !source sql/3_cleanup.sql (from the repo folder)
 !source settings.local.sql
@@ -76,6 +76,9 @@ DROP TABLE IF EXISTS &DB.&SCHEMA.TBL_ACCESS_COLUMN;
 
 -- name: DROP_TABLE_DEPENDENCY (may fail)
 DROP TABLE IF EXISTS &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY;
+
+-- name: DROP_TABLE_FILES (may fail)
+DROP TABLE IF EXISTS &DB.&SCHEMA.TBL_ACCESS_FILES;
 
 -- name: DROP_TABLE_FINDING (may fail)
 DROP TABLE IF EXISTS &DB.&SCHEMA.TBL_ACCESS_FINDING;

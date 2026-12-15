@@ -1,6 +1,7 @@
 // Small drawings shared by the screens: the Compare overlap, a grant as two boxes and a + / - link (What changed),
 // a path with the link a change cuts crossed out (What if, change plan). Plain SVG / CSS on the --ae-* variables.
 import { useState, type ReactNode } from "react";
+import type { Active, PatternPill, StripDay } from "../api/types";
 
 /** Two circles: what only A has, what both have (different / the same), what only B has. */
 export function Overlap({ a, b, onlyA, onlyB, different, same, onPick }: {
@@ -179,4 +180,51 @@ export function AgeBars({ types, onPick }: { types: { type: string; buckets: Rec
       </div>
     </div>
   );
+}
+
+/** "2 Nov" from "2026-11-02 06:15". */
+const dayMonth = (v: string | null) => (v ? new Date(Date.parse(v.slice(0, 10) + "T00:00:00Z")).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "");
+const FLAG_WORD: [string, string][] = [["failures", "failing"], ["missed", "missed"], ["late", "late"], ["earlier", "early"], ["unusual volume", "volume"]];
+
+/** A pattern pill's few words: the cadence when all is well, else the worst flag (failures first) and how many more. */
+export function patternWords(p: PatternPill): string {
+  const segs = (p.label && p.text.startsWith(p.label + ": ") ? p.text.slice(p.label.length + 2) : p.text).split(" · ");
+  if (p.state === "ok") return segs[0].replace(/ ~(\d\d):00 UTC$/, " ~$1h");
+  const flags = segs.slice(2);
+  const word = FLAG_WORD.find(([k]) => flags.some((f) => f.startsWith(k)));
+  return (word?.[1] ?? segs[0]) + (flags.length > 1 ? ` +${flags.length - 1}` : "");
+}
+
+/** Read in the last 6 months, in a few words: "read 2 Nov", "not read 6 mo", "use not read". */
+export const activeWords = (a: Active) => a.state === "active" ? `read ${dayMonth(a.last)}` : a.state === "inactive" ? a.text.replace(/^not read in (\d+) months$/, "not read $1 mo") : "use not read";
+
+/** Pill: an object's usual file or write pattern and what is off (ok green, warn amber, bad red); the full text on hover. */
+export function PatternTag({ p, full = false }: { p: PatternPill; full?: boolean }) {
+  return <span className={`ae-ptag ae-ptag-${p.state}`} title={p.text}>{full ? p.text : patternWords(p)}</span>;
+}
+
+/** Pill: read in the last 6 months (a dot when it was), or not. */
+export function ActiveTag({ a, full = false }: { a: Active; full?: boolean }) {
+  return <span className={`ae-atag ae-atag-${a.state}`} title={a.text}><i aria-hidden />{full ? a.text : activeWords(a)}</span>;
+}
+
+export const STRIP_WORD: Record<StripDay["state"], string> = { ok: "as usual", off: "not expected", missed: "missed", late: "late",
+  shifted: "earlier than usual", volume: "unusual volume", failed: "failures" };
+
+/** One square per day, oldest first, coloured by how the day went against the usual pattern. */
+export function DayStrip({ strip, label }: { strip: StripDay[]; label: string }) {
+  const off = strip.filter((d) => d.state !== "ok" && d.state !== "off").length;
+  return (
+    <span className="ae-days" role="img" aria-label={`${label}: ${strip.length} days, ${off} off the usual`}>
+      {strip.map((d) => <i key={d.day} className={`ae-days-${d.state}`}
+        title={`${d.day}: ${STRIP_WORD[d.state]} · ${d.n.toLocaleString("en-US")}${d.bad ? `, ${d.bad} failed` : ""}${d.first != null ? ` · first ${String(d.first).padStart(2, "0")}:00 UTC` : ""}`} />)}
+    </span>
+  );
+}
+
+/** The day strip's key: only the states it shows. */
+export function StripKey({ states }: { states: StripDay["state"][] }) {
+  const has = new Set(states);
+  return <span className="ae-days-key">{(Object.keys(STRIP_WORD) as StripDay["state"][]).filter((k) => has.has(k)).map((k) =>
+    <span key={k}><i className={`ae-days-${k}`} />{STRIP_WORD[k]}</span>)}</span>;
 }

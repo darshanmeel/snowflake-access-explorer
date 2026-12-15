@@ -107,7 +107,49 @@ export interface GraphNode {
   dots_total?: number; // column lineage: how many columns are ticked in all
   pick?: boolean; // column lineage page: one of the picked tables (drawn as the main one)
   shared?: number; // column lineage page: how many picked tables have it in their lineage (2 or more)
+  active?: Active | null; // lineage: read in the last USE_DAYS days (a.active)
+  pattern?: PatternPill | null; // lineage: the worst of its files' or writes' usual patterns (a.pattern_pill)
+  off?: boolean; // lineage act= filter: this box does not match (drawn faded, kept so chains stay whole)
+  run?: boolean; // lineage runs=1: a procedure or task drawn as a box between a copy's source and target
 }
+
+/** access.active: read in the last USE_DAYS (180) days; unknown: no use read. */
+export type Active = { state: "active" | "inactive" | "unknown"; last: string | null; text: string };
+/** access.pattern_pill: the worst usual pattern of an object's files or writes. */
+export type PatternPill = { state: "ok" | "warn" | "bad"; text: string; label: string };
+/** One day of a learned pattern (access.learn): ok, off (not expected), missed, late, shifted (earlier), volume, failed. */
+export type StripDay = { day: string; state: "ok" | "off" | "missed" | "late" | "shifted" | "volume" | "failed"; n: number; bad: number; rows: number | null; first: number | null };
+/** access.learn: the usual cadence, hours and volume of a daily series, and what is off in the last 7 days. */
+export interface FilePattern {
+  label: string; unit: string; cadence: "hourly" | "daily" | "weekdays" | "irregular"; hours: number[]; first_hour: number | null;
+  per_day: number; rows: number | null; days: number; flags: { kind: string; n: number; text: string }[]; strip: StripDay[];
+  state: "ok" | "warn" | "bad"; text: string;
+}
+/** One Files row (TBL_ACCESS_FILES via access.files_of): counts per UTC day, never file names. */
+export interface FileRow {
+  day: string; object: string; kind: string | null; source: string; action: string; // source: REGISTRATION, COPY, DIRECTORY, PIPE
+  target: string | null; via: string | null; files: number; bytes: number; rows: number | null; last: string | null;
+  hours: Record<string, number>; danger: boolean; // danger: files that failed to arrive
+}
+/** server.files_card: an object's Files rows, usual patterns and totals; null when no Files row names it. */
+export interface FilesCard {
+  rows: FileRow[]; total: number; patterns: FilePattern[]; pill: PatternPill | null; days: number; note: string | null; source: string | null;
+  totals: { source: string; action: string; target: string | null; via: string | null; files: number; bytes: number; rows: number; days: number; last: string; danger: boolean }[];
+}
+/** access.changed_by: who wrote or changed an object, per procedure, task or direct (ACCESS_HISTORY OBJECTS_MODIFIED). */
+export interface ChangedBy {
+  kind: "procedure" | "task" | "direct"; name: string | null; task: string | null; types: [string, number][]; ops: [string, number][];
+  hours: number[]; queries: number; days: number; per_day: number; last: string; rows: { inserted: number; updated: number; deleted: number };
+  seconds: number; roles: string[]; warehouses: string[]; users: string[]; session: number | null; session_sql: string | null;
+}
+/** access.run_objects: what a procedure or task read and wrote. */
+export type RunObject = { object: string; action: "READ" | "WRITE" | "DDL"; types: string[]; queries: number; days: number; last: string };
+/** access.file_commands: LIST / REMOVE / PUT / GET / UNLOAD on a stage (QUERY_HISTORY); danger: REMOVE deletes files. */
+export type FileCmd = { command: string; queries: number; days: number; last: string; users: string[]; roles: string[]; daily: number[]; danger: boolean };
+/** access.via_of: who ran the copies on a lineage line. */
+export type Via = { kind: "procedure" | "task" | "direct"; name: string | null; task: string | null; queries: number; days: number; per_day: number; last: string; rows: number | null };
+/** A stage or pipe link (server.object_extra): STAGE_LOCATION stage -> external table, PIPE_SOURCE stage -> pipe, PIPE_TARGET pipe -> table. */
+export type FileLink = { source: string; target: string; how: "STAGE_LOCATION" | "PIPE_SOURCE" | "PIPE_TARGET"; text: string };
 
 /** access.freshness: how long ago an object was last loaded (none: no load seen in the lineage window). */
 export type Fresh = { age: "current" | "recent" | "stale" | "old" | "none" | "files"; last: string | null; days: number | null }; // files: external table or stage
@@ -129,6 +171,9 @@ export interface GraphEdge {
   freq?: string | null; // lineage copy: how often it runs (several an hour, hourly, daily, weekly, rarely, once, older)
   color?: string | null; // a token the page colours this line with (colour by last seen / how often)
   loop?: boolean; // lineage: this line closes a cycle
+  link?: FileLink["how"] | null; // lineage: a stage or pipe link (a defined line with its own words)
+  via?: Via[]; // lineage copy: who ran it (procedure, task or direct)
+  runs?: string[]; // lineage copy: "via procedure X: n runs/day, last ..., rows" for procedures and tasks
 }
 
 export interface GraphGroup {
@@ -1250,6 +1295,9 @@ export interface WhoPage {
   columns: WhoColumn[];
   default_user: string | null;
   refs: Refs;
+  /** Shared data only (null / [] in My access): read in 6 months, its Files, its stage and pipe links, what a
+   * procedure or task runs on, who changes it. */
+  active: Active | null; files: FilesCard | null; links: FileLink[]; runs: RunObject[] | null; changed_by: ChangedBy[];
 }
 
 /** One object in a lineage tree: known = in this data; defined = the hop to it is a definition (OBJECT_DEPENDENCIES:
@@ -1282,6 +1330,8 @@ export interface Lineage {
   /** Every maybe sensitive column, "DB.SCHEMA.OBJECT.COLUMN" -> where it was copied from or into. */
   origins: Record<string, MaybeFrom>;
   exposed: { object: string; columns: string[]; chain: string[]; users: number; names: string[]; roles: string[] }[];
+  act?: "active" | "inactive" | null; // the act= filter applied (server.lin_view)
+  runs?: boolean; // runs=1: procedures and tasks drawn as boxes
 }
 
 // ---------- screen 4: access graph (GET /api/map?table=|role=|user=&same=1&admin=1) ----------
@@ -1595,6 +1645,9 @@ export interface ActivityRow {
   hours: number[]; weekend: number; weekend_hours: number[]; dh?: number[][]; // dh: [day index, UTC hour, queries] // weekday queries per UTC hour (24); weekend total and per hour
   likely?: boolean; // an app: the query names no app, it ran as its owner role, which the user does not hold
   kind: "person" | "service" | "system" | "app"; interactive: boolean; // the user's type; run from Snowsight, SnowSQL or the CLI
+  ops?: string[]; // DDL: operationType (CREATE, REPLACE, ALTER, REFRESH, DROP)
+  warehouses?: string[]; run_by?: string[]; // run_by: "procedure X" / "task T" (direct runs: none)
+  rows_inserted?: number; rows_updated?: number; rows_deleted?: number; seconds?: number;
 }
 /** Sensitive data of one object used: columns, policies, and per user and role used what they see. */
 export interface ActivitySensitive {
@@ -1662,6 +1715,10 @@ export interface ActivityPage {
   objects?: Record<string, { kind: string; sensitive: boolean }>;
   through?: Through; // reads through a view, not in the counts above
   inferred?: Inferred | null; // an object only: used through the views built on it (no direct use)
+  files?: FilesCard | null; // an object: its Files (stage, external table, pipe, loaded table)
+  changed_by?: ChangedBy[]; // an object: who wrote or changed it
+  file_cmds?: FileCmd[]; // a stage: LIST, REMOVE, PUT, GET, UNLOAD on it
+  runs?: RunObject[] | null; // a procedure or task: the tables it reads and writes
   refs?: Refs;
 }
 
@@ -1674,7 +1731,8 @@ export type ColHopRow = NonNullable<Lineage["columns"]>[number];
 
 /** Column lineage page (server.collineage_page): picked tables, ticked columns (k = 1, 2, ...), a table-level graph. */
 export type LinObject = { object: string; type: string | null; way: "upstream" | "downstream"; steps: number; pick: string;
-  how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null; loop?: boolean };
+  how: "defined" | "copied" | "joined"; path: string[]; fresh: Fresh | null; last: string | null; freq: string | null; loop?: boolean;
+  active?: Active; pattern?: PatternPill | null; link?: FileLink["how"] | null; runs?: string[] };
 export type Loop = { src: string; dst: string; how: string; last: string | null; path: string[] }; // path: the whole cycle, dst first and last
 
 export interface ColLineagePage {
@@ -1694,4 +1752,5 @@ export interface ColLineagePage {
   objects?: LinObject[]; // every object in the lineage, once, at its fewest steps from a picked one
   loops?: Loop[]; // the links that close a cycle
   common: { object: string; type: string | null; fresh: Fresh | null; levels: { pick: string; level: number | null }[] }[];
+  act?: "active" | "inactive" | null; runs?: boolean; // the act= and runs= the answer applied
 }

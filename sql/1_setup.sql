@@ -1,4 +1,4 @@
--- 1 · setup (developer role): the 13 snapshot tables and the run log, the snapshot procedure, the findings table, stage and procedure,
+-- 1 · setup (developer role): the 14 snapshot tables and the run log, the snapshot procedure, the findings table, stage and procedure,
 -- the worksheet table functions TF_ACCESS_OF / TF_WHO_CAN / TF_CAN, read access for the app role. Safe to run again.
 -- run_sql.py runs each "-- name:" statement in order; "(may fail)" = skipped on error.
 -- Names marked with & come from settings.local.sql. Real set-up: schema, roles and grants via infrastructure as code.
@@ -119,7 +119,17 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_ACTIVITY (   -- table use per 
     LAST_USED TIMESTAMP_LTZ,
     HOURS VARIANT,                   -- {UTC hour of day: queries}; DAY is the UTC day too
     APP VARCHAR(2000),               -- the Streamlit app the queries ran for (QUERY_TAG StreamlitName), else NULL
-    SOURCE VARCHAR(2000)             -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME; JOIN: only joined or filtered on; BASE: the view the query named
+    SOURCE VARCHAR(2000),            -- ACTION = MOVE: the object (or stage) the write copied from into OBJECT_NAME; JOIN: only joined or filtered on; BASE: the view the query named
+    WAREHOUSE_NAME VARCHAR(255),     -- from QUERY_HISTORY
+    ROWS_INSERTED NUMBER,            -- WRITE rows: rows the writes inserted, updated, deleted (QUERY_HISTORY)
+    ROWS_UPDATED NUMBER,
+    ROWS_DELETED NUMBER,
+    SECONDS FLOAT,                   -- the queries' run time (TOTAL_ELAPSED_TIME)
+    OPERATION VARCHAR(50),           -- DDL rows: OBJECT_MODIFIED_BY_DDL operationType (CREATE, REPLACE, ALTER, REFRESH, DROP, ...)
+    RUN_BY VARCHAR(2000),            -- the procedure (root CALL) or task (TASK_HISTORY) that ran the queries, else NULL
+    RUN_KIND VARCHAR(20),            -- procedure, task or direct
+    RUN_TASK VARCHAR(2000),          -- the task at the root of the call chain, else NULL
+    LAST_SESSION_ID NUMBER           -- the newest session of the row (the page's read-only session SQL)
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_ACTIVITY_HOURS (may fail)
@@ -130,6 +140,11 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS APP VARCHAR
 
 -- name: TABLE_ACTIVITY_SOURCE (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS SOURCE VARCHAR(2000);
+
+-- name: TABLE_ACTIVITY_RUN_BY (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_ACTIVITY ADD COLUMN IF NOT EXISTS WAREHOUSE_NAME VARCHAR(255), ROWS_INSERTED NUMBER,
+    ROWS_UPDATED NUMBER, ROWS_DELETED NUMBER, SECONDS FLOAT, OPERATION VARCHAR(50), RUN_BY VARCHAR(2000), RUN_KIND VARCHAR(20),
+    RUN_TASK VARCHAR(2000), LAST_SESSION_ID NUMBER;
 
 -- name: TABLE_APP
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_APP (   -- where each Streamlit app runs, from DESCRIBE STREAMLIT
@@ -168,7 +183,25 @@ CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY (   -- what each vi
     OBJECT_TYPE VARCHAR(100),        -- its domain: VIEW, MATERIALIZED VIEW, TABLE (a dynamic table), STREAM, ...
     REFERENCED_NAME VARCHAR(2000),   -- DB.SCHEMA.OBJECT it reads
     REFERENCED_TYPE VARCHAR(100),
-    DEPENDENCY_TYPE VARCHAR(20)      -- BY_NAME, BY_ID or BY_NAME_AND_ID
+    DEPENDENCY_TYPE VARCHAR(20)      -- BY_NAME, BY_ID or BY_NAME_AND_ID; from SHOW: STAGE_LOCATION (external table on a stage),
+                                     -- PIPE_SOURCE (pipe on a stage), PIPE_TARGET (table a pipe loads)
+) DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: TABLE_FILES
+CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_FILES (   -- files per object and UTC day, counts only (no file names):
+    RUN_ID VARCHAR(36),              -- empty when not readable, the last FILES_DAYS
+    DAY DATE,
+    OBJECT_NAME VARCHAR(2000),       -- the stage, external table or pipe (DB.SCHEMA.NAME); COPY: the load's stage location when no stage matched
+    KIND VARCHAR(20),                -- stage, external table, pipe
+    SOURCE VARCHAR(20),              -- REGISTRATION (EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY), COPY (COPY_HISTORY), DIRECTORY (DIRECTORY(@stage)), PIPE (PIPE_USAGE_HISTORY)
+    ACTION VARCHAR(30),              -- REGISTERED, UNREGISTERED, FAILED, SKIPPED / LOADED, LOAD_FAILED, PARTIALLY_LOADED, LOAD_SKIPPED / WRITTEN
+    TARGET_NAME VARCHAR(2000),       -- COPY: the table loaded
+    VIA VARCHAR(2000),               -- COPY: the pipe that loaded it (NULL for COPY INTO)
+    FILES NUMBER,
+    BYTES NUMBER,
+    ROWS_LOADED NUMBER,              -- COPY: rows loaded
+    LAST_AT TIMESTAMP_LTZ,           -- the day's last file
+    HOURS VARIANT                    -- {UTC hour of day: files}
 ) DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- every run writes the snapshot tables anew and deletes the run before it, and they can be rebuilt from ACCOUNT_USAGE
@@ -212,6 +245,9 @@ ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_COLUMN SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: RETENTION_DEPENDENCY (may fail)
 ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- name: RETENTION_FILES (may fail)
+ALTER TABLE &DB.&SCHEMA.TBL_ACCESS_FILES SET DATA_RETENTION_TIME_IN_DAYS = 0;
 
 -- name: TABLE_FINDING
 CREATE TABLE IF NOT EXISTS &DB.&SCHEMA.TBL_ACCESS_FINDING (   -- rule findings of the last run, filled by SP_ACCESS_FINDINGS
@@ -259,8 +295,14 @@ APP = "&DB.&SCHEMA.TBL_ACCESS_APP"
 DEPENDENCY = "&DB.&SCHEMA.TBL_ACCESS_DEPENDENCY"
 COLUMN = "&DB.&SCHEMA.TBL_ACCESS_COLUMN"
 LINEAGE = "&DB.&SCHEMA.TBL_ACCESS_LINEAGE"
+FILES = "&DB.&SCHEMA.TBL_ACCESS_FILES"
 LIN_COLS = "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW"
-DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, COLUMN, LINEAGE, OBJECT_USE, ACTIVITY]
+ACT_COLS = ("DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE, "
+            "WAREHOUSE_NAME, ROWS_INSERTED, ROWS_UPDATED, ROWS_DELETED, SECONDS, OPERATION, RUN_BY, RUN_KIND, RUN_TASK, "
+            "LAST_SESSION_ID")  # access.ACT_COLS
+FILES_COLS = "DAY, OBJECT_NAME, KIND, SOURCE, ACTION, TARGET_NAME, VIA, FILES, BYTES, ROWS_LOADED, LAST_AT, HOURS"
+DEP_COLS = ["RUN_ID", "OBJECT_NAME", "OBJECT_TYPE", "REFERENCED_NAME", "REFERENCED_TYPE", "DEPENDENCY_TYPE"]
+DATA = [GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, APP, DEPENDENCY, COLUMN, LINEAGE, FILES, OBJECT_USE, ACTIVITY]
 GRANT_COLS = ["RUN_ID", "GRANTEE_ROLE", "PRIVILEGE", "GRANTED_ON", "OBJECT_NAME", "IS_FUTURE", "GRANT_OPTION", "GRANTED_BY"]
 TAG_COLS = ["RUN_ID", "OBJECT_NAME", "DOMAIN", "COLUMN_NAME", "TAG_NAME", "TAG_VALUE", "APPLY_METHOD"]
 APP_COLS = ["RUN_ID", "APP_NAME", "QUERY_WAREHOUSE", "COMPUTE_POOL", "RUNTIME_NAME", "SOURCE_LOCATION", "MAIN_FILE"]
@@ -270,8 +312,11 @@ TAG_FALLBACK_MAX = 300  # tables/views read one by one when the ACCOUNT_USAGE vi
 USE_DAYS = 180  # object usage kept from ACCESS_HISTORY
 ACTIVITY_DAYS = 60  # table activity kept (the app's ACTIVITY_DAYS)
 LINEAGE_DAYS = 365  # column lineage and copy hops kept (the app's LINEAGE_DAYS)
+FILES_DAYS = 365  # files per object and day kept (the app's FILES_DAYS)
+FILES_MAX = 300  # external tables and directory stages read (the app's FILES_MAX)
+FILES_BATCH = 50  # per-object Files reads per statement (the app's FILES_BATCH)
 HOPS_SINCE = "2026-12-03"  # runs finished before this day counted joined sources as copies: read again whole (access.HOPS_SINCE)
-BASE_SINCE = "2026-12-16"  # activity of runs finished before this day has no BASE rows: read again whole (access.BASE_SINCE)
+BASE_SINCE = "2026-12-16"  # activity of runs finished before this day has no BASE rows nor run-by: read again whole (access.BASE_SINCE)
 QUERY_TAG = "&QUERY_TAG"  # the app's own queries, left out of the activity
 APP_ST = "&STREAMLIT_APP"  # the app inside Snowflake: its queries carry this StreamlitName
 TIMEOUT = int("&STATEMENT_TIMEOUT")  # seconds per statement (settings.sql), 0 = Snowflake's own
@@ -845,6 +890,252 @@ def dependencies(session, run_id, mode):
         return "UNAVAILABLE", first_line(e)
 
 
+# names cut from SHOW PIPES inside Snowflake (the flow operator ->> reads the SHOW's rows), so the pipe's COPY text
+# never comes back. check: ->> in an owner's-rights procedure. The same text in SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
+PIPES_SQL = """SHOW PIPES IN ACCOUNT ->> SELECT "database_name" AS DB, "schema_name" AS SC, "name" AS NAME,
+    REGEXP_SUBSTR("definition", 'copy[[:space:]]+into[[:space:]]+([^[:space:](]+)', 1, 1, 'ie', 1) AS TARGET,
+    REGEXP_SUBSTR("definition", '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1) AS STAGE FROM $1"""
+FILE_SHOWS = ["SHOW EXTERNAL TABLES IN ACCOUNT", "SHOW STAGES IN ACCOUNT", PIPES_SQL]
+FILE_SOURCES = ("REGISTRATION", "COPY", "DIRECTORY", "PIPE")  # TBL_ACCESS_FILES.SOURCE
+LINK_TYPES = ("STAGE_LOCATION", "PIPE_SOURCE", "PIPE_TARGET")  # DEPENDENCY_TYPE of the links file_links() adds
+
+
+
+def obj_ref(v, db, sc):
+    """DB.SCHEMA.NAME of a stage or table as SHOW or a pipe's COPY names it (@stage/path, quoted or short): unquoted
+    parts upper case, a short name completed with db and sc; None for none or a user (~) or table (%) stage."""
+    v = (v or "").strip().lstrip("@").split("/")[0]
+    if not v or v[0] in "~%":
+        return None
+    parts = [p.replace('"', "") if '"' in p else p.upper() for p in v.split(".")]
+    return ".".join([db, sc][:max(0, 3 - len(parts))] + parts)
+
+
+def file_links(got, text):
+    """The answers of FILE_SHOWS (rows with lower-case keys, or the exception of a refused SHOW) as (DEPENDENCY rows:
+    stage -> external table (STAGE_LOCATION), stage -> pipe (PIPE_SOURCE) -> table (PIPE_TARGET); the external tables;
+    the external tables as (name, last refreshed or None); the stages as (name, url or None, directory table on);
+    source; note). Each SHOW lists only what the role may see.
+    The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    bad = [f"{w}: {text(r)}" for w, r in zip(("SHOW EXTERNAL TABLES", "SHOW STAGES", "SHOW PIPES"), got)
+           if isinstance(r, Exception)]
+    ext, stg, pipes = ([] if isinstance(r, Exception) else r for r in got)
+
+    def link(o, ot, r, rt, how):
+        return dict(OBJECT_NAME=o, OBJECT_TYPE=ot, REFERENCED_NAME=r, REFERENCED_TYPE=rt, DEPENDENCY_TYPE=how)
+
+    def full(x, db="database_name", sc="schema_name"):
+        return f"{x.get(db)}.{x.get(sc)}.{(x.get('name') or '').replace(chr(34), '')}"
+    links, names = [], []
+    for x in ext:
+        names.append((full(x), x.get("last_refreshed_on")))
+        s = obj_ref(x.get("stage"), x.get("database_name"), x.get("schema_name"))
+        links += [link(full(x), "EXTERNAL TABLE", s, "STAGE", "STAGE_LOCATION")] if s else []
+    for x in pipes:
+        s, t = (obj_ref(x.get(k), x.get("db"), x.get("sc")) for k in ("stage", "target"))
+        links += [link(full(x, "db", "sc"), "PIPE", s, "STAGE", "PIPE_SOURCE")] if s else []
+        links += [link(t, "TABLE", full(x, "db", "sc"), "PIPE", "PIPE_TARGET")] if t else []
+    stages = [(full(x), x.get("url") or None, str(x.get("directory_enabled")).upper() in ("Y", "TRUE")) for x in stg]
+    return links, sorted(names, key=lambda x: x[0]), stages, "UNAVAILABLE" if len(bad) == 3 else "SHOW", "; ".join(bad) or None
+
+
+def registration_sql(table, since):
+    """One external table's file registrations per UTC day and ACTION (REGISTERED, UNREGISTERED, FAILED, SKIPPED), from
+    INFORMATION_SCHEMA.EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY (Snowflake keeps 30 days; one table per call), counted
+    in Snowflake: no file names. since: first day read. TBL_ACCESS_FILES's columns. The same text is in access.py and
+    SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    q = ".".join(ident(p) for p in table.split(".", 2))
+    return f"""WITH R AS (
+            SELECT CONVERT_TIMEZONE('UTC', JOB_CREATED_TIME) AS L, JOB_CREATED_TIME AS T, FILE_SIZE,
+                   CASE WHEN OPERATION_STATUS LIKE 'REGISTERED%' THEN 'REGISTERED' WHEN OPERATION_STATUS = 'UNREGISTERED'
+                        THEN 'UNREGISTERED' WHEN OPERATION_STATUS LIKE '%FAILED' THEN 'FAILED' ELSE 'SKIPPED' END AS ACTION
+            FROM TABLE({ident(table.split(".")[0])}.INFORMATION_SCHEMA.EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY(
+                TABLE_NAME => '{sq(q)}', START_TIME => '{since} 00:00:00 +00:00'::TIMESTAMP_TZ::TIMESTAMP_LTZ))),
+        G AS (SELECT L::DATE AS DAY, ACTION, HOUR(L) AS HR, COUNT(*) AS N, SUM(FILE_SIZE) AS B, MAX(T) AS LAST_AT
+              FROM R GROUP BY 1, 2, 3)
+        SELECT DAY, '{sq(table)}' AS OBJECT_NAME, 'external table' AS KIND, 'REGISTRATION' AS SOURCE, ACTION,
+               NULL AS TARGET_NAME, NULL AS VIA, SUM(N) AS FILES, SUM(B) AS BYTES, NULL AS ROWS_LOADED,
+               MAX(LAST_AT) AS LAST_AT, OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS
+        FROM G GROUP BY DAY, ACTION"""
+
+
+def directory_sql(stage, since):
+    """The files on a stage with a directory table per UTC day they were written (DIRECTORY(@stage).LAST_MODIFIED, the
+    files there now: a removed file is gone), counted in Snowflake: no file names. since: first day read.
+    TBL_ACCESS_FILES's columns. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    q = ".".join(ident(p) for p in stage.split(".", 2))
+    return f"""WITH G AS (
+            SELECT CONVERT_TIMEZONE('UTC', LAST_MODIFIED)::DATE AS DAY, HOUR(CONVERT_TIMEZONE('UTC', LAST_MODIFIED)) AS HR,
+                   COUNT(*) AS N, SUM(SIZE) AS B, MAX(LAST_MODIFIED) AS LAST_AT
+            FROM DIRECTORY(@{q}) WHERE LAST_MODIFIED >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ GROUP BY 1, 2)
+        SELECT DAY, '{sq(stage)}' AS OBJECT_NAME, 'stage' AS KIND, 'DIRECTORY' AS SOURCE, 'WRITTEN' AS ACTION,
+               NULL AS TARGET_NAME, NULL AS VIA, SUM(N) AS FILES, SUM(B) AS BYTES, NULL AS ROWS_LOADED,
+               MAX(LAST_AT) AS LAST_AT, OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS
+        FROM G GROUP BY DAY"""
+
+
+def copy_sql(since, until=None, urls=()):
+    """COPY INTO and Snowpipe loads from ACCOUNT_USAGE.COPY_HISTORY (365 days, completed loads, failed ones too) per UTC
+    day, stage, table loaded (TARGET_NAME), pipe (VIA, NULL for a COPY) and ACTION (the STATUS: LOADED, LOAD_FAILED,
+    PARTIALLY_LOADED, LOAD_SKIPPED), counted in Snowflake: no file names. The stage of a load: the stage whose URL
+    (urls: (stage, url) of the external stages) starts its STAGE_LOCATION, the longest, else the name after @, else the
+    location as it is (check: how STAGE_LOCATION names an internal stage). since: first day read; until: the first day
+    not read (a head read), else up to now. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    end = f" AND LAST_LOAD_TIME < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
+    u = (" UNION ALL ".join(f"SELECT '{sq(n)}' AS STAGE, '{sq(x)}' AS URL" for n, x in urls)
+         or "SELECT NULL AS STAGE, NULL AS URL")
+    return f"""WITH U AS ({u}),
+        C AS (
+            SELECT CONVERT_TIMEZONE('UTC', LAST_LOAD_TIME) AS L, LAST_LOAD_TIME AS T, STAGE_LOCATION AS LOC,
+                   TABLE_CATALOG_NAME || '.' || TABLE_SCHEMA_NAME || '.' || TABLE_NAME AS TARGET_NAME,
+                   IFF(PIPE_NAME IS NULL, NULL, PIPE_CATALOG_NAME || '.' || PIPE_SCHEMA_NAME || '.' || PIPE_NAME) AS VIA,
+                   UPPER(REPLACE(STATUS, ' ', '_')) AS ACTION, FILE_SIZE, ROW_COUNT
+            FROM {AU}.COPY_HISTORY WHERE LAST_LOAD_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end}),
+        G AS (
+            SELECT L::DATE AS DAY, LOC, TARGET_NAME, VIA, ACTION, HOUR(L) AS HR, COUNT(*) AS N, SUM(FILE_SIZE) AS B,
+                   SUM(ROW_COUNT) AS R, MAX(T) AS LAST_AT
+            FROM C GROUP BY 1, 2, 3, 4, 5, 6),
+        M AS (
+            SELECT G.*, COALESCE(U.STAGE, IFF(STARTSWITH(G.LOC, '@'), REPLACE(SPLIT_PART(SUBSTR(G.LOC, 2), '/', 1), '"', ''),
+                                              G.LOC)) AS STAGE
+            FROM G LEFT JOIN U ON STARTSWITH(G.LOC, U.URL)
+            QUALIFY ROW_NUMBER() OVER (PARTITION BY G.DAY, G.LOC, G.TARGET_NAME, G.VIA, G.ACTION, G.HR
+                                       ORDER BY LENGTH(U.URL) DESC NULLS LAST) = 1),
+        S AS (
+            SELECT DAY, STAGE, TARGET_NAME, VIA, ACTION, HR, SUM(N) AS N, SUM(B) AS B, SUM(R) AS R, MAX(LAST_AT) AS LAST_AT
+            FROM M GROUP BY 1, 2, 3, 4, 5, 6)
+        SELECT DAY, STAGE AS OBJECT_NAME, 'stage' AS KIND, 'COPY' AS SOURCE, ACTION, TARGET_NAME, VIA, SUM(N) AS FILES,
+               SUM(B) AS BYTES, SUM(R) AS ROWS_LOADED, MAX(LAST_AT) AS LAST_AT, OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS
+        FROM S GROUP BY DAY, STAGE, TARGET_NAME, VIA, ACTION"""
+
+
+def pipe_use_sql(since, until=None):
+    """Snowpipe per pipe and UTC day from ACCOUNT_USAGE.PIPE_USAGE_HISTORY (365 days; external table auto-refresh too):
+    files and bytes inserted, ACTION LOADED; the pipe's DB.SCHEMA.NAME from ACCOUNT_USAGE.PIPES (else its bare name);
+    a pipe without a name (Iceberg metadata) is left out. since: first day read; until: the first day not read (a head
+    read), else up to now. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    end = f" AND H.START_TIME < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
+    return f"""WITH X AS (
+            SELECT CONVERT_TIMEZONE('UTC', H.START_TIME) AS L, H.END_TIME AS T, H.FILES_INSERTED::NUMBER AS N,
+                   H.BYTES_INSERTED AS B, COALESCE(P.PIPE_CATALOG || '.' || P.PIPE_SCHEMA || '.' || P.PIPE_NAME, H.PIPE_NAME) AS PIPE
+            FROM {AU}.PIPE_USAGE_HISTORY H LEFT JOIN {AU}.PIPES P ON P.PIPE_ID = H.PIPE_ID
+            WHERE H.START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end} AND H.PIPE_NAME IS NOT NULL),
+        G AS (SELECT L::DATE AS DAY, PIPE, HOUR(L) AS HR, SUM(N) AS N, SUM(B) AS B, MAX(T) AS LAST_AT FROM X GROUP BY 1, 2, 3)
+        SELECT DAY, PIPE AS OBJECT_NAME, 'pipe' AS KIND, 'PIPE' AS SOURCE, 'LOADED' AS ACTION, NULL AS TARGET_NAME,
+               NULL AS VIA, SUM(N) AS FILES, SUM(B) AS BYTES, NULL AS ROWS_LOADED, MAX(LAST_AT) AS LAST_AT,
+               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS
+        FROM G GROUP BY DAY, PIPE"""
+
+
+def files_plan(ext, stages, had, today, frm=None, au=True):
+    """The Files reads (TBL_ACCESS_FILES): (the FILES_DAYS window's first day, {SOURCE: first day read}, [(SOURCE,
+    object or None, sql)], note). As the activity read, per SOURCE, so a source that failed reads its own gap: an
+    earlier read's rows (had: {SOURCE: (first day, last day)}) are kept up to the day before its last day, which is
+    read again, and the head of a widened window (frm, head_end) is read once: by COPY and PIPE (ACCOUNT_USAGE; au:
+    True, else why not) as a read of its own, by the per-object reads (REGISTRATION per external table refreshed in the
+    window (ext: (name, last refreshed); Snowflake keeps 30 days of registrations, a table not refreshed since has
+    none), DIRECTORY per stage with a directory table, FILES_MAX of each) as one read from the window's start, one
+    statement per database and FILES_BATCH objects (UNION ALL). today: the current date. The object of a plan row: the
+    one read, a tuple for a batch (files_read reads a failed one again object by object), None for a read of the
+    whole source, "" for a head read.
+    The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    first, since, heads, sqls, why = today - timedelta(days=FILES_DAYS), {}, {}, [], [] if au is True else [au]
+    for s in FILE_SOURCES:
+        lo, hi = had.get(s) or (None, None)
+        since[s] = max(first, hi - timedelta(days=1)) if hi else first
+        heads[s] = head_end(first, since[s], frm, [lo] if lo else [])
+        if heads[s] and s in ("REGISTRATION", "DIRECTORY"):
+            since[s], heads[s] = first, None
+    fresh = [n for n, t in ext if t and str(t)[:10] >= str(since["REGISTRATION"] - timedelta(days=1))]  # a UTC day's margin
+    why += [f"{len(ext) - len(fresh)} external tables not refreshed since {since['REGISTRATION']}: no registration read"] if len(fresh) < len(ext) else []
+    for s, fn, objs in (("REGISTRATION", registration_sql, fresh), ("DIRECTORY", directory_sql, [n for n, _, on in stages if on])):
+        by = {}  # one INFORMATION_SCHEMA per database: a batch never spans two
+        for o in objs[:FILES_MAX]:
+            by.setdefault(o.split(".")[0], []).append(o)
+        for c in (v[i:i + FILES_BATCH] for v in by.values() for i in range(0, len(v), FILES_BATCH)):
+            sqls.append((s, c[0], fn(c[0], since[s].isoformat())) if len(c) == 1 else
+                        (s, tuple(c), " UNION ALL ".join(f"SELECT * FROM ({fn(o, since[s].isoformat())})" for o in c)))
+        why += [f"{len(objs) - FILES_MAX} {s.lower()} reads past FILES_MAX={FILES_MAX} not made"] if len(objs) > FILES_MAX else []
+    if au is True:
+        urls = [(n, u) for n, u, _ in stages if u]
+        sqls += [("COPY", None, copy_sql(since["COPY"].isoformat(), None, urls)),
+                 ("PIPE", None, pipe_use_sql(since["PIPE"].isoformat()))]
+        sqls += [("COPY", "", copy_sql(first.isoformat(), heads["COPY"].isoformat(), urls))] if heads["COPY"] else []
+        sqls += [("PIPE", "", pipe_use_sql(first.isoformat(), heads["PIPE"].isoformat()))] if heads["PIPE"] else []
+    return first, since, sqls, "; ".join(why) or None
+
+
+def files_read(plan, since, run):
+    """(plan, answers) of the Files reads: run ([sql] -> rows or the exception of each) of files_plan's plan, a batch
+    (a tuple of objects) that failed read again one object at a time, so one unreadable object loses only itself.
+    The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    fn, got = dict(REGISTRATION=registration_sql, DIRECTORY=directory_sql), run([q for _, _, q in plan])
+    bad = [isinstance(r, Exception) and isinstance(p[1], tuple) for p, r in zip(plan, got)]
+    redo = [(s, o, fn[s](o, since[s].isoformat())) for (s, c, _), b in zip(plan, bad) if b for o in c]
+    return ([p for p, b in zip(plan, bad) if not b] + redo,
+            [r for r, b in zip(got, bad) if not b] + (run([q for _, _, q in redo]) if redo else []))
+
+
+def files_note(plan, got, text, why=None):
+    """(source, note, {SOURCE: objects whose read failed, None = a read of the whole source, or a source not read}) of
+    the Files reads: plan (files_plan) and each read's answer (rows, or the exception). A failed head read lacks only
+    the older days, so the earlier rows are kept as after a good one (keeping them all would repeat the newer days).
+    The same text is in access.py and SP_ACCESS_SNAPSHOT."""
+    level = dict(COPY="ACCOUNT_USAGE", PIPE="ACCOUNT_USAGE", REGISTRATION="INFORMATION_SCHEMA", DIRECTORY="DIRECTORY")
+    ok, bad, failed = set(), [], {}
+    for (s, o, _), r in zip(plan, got):
+        if isinstance(r, Exception):
+            if o != "":
+                failed.setdefault(s, set()).update(o if isinstance(o, tuple) else [o])
+            bad.append(f"{s}: {text(r)}" if o is None else
+                       f"{s} {', '.join(o) if isinstance(o, tuple) else o or 'older days'}: {text(r)}")
+        else:
+            ok.add(level[s])
+    failed |= {s: {None} for s in FILE_SOURCES if s not in {p[0] for p in plan}}  # not read: its earlier rows stay
+    more = [f"{len(bad) - 20} more reads failed"] if len(bad) > 20 else []
+    return " + ".join(sorted(ok)) or "UNAVAILABLE", "; ".join(([why] if why else []) + bad[:20] + more) or None, failed
+
+
+
+def files(session, run_id, mode):
+    """Stage links (FILE_SHOWS -> TBL_ACCESS_DEPENDENCY, after dependencies()) and Files (TBL_ACCESS_FILES), as
+    access.live (file_links, files_plan, files_read, files_note: the same text): per SOURCE the last OK run's rows are copied up to
+    the day before its last day, or all of them where this read failed, each read an INSERT ... SELECT of its own,
+    BATCH at a time, so one refused read skips only itself. {"stage_links": (source, note), "files": (source, note)};
+    an error: UNAVAILABLE with this run's rows of the step deleted, the run stays OK."""
+    out, ext, stages = {}, [], []
+    try:
+        links, ext, stages, how, why = file_links(many(session, FILE_SHOWS), first_line)
+        save(session, DEPENDENCY, DEP_COLS, [[run_id] + [x[c] for c in DEP_COLS[1:]] for x in links])
+        out["stage_links"] = (how, why)
+    except Exception as e:
+        session.sql(f"""DELETE FROM {DEPENDENCY} WHERE RUN_ID = '{run_id}'
+                        AND DEPENDENCY_TYPE IN ({", ".join(f"'{t}'" for t in LINK_TYPES)})""").collect(**TIMED)
+        out["stage_links"] = ("UNAVAILABLE", first_line(e))
+    try:
+        prev = last_ok(session, "")  # any OK run's files rows can be kept
+        had = {r["S"]: (r["E"], r["D"]) for r in session.sql(f"""SELECT SOURCE AS S, MIN(DAY)::DATE AS E, MAX(DAY)::DATE AS D FROM {FILES}
+                                                                 WHERE RUN_ID = '{prev}' GROUP BY 1""").collect(**TIMED)} if prev else {}
+        today = session.sql("SELECT CURRENT_DATE() AS D").collect(**TIMED)[0]["D"]
+        first, since, plan, why = files_plan(ext, stages, had, today, covered(session, prev, "files"),
+                                             True if mode != "SHOW" else "P_SOURCE = SHOW: ACCOUNT_USAGE not read")
+        plan, got = files_read(plan, since, lambda qs: many(session, [
+            f"INSERT INTO {FILES} (RUN_ID, {FILES_COLS}) SELECT '{run_id}', F.* FROM ({q}) F" for q in qs]))
+        how, why, failed = files_note(plan, got, first_line, why)
+        for s, d in since.items():
+            gone = failed.get(s, set())
+            keep = "TRUE" if None in gone else " OR ".join([f"DAY < '{d}'"] + [f"OBJECT_NAME = '{sq(o)}'" for o in gone])
+            if prev:
+                session.sql(f"""INSERT INTO {FILES} (RUN_ID, {FILES_COLS}) SELECT '{run_id}', {FILES_COLS} FROM {FILES}
+                                WHERE RUN_ID = '{prev}' AND SOURCE = '{s}' AND DAY >= '{first}' AND ({keep})""").collect(**TIMED)
+        FROM["files"] = first.isoformat()
+        out["files"] = (how, why)
+    except Exception as e:
+        session.sql(f"DELETE FROM {FILES} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
+        out["files"] = ("UNAVAILABLE", first_line(e))
+    return out
+
+
 def inventory_sql():
     """The object inventory: every object the account lists, also those with no grant row (a Streamlit app or notebook
     GRANTS_TO_ROLES does not list). (step, kind, sql, info, show), read level by level by inventory_read(), so a refused
@@ -1240,7 +1531,7 @@ def object_use(session, run_id, why, plan=False):
         return ready("UNAVAILABLE", first_line(e))
 
 
-def activity_sql(since, client=True, until=None):
+def activity_sql(since, client=True, until=None, tasks=True):
     """Table activity from ACCESS_HISTORY (query metadata, never query text or table data), aggregated in Snowflake per
     day, user, role, client, object, ACTION (READ: objects read, WRITE: objects modified, DDL: created, altered or
     dropped) and QUERY_TYPE (SELECT, INSERT, MERGE, ...). Role and statement type come from QUERY_HISTORY, the client
@@ -1253,21 +1544,54 @@ def activity_sql(since, client=True, until=None):
     MERGE, ...) copied from SOURCE (an object it read, a stage too) into OBJECT_NAME. BASE rows: a table (or view) the
     query read only through an object it named (BASE_OBJECTS_ACCESSED; one it also named stays a READ); SOURCE: that
     object, the first by name when the query named several (ACCESS_HISTORY does not say which led to which), so each
-    query counts once; NULL when it named none (an owner's-rights procedure). NULL on the other rows. The same
-    text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    query counts once; NULL when it named none (an owner's-rights procedure). NULL on the other rows. FILE rows: a
+    successful LIST, REMOVE, PUT, GET or unload on the stage OBJECT_NAME, from QUERY_HISTORY alone (ACCESS_HISTORY
+    does not list them all), the stage's name cut from the statement inside Snowflake (only the name comes back).
+    From QUERY_HISTORY too: WAREHOUSE_NAME, the rows a write inserted, updated and deleted (WRITE rows only) and the
+    seconds the queries ran; OPERATION: the DDL's operationType (CREATE, REPLACE, ALTER, REFRESH, DROP, ...). Who
+    ran it, from the root of its call chain (ACCESS_HISTORY.ROOT_QUERY_ID): RUN_TASK the task (TASK_HISTORY;
+    tasks=False: not readable, none), RUN_BY the procedure of a root CALL (its name cut from the CALL inside
+    Snowflake), else the task; RUN_KIND procedure, task or direct; a TRUNCATE with neither takes its session's.
+    LAST_SESSION_ID: the row's newest session, for the read-only session SQL the page offers. The same text is in
+    access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     col = "S.CLIENT" if client else "NULL"
 
     def end(c):  # until's UTC midnight on c
         return f" AND {c} < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
+
+    def named(x):  # a name as typed -> DB.SCHEMA.NAME: unquoted upper case, completed with the query's database and schema
+        n = f"IFF(CONTAINS({x}, '\"'), REPLACE({x}, '\"', ''), UPPER({x}))"
+        return (f"CASE ARRAY_SIZE(SPLIT({x}, '.')) WHEN 1 THEN DATABASE_NAME || '.' || SCHEMA_NAME || '.' || {n} "
+                f"WHEN 2 THEN DATABASE_NAME || '.' || {n} ELSE {n} END")
     tag, app = (v.replace("\\", "\\\\").replace("'", "''") for v in (QUERY_TAG, APP_ST))  # quotes cannot end the strings
     # SESSIONS from a week before since: unbounded it scans a year of sessions; a session open longer has no CLIENT
     join = (f"""LEFT JOIN (SELECT SESSION_ID, REGEXP_REPLACE(CLIENT_APPLICATION_ID, ' [0-9][0-9.]*$', '') AS CLIENT
                        FROM {AU}.SESSIONS WHERE CREATED_ON >= DATEADD(DAY, -7, '{since} 00:00:00 +00:00'::TIMESTAMP_TZ)) S
                 ON S.SESSION_ID = Q.SESSION_ID""" if client else "")
+    task = (f"""SELECT QUERY_ID, DATABASE_NAME || '.' || SCHEMA_NAME || '.' || NAME AS TASK FROM {AU}.TASK_HISTORY
+            WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("QUERY_START_TIME")} AND QUERY_ID IS NOT NULL"""
+            if tasks else "SELECT NULL AS QUERY_ID, NULL AS TASK")
+    # check: the QUERY_TYPE names of the file commands (the docs list none): both spellings are taken
+    files = "'LIST_FILES', 'REMOVE_FILES', 'PUT_FILES', 'GET_FILES', 'UNLOAD', 'LIST', 'REMOVE', 'PUT', 'GET'"
     return f"""WITH A AS (
             SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED,
-                   OBJECT_MODIFIED_BY_DDL, CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
+                   OBJECT_MODIFIED_BY_DDL, ROOT_QUERY_ID, CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("QUERY_START_TIME")}),
+        Q0 AS (
+            SELECT QUERY_ID, USER_NAME, START_TIME, ROLE_NAME, QUERY_TYPE, SESSION_ID, WAREHOUSE_NAME, ROWS_INSERTED,
+                   ROWS_UPDATED, ROWS_DELETED, TOTAL_ELAPSED_TIME, DATABASE_NAME, SCHEMA_NAME,
+                   COALESCE(TRY_PARSE_JSON(QUERY_TAG):StreamlitName::STRING,
+                            REGEXP_SUBSTR(QUERY_TAG, 'streamlitName: ?([^,]+)', 1, 1, 'e')) AS APP,
+                   IFF(QUERY_TYPE = 'CALL', REGEXP_SUBSTR(QUERY_TEXT, 'call[[:space:]]+([^([:space:]]+)', 1, 1, 'ie', 1), NULL) AS P,
+                   IFF(QUERY_TYPE IN ({files}) AND UPPER(EXECUTION_STATUS) = 'SUCCESS',
+                       REGEXP_SUBSTR(QUERY_TEXT, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1), NULL) AS F
+            FROM {AU}.QUERY_HISTORY
+            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")} AND COALESCE(QUERY_TAG, '') <> '{tag}'
+              AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
+        Q AS (  -- the names cut from the statements, completed; a user (~) or table (%) stage stays as it is
+            SELECT * EXCLUDE (P, F, DATABASE_NAME, SCHEMA_NAME), {named("P")} AS PROC,
+                   IFF(STARTSWITH(F, '~') OR STARTSWITH(F, '%'), F, {named("F")}) AS STAGE
+            FROM Q0),
         D AS (  -- each object a query named (READ) and each base object under them (BASE)
             SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING AS OBJECT_NAME, 'READ' AS ACTION
             FROM A, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) O
@@ -1284,37 +1608,50 @@ def activity_sql(since, client=True, until=None):
             FROM D LEFT JOIN V ON V.QUERY_ID = D.QUERY_ID
             QUALIFY D.ACTION = 'READ' OR COUNT_IF(D.ACTION = 'READ') OVER (PARTITION BY D.QUERY_ID, D.OBJECT_NAME) = 0),
         H AS (
-            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_NAME, ACTION, SOURCE FROM R
+            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_NAME, ACTION, SOURCE, NULL AS OP FROM R
             UNION ALL
-            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE', NULL
+            SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING, 'WRITE', NULL, NULL
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O
             UNION ALL
-            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL
+            SELECT QUERY_ID, USER_NAME, T, L, OBJECT_MODIFIED_BY_DDL:"objectName"::STRING, 'DDL', NULL,
+                   OBJECT_MODIFIED_BY_DDL:"operationType"::STRING
             FROM A WHERE OBJECT_MODIFIED_BY_DDL IS NOT NULL
             UNION ALL  -- the hops of the lineage: each object written and each object read by the same write; MOVE when a
             -- written column came from it (directSources) or the write names no column source, JOIN when it was only
             -- joined or filtered on
             SELECT A.QUERY_ID, A.USER_NAME, A.T, A.L, O.VALUE:"objectName"::STRING,
                    IFF(NOT CONTAINS(COALESCE(TO_VARCHAR(O.VALUE:"columns"), ''), 'directSources')
-                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), S.VALUE:"objectName"::STRING
+                     OR CONTAINS(TO_VARCHAR(O.VALUE:"columns"), '"objectName":"' || S.VALUE:"objectName"::STRING || '"'), 'MOVE', 'JOIN'), S.VALUE:"objectName"::STRING, NULL
             FROM A, LATERAL FLATTEN(A.OBJECTS_MODIFIED) O, LATERAL FLATTEN(A.DIRECT_OBJECTS_ACCESSED) S
-            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING),
-        Q AS (
-            SELECT QUERY_ID, ROLE_NAME, QUERY_TYPE, SESSION_ID,
-                   COALESCE(TRY_PARSE_JSON(QUERY_TAG):StreamlitName::STRING,
-                            REGEXP_SUBSTR(QUERY_TAG, 'streamlitName: ?([^,]+)', 1, 1, 'e')) AS APP
-            FROM {AU}.QUERY_HISTORY
-            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")} AND COALESCE(QUERY_TAG, '') <> '{tag}'
-              AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
+            WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING
+            UNION ALL  -- file commands on a stage
+            SELECT QUERY_ID, USER_NAME, START_TIME, CONVERT_TIMEZONE('UTC', START_TIME), STAGE, 'FILE', NULL, NULL
+            FROM Q WHERE STAGE IS NOT NULL),
+        K AS ({task}),
+        W AS (  -- who ran each query: the procedure (a CALL) and the task at the root of its call chain
+            SELECT Q.QUERY_ID, Q.QUERY_TYPE, Q.SESSION_ID, P.PROC, K.TASK
+            FROM (SELECT DISTINCT QUERY_ID, COALESCE(ROOT_QUERY_ID, QUERY_ID) AS ROOT FROM A) X
+            JOIN Q ON Q.QUERY_ID = X.QUERY_ID LEFT JOIN Q P ON P.QUERY_ID = X.ROOT LEFT JOIN K ON K.QUERY_ID = X.ROOT),
+        U AS (  -- a TRUNCATE with neither takes those of its session's other statements
+            SELECT QUERY_ID,
+                   COALESCE(PROC, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND TASK IS NULL, MAX(PROC) OVER (PARTITION BY SESSION_ID), NULL)) AS PROC,
+                   COALESCE(TASK, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND PROC IS NULL, MAX(TASK) OVER (PARTITION BY SESSION_ID), NULL)) AS TASK
+            FROM W),
         G AS (
             SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
-                   H.SOURCE, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N, MAX(H.T) AS LAST_USED
-            FROM H JOIN Q ON Q.QUERY_ID = H.QUERY_ID {join}
+                   H.SOURCE, Q.WAREHOUSE_NAME, H.OP, U.PROC, U.TASK, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N,
+                   MAX(H.T) AS LAST_USED, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_INSERTED, NULL)) AS RI,
+                   SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_UPDATED, NULL)) AS RU, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_DELETED, NULL)) AS RD,
+                   SUM(Q.TOTAL_ELAPSED_TIME) / 1000 AS SEC, MAX_BY(Q.SESSION_ID, H.T) AS SID
+            FROM (SELECT DISTINCT * FROM H) H JOIN Q ON Q.QUERY_ID = H.QUERY_ID LEFT JOIN U ON U.QUERY_ID = H.QUERY_ID {join}
             WHERE H.OBJECT_NAME IS NOT NULL AND NOT STARTSWITH(SPLIT_PART(H.OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
-            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
-               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE
-        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE"""
+               OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE, WAREHOUSE_NAME, SUM(RI) AS ROWS_INSERTED,
+               SUM(RU) AS ROWS_UPDATED, SUM(RD) AS ROWS_DELETED, SUM(SEC) AS SECONDS, OP AS OPERATION,
+               COALESCE(PROC, TASK) AS RUN_BY, IFF(PROC IS NOT NULL, 'procedure', IFF(TASK IS NOT NULL, 'task', 'direct')) AS RUN_KIND,
+               TASK AS RUN_TASK, MAX_BY(SID, LAST_USED) AS LAST_SESSION_ID
+        FROM G GROUP BY DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, APP, SOURCE, WAREHOUSE_NAME, OP, PROC, TASK"""
 
 def last_ok(session, since=HOPS_SINCE):
     """The last OK run whose activity and lineage rows can be kept: None when it finished before since."""
@@ -1328,7 +1665,8 @@ def activity(session, run_id, why, plan=False):
     day (none when it finished before BASE_SINCE, when reads through views were not read), and that day and newer are read again (ACCESS_HISTORY lags up to 3 hours; access.activity_start does the
     same), and the days before the first one that run covered (a wider window: head_end), once. why: run()'s
     ACCESS_HISTORY probe. No fallback: UNAVAILABLE, the run stays OK and the Activity tabs explain it.
-    plan: for history(), (first day read, this step's own INSERT, its (source, note), SESSIONS readable) instead."""
+    plan: for history(), (first day read, this step's own INSERT, its (source, note), SESSIONS readable, TASK_HISTORY
+    readable) instead."""
     try:
         if why:
             return ready("SKIPPED" if why.startswith("skipped") else "UNAVAILABLE", why)
@@ -1337,20 +1675,21 @@ def activity(session, run_id, why, plan=False):
         r = prev and session.sql(f"SELECT MAX(DAY) AS D, MIN(DAY) AS E FROM {ACTIVITY} WHERE RUN_ID = '{prev}'").collect(**TIMED)[0]
         last = r and r["D"]
         since = max(first, last - timedelta(days=1)) if last else first
-        cols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
-        no_client = fallback(session, "SESSIONS", "AUTO")
+        cols = ACT_COLS
+        no_client, no_task = fallback(session, "SESSIONS", "AUTO"), fallback(session, "TASK_HISTORY", "AUTO")
         if last:
             session.sql(f"""INSERT INTO {ACTIVITY} (RUN_ID, {cols}) SELECT '{run_id}', {cols} FROM {ACTIVITY}
                             WHERE RUN_ID = '{prev}' AND DAY >= '{first}' AND DAY < '{since}'""").collect(**TIMED)
             until = head_end(first, since, covered(session, prev, "activity"), [r["E"]])
             if until:  # the days before the ones that run covered (the window widened): read once, before the rest
                 session.sql(f"""INSERT INTO {ACTIVITY} (RUN_ID, {cols}) SELECT '{run_id}', A.* FROM (
-                    {activity_sql(first.isoformat(), no_client is None, until.isoformat())}) A""").collect(**TIMED)
+                    {activity_sql(first.isoformat(), no_client is None, until.isoformat(), no_task is None)}) A""").collect(**TIMED)
         FROM["activity"] = first.isoformat()
         sql = f"""INSERT INTO {ACTIVITY} (RUN_ID, {cols})
-            SELECT '{run_id}', A.* FROM ({activity_sql(since.isoformat(), no_client is None)}) A"""
-        ok = ("ACCOUNT_USAGE", no_client and f"{no_client}: no client")
-        return (since, sql, ok, no_client is None) if plan else later(session, ACTIVITY, run_id, sql, ok)
+            SELECT '{run_id}', A.* FROM ({activity_sql(since.isoformat(), no_client is None, None, no_task is None)}) A"""
+        ok = ("ACCOUNT_USAGE", "; ".join(filter(None, [no_client and f"{no_client}: no client",
+                                                        no_task and f"{no_task}: no task"])) or None)
+        return (since, sql, ok, no_client is None, no_task is None) if plan else later(session, ACTIVITY, run_id, sql, ok)
     except Exception as e:
         session.sql(f"DELETE FROM {ACTIVITY} WHERE RUN_ID = '{run_id}'").collect(**TIMED)
         return ready("UNAVAILABLE", first_line(e))
@@ -1448,8 +1787,8 @@ def back(session, copy):  # the last run's lineage rows; a failed copy leaves th
         pass
 
 
-def history_sql(use_since, act_since, client=True):
-    """use_sql(use_since) and activity_sql(act_since, client) as one statement that scans ACCESS_HISTORY once (A0,
+def history_sql(use_since, act_since, client=True, tasks=True):
+    """use_sql(use_since) and activity_sql(act_since, client, tasks=tasks) as one statement that scans ACCESS_HISTORY once (A0,
     from the earlier of the two cuts) for both. Each part keeps its own cut on A0, so it gives the rows of its own
     read; PART = 'USE' rows carry use_sql's columns, 'ACT' rows activity_sql's, the rest NULL (split by
     history_rows, or SP_ACCESS_SNAPSHOT's INSERT ALL). The same text is in access.py and SP_ACCESS_SNAPSHOT
@@ -1460,17 +1799,19 @@ def history_sql(use_since, act_since, client=True):
         return sql.replace(f"FROM {AU}.ACCESS_HISTORY WHERE", "FROM A0 WHERE")
     return f"""WITH A0 AS (
             SELECT QUERY_ID, USER_NAME, QUERY_START_TIME, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED,
-                   OBJECT_MODIFIED_BY_DDL
+                   OBJECT_MODIFIED_BY_DDL, ROOT_QUERY_ID
             FROM {AU}.ACCESS_HISTORY WHERE QUERY_START_TIME >= LEAST('{use_since}'::TIMESTAMP_LTZ,
                 '{act_since} 00:00:00 +00:00'::TIMESTAMP_TZ::TIMESTAMP_LTZ))
         SELECT 'USE' AS PART, USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED, NULL AS DAY, NULL AS ROLE_NAME,
-               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP, NULL AS SOURCE
+               NULL AS CLIENT, NULL AS QUERY_TYPE, NULL AS HOURS, NULL AS APP, NULL AS SOURCE, NULL AS WAREHOUSE_NAME,
+               NULL AS ROWS_INSERTED, NULL AS ROWS_UPDATED, NULL AS ROWS_DELETED, NULL AS SECONDS, NULL AS OPERATION,
+               NULL AS RUN_BY, NULL AS RUN_KIND, NULL AS RUN_TASK, NULL AS LAST_SESSION_ID
         FROM ({own(use_sql(use_since))}) U
         UNION ALL
         SELECT 'ACT', USER_NAME, OBJECT_NAME, NULL, ACTION, QUERIES, LAST_USED, DAY, ROLE_NAME, CLIENT, QUERY_TYPE, HOURS, APP,
-               SOURCE
-        FROM ({own(activity_sql(act_since, client))}) V"""
-
+               SOURCE, WAREHOUSE_NAME, ROWS_INSERTED, ROWS_UPDATED, ROWS_DELETED, SECONDS, OPERATION, RUN_BY, RUN_KIND,
+               RUN_TASK, LAST_SESSION_ID
+        FROM ({own(activity_sql(act_since, client, tasks=tasks))}) V"""
 
 def history(session, run_id, why):
     """[wait() of object_use, wait() of activity], read from one ACCESS_HISTORY scan: each step copies its earlier
@@ -1483,11 +1824,11 @@ def history(session, run_id, why):
         return [use if callable(use) else later(session, OBJECT_USE, run_id, use[1], ("ACCOUNT_USAGE", None)),
                 act if callable(act) else later(session, ACTIVITY, run_id, act[1], act[2])]
     ucols = "USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED"
-    acols = "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE"
+    acols = ACT_COLS
     shared = later(session, None, run_id, f"""INSERT ALL
             WHEN PART = 'USE' THEN INTO {OBJECT_USE} (RUN_ID, {ucols}) VALUES (RUN_ID, {ucols})
             WHEN PART = 'ACT' THEN INTO {ACTIVITY} (RUN_ID, {acols}) VALUES (RUN_ID, {acols})
-            SELECT '{run_id}' AS RUN_ID, H.* FROM ({history_sql(use[0].isoformat(), act[0].isoformat(), act[3])}) H""", True)
+            SELECT '{run_id}' AS RUN_ID, H.* FROM ({history_sql(use[0].isoformat(), act[0].isoformat(), act[3], act[4])}) H""", True)
     alone = []
 
     def step(i):
@@ -1529,7 +1870,7 @@ def run(session, p_source):
 
     def keep(name, source, note):
         result["sources"][name] = source
-        if FROM.get(name) and (source == "ACCOUNT_USAGE" or name == "lineage"):  # read whole up to now (lineage: or
+        if FROM.get(name) and (source not in ("UNAVAILABLE", "SKIPPED") or name == "lineage"):  # read whole up to now (lineage: or
             result["sources"][f"{name}_from"] = FROM[name]  # its failed read kept the last run's rows): the next run reads only what it lacks
         if note:
             result["notes"][name] = note
@@ -1567,6 +1908,9 @@ def run(session, p_source):
         step = "dependencies"
         keep("dependencies", *dependencies(session, run_id, mode))
         keep("columns", *columns(session, run_id, mode))
+        step = "files"
+        for name, (source, note) in files(session, run_id, mode).items():
+            keep(name, source, note)
         step = "usage"
         keep("usage", *waits[2]())
         step = "object_use"
@@ -1587,7 +1931,7 @@ def run(session, p_source):
     for name, t in [("grants", GRANT), ("user_roles", USER_ROLE), ("users", USER), ("usage", USAGE), ("tags", TAG),
                     ("policies", POLICY), ("streams", STREAM), ("object_use", OBJECT_USE), ("activity", ACTIVITY),
                     ("apps", APP), ("dependencies", DEPENDENCY), ("columns", COLUMN),
-                    ("lineage", LINEAGE)]:
+                    ("lineage", LINEAGE), ("files", FILES)]:
         result["row_counts"][name] = count(session, t, run_id)
     if result["status"] == "FAILED":  # drop this run's partial rows
         for t in DATA:
@@ -1936,6 +2280,9 @@ GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_COLUMN TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_DEPENDENCY_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_DEPENDENCY TO ROLE &APP_ROLE;
+
+-- name: GRANT_TABLE_FILES_APP (may fail)
+GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_FILES TO ROLE &APP_ROLE;
 
 -- name: GRANT_TABLE_FINDING_APP (may fail)
 GRANT SELECT ON TABLE &DB.&SCHEMA.TBL_ACCESS_FINDING TO ROLE &APP_ROLE;

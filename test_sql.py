@@ -26,11 +26,14 @@ COLS = {
     "POLICY": "POLICY_NAME, POLICY_KIND, OBJECT_NAME, COLUMN_NAME, ARG_COLUMNS, TAG_NAME, POLICY_BODY",
     "STREAM": "STREAM_NAME, SOURCE_NAME, SOURCE_TYPE",
     "OBJECT_USE": "USER_NAME, OBJECT_NAME, WEEK, ACTION, QUERIES, LAST_USED",
-    "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE",
+    "ACTIVITY": "DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, QUERIES, LAST_USED, HOURS, APP, SOURCE, "
+                "WAREHOUSE_NAME, ROWS_INSERTED, ROWS_UPDATED, ROWS_DELETED, SECONDS, OPERATION, RUN_BY, RUN_KIND, RUN_TASK, "
+                "LAST_SESSION_ID",
     "APP": "APP_NAME, QUERY_WAREHOUSE, COMPUTE_POOL, RUNTIME_NAME, SOURCE_LOCATION, MAIN_FILE",
     "DEPENDENCY": "OBJECT_NAME, OBJECT_TYPE, REFERENCED_NAME, REFERENCED_TYPE, DEPENDENCY_TYPE",
     "COLUMN": "OBJECT_NAME, COLUMN_LIST",
     "LINEAGE": "OBJECT_NAME, COLUMN_NAME, SOURCE_NAME, SOURCE_COLUMN, HOW, LAST_USED",
+    "FILES": "DAY, OBJECT_NAME, KIND, SOURCE, ACTION, TARGET_NAME, VIA, FILES, BYTES, ROWS_LOADED, LAST_AT, HOURS",
 }
 
 
@@ -51,7 +54,9 @@ def write(db, d):
         ("run-3", "2026-11-02 08:00", None, "FAILED", src, "{}", json.dumps({"error": "demo: failed run, never shown"}))])
     for t, cols in COLS.items():
         names = cols.split(", ")
-        types = ["BOOLEAN" if c in ("IS_FUTURE", "DISABLED") else "BIGINT" if c == "QUERIES" else "VARCHAR" for c in names]
+        types = ["BOOLEAN" if c in ("IS_FUTURE", "DISABLED") else "DOUBLE" if c == "SECONDS" else "BIGINT" if c in (
+            "QUERIES", "ROWS_INSERTED", "ROWS_UPDATED", "ROWS_DELETED", "LAST_SESSION_ID", "FILES", "BYTES", "ROWS_LOADED")
+            else "VARCHAR" for c in names]
         db.execute(f"CREATE OR REPLACE TABLE TBL_ACCESS_{t} (RUN_ID VARCHAR, "
                    + ", ".join(f"{c} {k}" for c, k in zip(names, types)) + ")")
         data = [["run-2"] + [json.dumps(v) if isinstance(v := row.get(c), dict) else v for c in names] for row in d.get(t, [])]
@@ -666,6 +671,62 @@ def snapshot_proc():
     return ns
 
 
+def test_files():
+    """SP_ACCESS_SNAPSHOT's files step: the same SQL and plan as access.live (file_links, files_plan, files_note and
+    the reads' text); the stage links from SHOW go to TBL_ACCESS_DEPENDENCY; a read that fails (DuckDB runs none of
+    them) keeps the last OK run's rows of its source, so nothing read before is lost, and the note says why."""
+    import inspect
+    for f in (a.obj_ref, a.file_links, a.registration_sql, a.directory_sql, a.copy_sql, a.pipe_use_sql, a.files_plan,
+              a.files_read, a.files_note, a.sq):
+        assert inspect.getsource(f) in SETUP, f.__name__
+    ns = snapshot_proc()
+    for k in ("PIPES_SQL", "FILE_SHOWS", "FILE_SOURCES", "LINK_TYPES", "FILES_DAYS", "FILES_MAX", "FILES_BATCH"):
+        assert ns[k] == getattr(a, k), k
+    assert ns["FILES"] in ns["DATA"] and ns["ACT_COLS"] == ", ".join(a.ACT_COLS)
+    assert ns["FILES_COLS"] == ", ".join(c.split()[0] for c in a.COLUMNS["FILES"].split(", ")[1:])
+    d = a.fake()
+    con = load(d, build=False)
+    con.execute("""UPDATE TBL_ACCESS_RUN SET SOURCES = '{"files_from": "2025-11-03"}' WHERE RUN_ID = 'run-2'""")  # no head
+    session = fake_session(con)
+    show = {"SHOW EXTERNAL TABLES IN ACCOUNT": [dict(database_name="SALES", schema_name="RAW", name="EXT_ORDER_FILES",
+                                                     stage="@SALES.PIPELINE.STG_LANDING/orders/",
+                                                     last_refreshed_on="2026-11-02 08:00:00+00:00"),
+                                                dict(database_name="SALES", schema_name="RAW", name="EXT_TWO",
+                                                     stage="@SALES.PIPELINE.STG_LANDING/two/",
+                                                     last_refreshed_on="2026-11-02 08:00:00+00:00")],
+            "SHOW STAGES IN ACCOUNT": [dict(database_name="SALES", schema_name="PIPELINE", name="STG_LANDING", url="",
+                                            directory_enabled="Y")],
+            a.PIPES_SQL: [dict(DB="SALES", SC="PIPELINE", NAME="PIPE_ORDER_RAW", STAGE="stg_landing", TARGET="raw.tbl_order_raw")]}
+    duck_sql, sent = session.sql, []
+
+    def sql(text, params=None):
+        sent.append(text)
+        if text in show:
+            return SimpleNamespace(collect=lambda **k: [Row(r) for r in show[text]])
+        return duck_sql(text.replace("CURRENT_DATE()", "DATE '2026-11-03'"), params)
+    session.sql = sql
+    out = ns["files"](session, "run-9", "AUTO")
+    assert out["stage_links"] == ("SHOW", None), out
+    got = con.execute("SELECT OBJECT_NAME, REFERENCED_NAME, DEPENDENCY_TYPE FROM TBL_ACCESS_DEPENDENCY WHERE RUN_ID = 'run-9'").fetchall()
+    assert sorted(got) == sorted([(x["OBJECT_NAME"], x["REFERENCED_NAME"], x["DEPENDENCY_TYPE"])
+                                  for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] in a.LINK_TYPES]
+                                 + [("SALES.RAW.EXT_TWO", "SALES.PIPELINE.STG_LANDING", "STAGE_LOCATION")]), got
+    src, why = out["files"]
+    assert src == "UNAVAILABLE" and "; REGISTRATION SALES.RAW.EXT_ORDER_FILES: " in why and "; REGISTRATION SALES.RAW.EXT_TWO: " in why, why
+    n = con.execute("SELECT COUNT(*) FROM TBL_ACCESS_FILES WHERE RUN_ID = 'run-9'").fetchone()[0]
+    assert n == len(d["FILES"]), n  # every read failed: the last run's rows stay
+    reads = [x for x in sent if x.startswith("INSERT INTO main.TBL_ACCESS_FILES") and "F.*" in x]
+    assert len(set(reads)) == 6 and all("'2026-10-31 00:00:00 +00:00'" in x for x in reads), len(reads)  # the day before the last
+    # the two tables of one database: one UNION ALL read, which failed, then one read each (so one bad table loses only itself)
+    assert [x.count("EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY") for x in dict.fromkeys(reads) if "REGISTRATION_HISTORY" in x] == [2, 1, 1]
+    assert ns["files"](session, "run-10", "SHOW")["files"][1].startswith("P_SOURCE = SHOW: ACCOUNT_USAGE not read")
+    # a failed head read keeps the earlier rows as a good one does (all of them would repeat the newer days); a source
+    # not read keeps all of its rows (else each run would drop its last day)
+    _, why, failed = a.files_note([("COPY", None, ""), ("COPY", "", ""), ("REGISTRATION", "X", "")],
+                                  [[], ValueError("e"), ValueError("f")], str)
+    assert failed == {"REGISTRATION": {"X"}, "DIRECTORY": {None}, "PIPE": {None}} and why == "COPY older days: e; REGISTRATION X: f", (failed, why)
+
+
 def test_run_overlap():
     """SP_ACCESS_SNAPSHOT's run(): a CALL while another started in the last hour steps back, also when both insert their
     RUNNING row at once; an OK run keeps the rows of a run still running (started over an hour ago)."""
@@ -988,7 +1049,7 @@ def test_history_shared():
     ns, log = snapshot_proc(), []
     ns["object_use"] = lambda s, r, why, plan=False: ns["ready"]("SKIPPED", why) if why else (date(2026, 5, 4), "USE ALONE")
     ok = ("ACCOUNT_USAGE", "no client")
-    ns["activity"] = lambda s, r, why, plan=False: ns["ready"]("SKIPPED", why) if why else (date(2026, 9, 4), "ACT ALONE", ok, False)
+    ns["activity"] = lambda s, r, why, plan=False: ns["ready"]("SKIPPED", why) if why else (date(2026, 9, 4), "ACT ALONE", ok, False, True)
 
     def sql(text, params=None):
         def result():
@@ -1023,6 +1084,6 @@ def test_history_shared():
 
 if __name__ == "__main__":
     for t in (test_demo, test_cap_and_admin, test_edges, test_blocked, test_findings, test_streams, test_objects, test_apps, test_object_use, test_activity, test_show_fallback, test_dependencies, test_columns, test_column_lineage,
-              test_run_overlap, test_usage_extra, test_object_use_weeks, test_same_queries, test_proc_settings, test_history_shared):
+              test_files, test_run_overlap, test_usage_extra, test_object_use_weeks, test_same_queries, test_proc_settings, test_history_shared):
         t()
         print("ok", t.__name__)

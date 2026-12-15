@@ -18,6 +18,7 @@ import { GROUP_KINDS, buckets, edgeTip, expand, foldRoles, related } from "./gra
 import { layout, nodeSize, roundPath, type Layout, type Pt, badgeLines } from "./layout";
 import { SEVERITY_ORDER } from "./Legend";
 import { Legend } from "./Legend";
+import { ActiveTag, PatternTag } from "./visuals";
 
 export interface GraphProps {
   graph: G;
@@ -41,8 +42,8 @@ const SEV = ["Critical", "High", "Medium", "Low"] as const;
 
 // ty: filled by object type, side: border by side of the object picked (lineage)
 type NData = { n: GraphNode; t: Tokens; lines: string[]; subs: string[]; selected: boolean; dim: boolean; red: boolean; ty: string | null; side: Side };
-type Side = "up" | "down" | "main" | "between" | null;
-const sideOf = (label: string | undefined): Side => (!label ? null : /^Between/.test(label) ? "between" : /before/.test(label) ? "up" : /after/.test(label) ? "down" : "main");
+type Side = "up" | "down" | "main" | "between" | "run" | null;
+const sideOf = (label: string | undefined): Side => (!label ? null : /^Run by/.test(label) ? "run" : /^Between/.test(label) ? "between" : /before/.test(label) ? "up" : /after/.test(label) ? "down" : "main");
 type EData = { e: GraphEdge; t: Tokens; pts?: Pt[]; at?: Pt; dim: boolean; hot: boolean; red: boolean; flow: boolean };
 type Tip = { text: string; x: number; y: number };
 
@@ -344,7 +345,7 @@ function toFlow(g: G, lay: Layout | null, t: Tokens, hot: Set<string> | null, fo
     nodes.push({
       id: n.id, type: "ae", position: { x: p.x, y: p.y }, width: p.w, height: p.h,
       ariaLabel: `${n.name === n.label ? n.label : n.name}, ${KIND_LABEL[n.kind] ?? n.kind}${n.action || g.groups[n.id] ? ": Enter opens it" : ""}`,
-      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: (!!hot && !hot.has(n.id)) || (!hot && !!fade?.has(n.id)), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
+      data: { n, t, lines: nodeSize(n).lines, subs: nodeSize(n).subs, selected: (focus ?? g.selected) === n.id, dim: (!!hot && !hot.has(n.id)) || (!hot && (!!fade?.has(n.id) || !!n.off)), red: !!hi?.has(n.id), ty: g.level === "lineage" ? n.type : null,
         side: g.level !== "lineage" ? null : n.id === g.selected || n.pick ? "main" : ((x: Side) => (x === "main" && picks ? "between" : x))(sideOf(g.lanes[n.lane]?.label)) } satisfies NData,
     });
   }
@@ -367,12 +368,12 @@ function AeNode({ data }: NodeProps) {
   const bad = n.kind === "admin" || n.marks.includes("bad");
   const k = kindStyle(t, bad ? "admin" : n.kind), o = ty ? OTYPE[t === TOKENS.dark ? "dark" : "light"][ty] : undefined;
   const s0 = o ? { ...k, bg: o[0], border: o[1], text: o[2] } : k;
-  const s = side ? { ...s0, border: side === "up" ? t.warn_ink : side === "down" ? t.accent : side === "between" ? t.ink2 : t.ink, dash: "solid" } : s0;
+  const s = side && side !== "run" ? { ...s0, border: side === "up" ? t.warn_ink : side === "down" ? t.accent : side === "between" ? t.ink2 : t.ink, dash: "solid" } : s0;
   const group = isBox(n) || n.marks.includes("stack");
   const dbRole = n.kind === "database_role";
   const style: React.CSSProperties = {
     background: dbRole ? "transparent" : s.bg, color: s.text, borderColor: s.border,
-    borderStyle: dbRole ? "none" : s.dash, borderWidth: dbRole ? 0 : side === "main" ? 3.5 : side ? 2.5 : 1.5,
+    borderStyle: dbRole ? "none" : n.run ? "dashed" : s.dash, borderWidth: dbRole ? 0 : side === "main" ? 3.5 : side && side !== "run" ? 2.5 : 1.5,
     borderRadius: s.radius, opacity: dim ? 0.2 : n.marks.includes("disabled") ? 0.6 : 1,
     outline: selected ? `2px solid ${t.accent}` : red ? `2px solid ${t.bad_ink}` : undefined, outlineOffset: 3,
     // a combined box is a small stack of cards
@@ -381,6 +382,10 @@ function AeNode({ data }: NodeProps) {
   return (
     <div className={`ae-node ae-node-${n.kind}${group ? " ae-node-box" : ""}`} style={style}>
       {side === "main" && <span className="ae-node-main" style={{ background: t.ink, color: t.panel }}>this object</span>}
+      {/* the picked box has its "this object" label on top: its read state is on the page itself */}
+      {((n.active && side !== "main") || (n.pattern && n.dots?.length)) && <span className="ae-node-sig">
+        {n.active && n.active.state !== "unknown" && side !== "main" && <ActiveTag a={n.active} />}{n.pattern && n.dots?.length ? <PatternTag p={n.pattern} /> : null}</span>}
+      {n.pattern && !n.dots?.length && <span className="ae-node-pat"><PatternTag p={n.pattern} /></span>}
       {n.shared && <span className="ae-node-shared" title={`In the lineage of ${n.shared} picked tables`}>shared · {n.shared}</span>}
       {n.fresh && <span className="ae-node-fresh" style={{ background: t.panel, borderColor: t.line_strong, color: t.ink2 }}
         title={n.fresh.last ? `Last load ${n.fresh.last} (${FRESH[n.fresh.age][1]})` : "No load seen in the lineage window"}>
@@ -453,6 +458,14 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
       ) : (
         <BaseEdge id={id} path={path} style={{ stroke: color, strokeWidth: w, strokeDasharray: dash }} />
       )}
+      {!e.loop && !((e.count ?? 0) > 1) && e.runs && e.runs.length > 0 && (
+        <EdgeLabelRenderer>
+          <div className="ae-run-label" title={e.runs.join("\n")}
+            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, color: t.ink2, background: t.panel, borderColor: t.line_strong, opacity: op }}>
+            {runWords(e.runs)}
+          </div>
+        </EdgeLabelRenderer>
+      )}
       {((e.count ?? 0) > 1 || e.loop) && (
         <EdgeLabelRenderer>
           <div className="ae-edge-label"
@@ -465,10 +478,16 @@ function AeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
   );
 }
 
+/** A copy line's label: "via SP_X · 24/day" from "via procedure DB.S.SP_X: 24 runs/day, ...", and +n for more. */
+export function runWords(runs: string[]): string {
+  const m = /^via (?:procedure|task) ([^:( ]+)[^:]*: ([\d.]+) runs\/day/.exec(runs[0]);
+  return (m ? `via ${m[1].split(".").pop()} · ${m[2]}/day` : runs[0]) + (runs.length > 1 ? ` +${runs.length - 1}` : "");
+}
+
 /** The shaded area behind one side of a lineage: upstream, this object (or the picked ones), downstream. */
 const BAND: Record<string, [keyof Tokens, keyof Tokens, string]> = {
   up: ["warn_bg", "warn_ink", "Upstream"], main: ["sunk", "ink", "This object"], down: ["accent_soft", "accent", "Downstream"],
-  between: ["low_bg", "ink2", "Between the picked"],
+  between: ["low_bg", "ink2", "Between the picked"], run: ["panel", "muted", "Run by"],
   people: ["lvl_read_bg", "accent", "People"], roles: ["sunk", "muted", "Roles"], objects: ["low_bg", "ink2", "Objects"],
 };
 

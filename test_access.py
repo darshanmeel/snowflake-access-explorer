@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from urllib.parse import parse_qsl
 
 os.environ["FAKE"] = "1"  # never Snowflake here, whatever .env says
@@ -342,14 +343,14 @@ def test_readonly():
                       (F + "FINANCE_REPORTING", "FINANCE.REPORT.TBL_REVENUE")}  # "REPORTING" in the name
     ro = r[(F + "REPORTING_RO", "SALES.RAW.TBL_ORDER_RAW")]
     assert ro["how"] == "both" and ro["inherited"] and ro["holder"] == T + "SALES_RAW_WRITE"
-    assert (ro["read_only"], ro["objects"]) == (4, 5) and "INSERT" in ro["privileges"]
+    assert (ro["read_only"], ro["objects"]) == (5, 6) and "INSERT" in ro["privileges"]
     mk = r[(F + "MARKETING", "SALES.CLEAN.TBL_ORDER")]
     assert mk["how"] == "behaviour" and mk["holder"] == T + "SALES_CLEAN_WRITE"
     lg = r[(T + "SHARED_LOGGING_READ", "SHARED.LOGGING.TBL_LOGGING")]
     assert lg["how"] == "name" and not lg["inherited"] and lg["privileges"] == ["INSERT"]
     assert a.readonly_writes(F + "ANALYST") == [] and a.readonly_writes(F + "DEPLOY") == []  # BUILD role excluded
     d = next(x for x in a.rule_rows() if x["num"] == "17" and x["grantee"] == F + "REPORTING_RO")["detail"]
-    assert d.startswith("mostly read: 4 of 5 objects read-only; ") and f"via {T}SALES_RAW_WRITE (inherited)" in d
+    assert d.startswith("mostly read: 5 of 6 objects read-only; ") and f"via {T}SALES_RAW_WRITE (inherited)" in d
     assert d.endswith("heuristic: both")
     assert sum(x["num"] == "17" for x in a.rule_rows()) == len({x["role"] for x in a.readonly_writes()})  # one per role
     writers = {x for x, pv, p in a.who_can("SHARED.LOGGING.TBL_LOGGING") if pv == "INSERT" and a.from_user(p)}
@@ -438,9 +439,32 @@ def fake_snowflake(d, au, info=False):
               for g in plain if g["PRIVILEGE"] == "OWNERSHIP" and g["GRANTED_ON"] in ("TABLE", "VIEW")]
     calls = []
 
+    def files(src, s):  # the FILES rows of one read: one source, one object when the SQL names it
+        o = re.findall(r"'([^']*)' AS OBJECT_NAME", s)
+        return [dict(x) for x in d.get("FILES") or [] if x["SOURCE"] == src and (not o or x["OBJECT_NAME"] in o)]
+    ext = [x for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] == "STAGE_LOCATION"]
+    pipes = {x["OBJECT_NAME"]: x for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] == "PIPE_SOURCE"}
+    loads = {x["REFERENCED_NAME"]: x["OBJECT_NAME"] for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] == "PIPE_TARGET"}
+
     def query(sql):
         calls.append(sql)
         s = " ".join(sql.split())
+        if "EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY" in s:  # one external table: with ACCOUNT_USAGE's rights
+            if not au:
+                raise RuntimeError("Object does not exist or not authorized.")
+            return files("REGISTRATION", s)
+        if "DIRECTORY(@" in s:  # the stage's READ / USAGE is enough
+            return files("DIRECTORY", s)
+        if s == "SHOW EXTERNAL TABLES IN ACCOUNT":  # the stage as SHOW gives it: @name/path
+            return [dict(zip(("database_name", "schema_name", "name"), x["OBJECT_NAME"].split(".")),
+                         stage=f"@{x['REFERENCED_NAME']}/orders/", last_refreshed_on=datetime.now(timezone.utc)) for x in ext]
+        if s == "SHOW STAGES IN ACCOUNT":
+            return [dict(zip(("database_name", "schema_name", "name"), g["OBJECT_NAME"].split(".")), url="",
+                         directory_enabled="Y" if files("DIRECTORY", f"'{g['OBJECT_NAME']}' AS OBJECT_NAME") else "N")
+                    for g in plain if g["PRIVILEGE"] == "OWNERSHIP" and g["GRANTED_ON"] == "STAGE"]
+        if s.startswith("SHOW PIPES IN ACCOUNT ->> SELECT"):  # the names as the COPY text has them: short, lower case
+            return [dict(zip(("DB", "SC", "NAME"), p.split(".")), STAGE=x["REFERENCED_NAME"].split(".")[-1].lower(),
+                         TARGET=".".join(loads.get(p, "").split(".")[1:]).lower() or None) for p, x in pipes.items()]
         if ".INFORMATION_SCHEMA." in s:  # one database's views; the table functions (tags, policies, history) refused
             view = re.search(r"\.INFORMATION_SCHEMA\.(\w+)", s)[1]
             if not info or "TABLE(" in s or view not in ("DATABASES", "SCHEMATA", "TABLES"):
@@ -468,6 +492,10 @@ def fake_snowflake(d, au, info=False):
                 return [dict(x) for x in d["LINEAGE"]]
             if "OBJECT_MODIFIED_BY_DDL" in s:  # activity_sql: before QUERY_HISTORY, which it joins
                 return [dict(x) for x in d["ACTIVITY"]]
+            if "ACCOUNT_USAGE.COPY_HISTORY " in s:
+                return files("COPY", s)
+            if "ACCOUNT_USAGE.PIPE_USAGE_HISTORY " in s:
+                return files("PIPE", s)
             if "ACCOUNT_USAGE.GRANTS_TO_ROLES " in s + " ":
                 return au_grants(s, plain)
             if "ACCOUNT_USAGE.TABLES " in s + " ":  # the object inventory: owner and kind of each table and view
@@ -479,7 +507,8 @@ def fake_snowflake(d, au, info=False):
                 return [{k: v for k, v in x.items() if k != "USER_NAME"} for x in d["USER"] if x["USER_NAME"] == me[1]]
             for view, rows in (("GRANTS_TO_USERS", d["USER_ROLE"]), ("USERS", d["USER"]),
                                ("QUERY_HISTORY", d["USAGE"]), ("TAG_REFERENCES", d["TAG"]), ("POLICY_REFERENCES", d["POLICY"]),
-                               ("ACCESS_HISTORY", d["OBJECT_USE"]), ("OBJECT_DEPENDENCIES", d["DEPENDENCY"]),
+                               ("ACCESS_HISTORY", d["OBJECT_USE"]),
+                               ("OBJECT_DEPENDENCIES", [x for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] not in a.LINK_TYPES]),
                                ("COLUMNS", d["COLUMN"]), ("STREAMS", [dict(STREAM=x["STREAM_NAME"], TABLE_NAME=x["SOURCE_NAME"],
                                                                             SOURCE_TYPE=x["SOURCE_TYPE"]) for x in d["STREAM"]])):
                 if f"ACCOUNT_USAGE.{view} " in s + " ":
@@ -655,7 +684,13 @@ def test_lineage():
         n = n["children"][0]
         chain.append((n["name"], n["defined"], (n["copy"] or {}).get("types")))
     assert chain == [("SALES.CORE.TBL_CUSTOMER", True, None), ("SALES.CLEAN.TBL_ORDER", False, ["MERGE"]),
-                     ("SALES.RAW.TBL_ORDER_RAW", False, ["INSERT"]), ("SALES.PIPELINE.STG_LANDING", False, ["COPY"])], chain
+                     ("SALES.RAW.TBL_ORDER_RAW", False, ["INSERT"]), ("SALES.PIPELINE.PIPE_ORDER_RAW", True, None),
+                     ("SALES.PIPELINE.STG_LANDING", True, None)], chain  # the pipe that loads the raw orders, on its stage
+    raw = a.lineage("SALES.RAW.TBL_ORDER_RAW")["up"]["children"]
+    assert [(x["name"], x["defined"]) for x in raw] == [("SALES.PIPELINE.PIPE_ORDER_RAW", True),
+                                                        ("SALES.PIPELINE.STG_LANDING", False)], raw  # and the COPY from the stage
+    ext = a.lineage("SALES.RAW.EXT_ORDER_FILES")["up"]["children"]
+    assert [(x["name"], x["defined"]) for x in ext] == [("SALES.PIPELINE.STG_LANDING", True)], ext  # an external table on its stage
     assert not [x for x in a.acts if x["ACTION"] in a.HOPS]  # copy and join hops are no activity: the Activity tabs never see them
     into = a.moved_from["SALES.CORE.TBL_CUSTOMER"]  # the merge copied from orders, only joined the changes table
     assert not into["SALES.CLEAN.TBL_ORDER"]["joined"] and into["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"]["joined"]
@@ -730,6 +765,7 @@ def test_live():
     d = a.fake()
     a.build(d)
     want = (sorted(a.role_grants), sorted(a.user_grants), sorted(a.privs), a.users[:], dict(a.profile))
+    links = [x for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] in a.LINK_TYPES]
     for au, info in ((False, False), (False, True), (True, False)):  # SHOW, INFORMATION_SCHEMA, ACCOUNT_USAGE
         query, calls = fake_snowflake(d, au, info)
         s = a.live(query)
@@ -756,10 +792,15 @@ def test_live():
         if not au:  # tags and policies: per-object INFORMATION_SCHEMA, every object skipped here, the run still loads
             assert src["tags"] == src["policies"] == "INFORMATION_SCHEMA" and "skipped" in s["run"]["NOTES"]["tags"]
             assert src["usage"] == "UNAVAILABLE" and s["STREAM"] == d["STREAM"]
-            assert src["dependencies"] == "UNAVAILABLE" and s["DEPENDENCY"] == []
+            assert src["dependencies"] == "UNAVAILABLE" and s["DEPENDENCY"] == links  # SHOW still links stages
+            assert src["stage_links"] == "SHOW" and src["files"] == "DIRECTORY", s["run"]["NOTES"].get("files")
+            assert s["FILES"] == [x for x in d["FILES"] if x["SOURCE"] == "DIRECTORY"] and "ACCOUNT_USAGE not read" in s["run"]["NOTES"]["files"]
         else:
             assert s["TAG"] == d["TAG"] and s["POLICY"] == d["POLICY"] and s["USAGE"] == d["USAGE"]
             assert s["DEPENDENCY"] == d["DEPENDENCY"] and src["dependencies"] == "ACCOUNT_USAGE"
+            assert src["stage_links"] == "SHOW" and src["files"] == "ACCOUNT_USAGE + DIRECTORY + INFORMATION_SCHEMA", s["run"]["NOTES"]
+            assert sorted(map(str, s["FILES"])) == sorted(map(str, d["FILES"])) and src["files_from"] == "2025-11-03"
+            assert any("TASK_HISTORY" in c for c in calls if "OBJECT_MODIFIED_BY_DDL" in c)  # run by a task
             assert s["COLUMN"] == d["COLUMN"] and src["columns"] == "ACCOUNT_USAGE"
             assert s["STREAM"] == d["STREAM"] and src["streams"] == "ACCOUNT_USAGE", s["run"]["NOTES"].get("streams")
             assert sorted(map(str, s["LINEAGE"])) == sorted(map(str, d["LINEAGE"])) and src["lineage"] == "ACCOUNT_USAGE"
@@ -826,6 +867,71 @@ def test_live():
     key = lambda x: tuple(x.values())[:4]  # noqa: E731  grantee, privilege, granted on, object
     assert sorted(map(key, got)) == sorted((g["GRANTEE_ROLE"], g["PRIVILEGE"], g["GRANTED_ON"], g["OBJECT_NAME"])
                                            for g in plain)
+
+
+def test_live_files():
+    """Direct mode's Files read: per SOURCE an earlier read's rows are kept up to the day before its last day and only
+    the newer days are read; a failed read keeps that source's (or that object's) earlier rows and says why; the links
+    from SHOW name stages and tables in full, upper case; the pipe's COPY text and file names never come back."""
+    d = a.fake()
+    query, calls = fake_snowflake(d, True)
+    old = [x for x in d["FILES"] if x["DAY"] < "2026-10-20"]
+
+    def copy_fails(sql):
+        if "COPY_HISTORY" in sql:
+            raise RuntimeError("Insufficient privileges to operate on view 'COPY_HISTORY'")
+        return query(sql)
+    s = a.live(copy_fails, None, None, None, None, {"files_from": "2025-11-03"}, old)
+    reads = {c.split("'")[1]: c for c in calls if "AS OBJECT_NAME" in c and "TABLE_NAME =>" in c}
+    assert "START_TIME => '2026-10-18 00:00:00 +00:00'" in next(iter(reads.values())), reads  # the day before the last kept
+    pipe = next(c for c in calls if "PIPE_USAGE_HISTORY" in c)
+    assert "'2026-10-18 00:00:00 +00:00'" in pipe and "'2025-" not in pipe  # no head: covered since files_from
+    got = s["FILES"]
+    assert [x for x in got if x["SOURCE"] == "COPY"] == [x for x in old if x["SOURCE"] == "COPY"]  # failed: all kept
+    assert {x["DAY"] for x in got if x["SOURCE"] == "PIPE" and x["DAY"] < "2026-10-18"} == {
+        x["DAY"] for x in old if x["SOURCE"] == "PIPE" and x["DAY"] < "2026-10-18"}
+    src, why = s["run"]["SOURCES"]["files"], s["run"]["NOTES"]["files"]
+    assert src == "ACCOUNT_USAGE + DIRECTORY + INFORMATION_SCHEMA" and why.startswith("COPY: Insufficient privileges"), why
+    assert not [c for c in calls if "QUERY_TEXT" in c and "REGEXP_SUBSTR(QUERY_TEXT" not in c]  # names cut inside Snowflake
+    assert a.PIPES_SQL in calls and '"definition" AS' not in a.PIPES_SQL  # the links' pipe read returns names only
+    assert not [c for c in calls if "RELATIVE_PATH" in c or "FILE_NAME," in c or "LIST @" in c]  # counts only
+    links, ext, stages, how, why = a.file_links([[dict(database_name="D", schema_name="S", name="E", stage="@d.s.stg/x/")],
+                                                 RuntimeError("no"), [dict(db="D", sc="P", name="PI", stage='"Mixed"',
+                                                                           target="t")]], str)
+    assert [(x["OBJECT_NAME"], x["REFERENCED_NAME"], x["DEPENDENCY_TYPE"]) for x in links] == [
+        ("D.S.E", "D.S.STG", "STAGE_LOCATION"), ("D.P.PI", "D.P.Mixed", "PIPE_SOURCE"), ("D.P.T", "D.P.PI", "PIPE_TARGET")]
+    assert ext == [("D.S.E", None)] and stages == [] and how == "SHOW" and why == "SHOW STAGES: no"
+    assert a.obj_ref("@~/x", "D", "S") is None and a.obj_ref("@%T", "D", "S") is None
+    t = "2026-11-02 23:00:00+00:00"
+    first, since, plan, why = a.files_plan([(f"D{i % 2}.S.E{i}", t) for i in range(a.FILES_MAX + 1)],
+                                           [("D.S.ST", "s3://b/", True)], {}, a.day("2026-11-03"), None, "not read")
+    reg = [p for p in plan if p[0] == "REGISTRATION"]  # one statement per database and FILES_BATCH tables
+    assert sum(len(p[1]) for p in reg) == a.FILES_MAX and "COPY" not in [p[0] for p in plan]
+    assert all(isinstance(p[1], tuple) and len(p[1]) <= a.FILES_BATCH and len({o.split(".")[0] for o in p[1]}) == 1
+               and p[2].count("EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY") == len(p[1]) for p in reg)
+    assert len(reg) == 2 * -(-a.FILES_MAX // 2 // a.FILES_BATCH), len(reg)
+    assert plan[-1] == ("DIRECTORY", "D.S.ST", a.directory_sql("D.S.ST", str(first)))  # one object: no UNION ALL
+    assert why.startswith("not read; 1 registration reads past FILES_MAX") and since["COPY"] == first
+    # an external table not refreshed in the window (or never: NULL) has no registrations to read
+    _, since, plan, why = a.files_plan([("D.S.OLD", "2025-01-01 00:00:00"), ("D.S.NEW", t), ("D.S.NONE", None)], [],
+                                       {"REGISTRATION": (a.day("2026-10-01"), a.day("2026-11-01"))}, a.day("2026-11-03"), "2025-11-03", "x")
+    assert [p[1] for p in plan] == ["D.S.NEW"] and "2 external tables not refreshed since 2026-10-31: no registration read" in why, (plan, why)
+    # a failed batch is read again table by table: only the unreadable one fails
+    seen = []
+
+    def run(qs):
+        seen.append(len(qs))
+        return [ValueError("no") if "D.S.BAD" in q else [] for q in qs]
+    _, since, plan, _ = a.files_plan([("D.S.A", t), ("D.S.BAD", t), ("D.S.C", t)], [], {}, a.day("2026-11-03"), None, "x")
+    assert [p[1] for p in plan] == [("D.S.A", "D.S.BAD", "D.S.C")]
+    plan, got = a.files_read(plan, since, run)
+    assert seen == [1, 3] and [p[1] for p in plan] == ["D.S.A", "D.S.BAD", "D.S.C"] and [type(r) for r in got] == [list, ValueError, list]
+    _, why, failed = a.files_note(plan, got, str)
+    assert failed["REGISTRATION"] == {"D.S.BAD"} and "REGISTRATION D.S.BAD: no" in why, (failed, why)
+    assert a.files_note([("DIRECTORY", ("D.S.X", "D.S.Y"), "")], [ValueError("e")], str)[2]["DIRECTORY"] == {"D.S.X", "D.S.Y"}
+    sql = a.activity_sql("2026-01-01", True, None, False)
+    assert "TASK_HISTORY" not in sql and "ROOT_QUERY_ID" in sql and "'FILE'" in sql and "LAST_SESSION_ID" in sql
+    assert "SELECT QUERY_TEXT" not in sql and "REGEXP_SUBSTR(QUERY_TEXT, 'call[[:space:]]+([^([:space:]]+)', 1, 1, 'ie', 1)" in sql
 
 
 def test_live_lineage_kept():
@@ -1973,15 +2079,15 @@ def test_group_graph():
     assert set(next(g for g in a.group_objects(a.grants("ANALYST_01", True), "database")
                     if g["group"] == "SALES")["holders"]) == holders  # every holder, not one per row
     g = a.graph_input("SVC_DEPLOY", max_objects=40)
-    assert g["level"] == "object" and g["header"] == "39 objects" and g["kinds"] == {a.BUILTIN_NODE: "fold"}
+    assert g["level"] == "object" and g["header"] == "40 objects" and g["kinds"] == {a.BUILTIN_NODE: "fold"}
     g = a.graph_input("SVC_DEPLOY", max_objects=20)  # over the cap: grouped by schema (17 groups, under 20)
-    assert g["header"] == "39 objects, grouped by schema" and g["lanes"][-1][0] == "Schemas"
+    assert g["header"] == "40 objects, grouped by schema" and g["lanes"][-1][0] == "Schemas"
     assert g["kinds"]["SALES.PIPELINE"] == "schema" and "SALES" not in g["kinds"] and "WH_SALES_XS" not in g["kinds"]
     assert (T + "SALES_PIPELINE_OWNER", "SALES.PIPELINE", "own", "OWNERSHIP", 11) in g["edges"]
     assert g["info"]["SALES.PIPELINE"]["count"] == 11 and "count" not in g["info"].get("SALES", {})
     g = a.graph_input("SVC_DEPLOY")  # over a lane's 12, and 17 schema groups: grouped by database
-    assert g["header"] == "39 objects, grouped by database" and g["kinds"]["SALES"] == "database"
-    assert g["info"]["SALES"]["count"] == 23 and g["info"]["SALES"]["noun"] == "objects"
+    assert g["header"] == "40 objects, grouped by database" and g["kinds"]["SALES"] == "database"
+    assert g["info"]["SALES"]["count"] == 24 and g["info"]["SALES"]["noun"] == "objects"
     d = a.graph_input("SVC_DEPLOY", "SALES")  # a database: its schemas, its own grants as objects
     assert d["level"] == "schema" and "SALES" in d["lanes"][-1][1] and "SALES" not in d["kinds"]
     g = a.graph_input("SVC_DEPLOY", "SALES.PIPELINE", max_objects=3)
@@ -2756,7 +2862,7 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
     for part in (a.use_sql("2026-05-04"), a.activity_sql("2026-09-04", False)):
         assert part.replace(f"FROM {a.AU}.ACCESS_HISTORY WHERE", "FROM A0 WHERE") in h
     assert h.count(f"{a.AU}.ACCESS_HISTORY") == 1 and h.count("FROM A0 WHERE") == 2
-    use, act = dict(zip(a.USE_COLS, "UOWAQL")), dict(zip(a.ACT_COLS, "DURCOAYQLHPS"))
+    use, act = dict(zip(a.USE_COLS, "UOWAQL")), dict(zip(a.ACT_COLS, "DURCOAYQLHPSWIJXNMBKTZ"))
     assert a.history_rows([dict(dict.fromkeys(a.ACT_COLS), **use, PART="USE"),
                            dict(dict.fromkeys(a.USE_COLS), **act, PART="ACT")]) == ([use], [act])
     sql = a.activity_sql("2026-01-01")

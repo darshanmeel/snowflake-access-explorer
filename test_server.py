@@ -220,7 +220,7 @@ def test_paged():
     assert "SALES.CORE.TBL_CUSTOMER.EMAIL" in [i["id"] for i in found] and all("email" in i["id"].lower() for i in found)
     assert "ACCESS_HISTORY" in two["log_sql"] and "('SALES.CORE.TBL_CUSTOMER')" in two["log_sql"]  # the query log text
     fold = js("/api/collineage?names=SALES.PIPELINE.STG_LANDING,SALES.MART.VW_CUSTOMER")  # 4 steps: folded by default; the joined lookup upstream, not between
-    assert fold["between"] == dict(n=3, shown=False)  # the 3 objects linking the picks, in one box
+    assert fold["between"] == dict(n=4, shown=False)  # the 4 objects linking the picks (the pipe too), in one box
     assert [x["label"] for x in fold["graph"]["lanes"] if not x["label"].endswith(("before", "after"))] == ["Picked", "Between +2", "Picked"]
     assert fold["relations"] == [dict(src="SALES.PIPELINE.STG_LANDING", dst="SALES.MART.VW_CUSTOMER", steps=4)]
     two = "SALES.CORE.TBL_CUSTOMER.EMAIL,SALES.CORE.TBL_CUSTOMER.PHONE"
@@ -261,6 +261,71 @@ def test_role():
     assert js(f"/api/role?name={dr}")["role"]["kind"] == "database_role"
     get("/api/role?name=NOPE", 404)
     graph_ok(js("/api/graph?of=role-tab&name=F_ENGINEER&tab=all"))
+
+
+def test_files_runs():  # stage and pipe links, Files with their usual pattern, active in 6 months, who ran the writes
+    stg, ext, pipe, raw = ("SALES.PIPELINE.STG_LANDING", "SALES.RAW.EXT_ORDER_FILES", "SALES.PIPELINE.PIPE_ORDER_RAW",
+                           "SALES.RAW.TBL_ORDER_RAW")
+    proc, tsk, order = "SALES.CORE.SP_LOAD_CUSTOMER", "SALES.PIPELINE.TSK_LOAD_CUSTOMER", "SALES.CLEAN.TBL_ORDER"
+    w = js(f"/api/who?name={stg}", ["active", "files", "links", "runs", "changed_by"])
+    assert w["active"]["state"] == "active" and {(x["target"], x["how"]) for x in w["links"]} == {
+        (ext, "STAGE_LOCATION"), (pipe, "PIPE_SOURCE")} and w["runs"] is None
+    f = w["files"]  # its files: written (DIRECTORY), loaded (COPY), each with a learned pattern and a day strip
+    assert {p["label"] for p in f["patterns"]} == {"files written", "files loaded"} and f["pill"]["state"] == "bad"
+    pat = {p["label"]: p for p in f["patterns"]}
+    assert pat["files written"]["cadence"] == "daily" and pat["files written"]["first_hour"] == 22
+    assert {x["kind"] for x in pat["files written"]["flags"]} == {"missed", "late"}  # 5 days back none, 4 back at 01:00
+    assert "failures started 2 days" in pat["files loaded"]["text"] and len(pat["files loaded"]["strip"]) == a.ACTIVITY_DAYS - 1
+    assert any(r["danger"] and r["action"] == "LOAD_FAILED" for r in f["rows"]) and f["totals"] and f["days"] == a.FILES_DAYS
+    g = w["lineage"]["graph"]  # the stage links drawn as defined lines with their own words; boxes carry pills
+    hop = {(e["source"], e["target"]): e for e in g["edges"]}
+    assert hop[(stg, ext)]["link"] == "STAGE_LOCATION" and hop[(stg, ext)]["privs"] == ["defined"]
+    assert hop[(stg, ext)]["tip"].startswith(f"{ext} reads the files on stage") and hop[(pipe, raw)]["link"] == "PIPE_TARGET"
+    assert hop[(raw, order)]["runs"][0].startswith(f"via procedure {proc}: ") and hop[(raw, order)]["via"][0]["rows"]
+    node = {n["id"]: n for n in g["nodes"]}
+    assert node[ext]["active"]["text"] == "not read in 6 months" and node[ext]["pattern"]["state"] == "warn"
+    assert node[stg]["active"]["text"].startswith("active - last read ")
+    tl = js(f"/api/collineage?names={order}&tables=1&runs=1&act=inactive", ["runs", "act", "objects", "graph"])
+    assert tl["runs"] and tl["act"] == "inactive" and pipe in {r["object"] for r in tl["objects"]}
+    assert all(r["active"]["state"] == "inactive" for r in tl["objects"])
+    boxes = {n["id"]: n for n in tl["graph"]["nodes"] if n.get("run")}  # procedures and tasks as boxes between
+    assert set(boxes) == {proc, tsk} and "Run by" in [x["label"] for x in tl["graph"]["lanes"]]
+    ids = {(e["source"], e["target"]) for e in tl["graph"]["edges"]}
+    assert {(raw, proc), (proc, order)} <= ids and (raw, order) not in ids
+    assert node[stg]["id"] and any(n["off"] for n in tl["graph"]["nodes"]) and not any(
+        n["off"] for n in tl["graph"]["nodes"] if n["id"] == order)
+    graph_ok(tl["graph"])
+    plain = js(f"/api/collineage?names={order}&tables=1")  # no switch: the copy line itself, every object listed
+    assert not plain["runs"] and (raw, order) in {(e["source"], e["target"]) for e in plain["graph"]["edges"]}
+    assert {"active", "pattern", "link", "runs"} <= set(plain["objects"][0]) and len(plain["objects"]) > len(tl["objects"])
+    act = js(f"/api/activity?name={order}", ["files", "changed_by", "file_cmds", "runs"])
+    cb = {(b["kind"], b["name"]): b for b in act["changed_by"]}
+    sp = cb[("procedure", proc)]  # Changed by: the procedure's statements, usual hours, rows, role, warehouse, caller
+    assert dict(sp["types"]) == {"TRUNCATE_TABLE": sp["queries"] // 2, "INSERT": sp["queries"] // 2} and sp["hours"] == [2, 10, 18]
+    assert sp["rows"]["inserted"] and sp["roles"] == ["F_DEPLOY"] and sp["warehouses"] == ["WH_SALES_XS"] and sp["users"] == ["SVC_DEPLOY"]
+    assert "WHERE session_id = " in sp["session_sql"] and "SELECT start_time, query_type" in sp["session_sql"]
+    assert "query_text" not in sp["session_sql"].replace("REGEXP_SUBSTR(query_text", "")
+    assert act["files"]["patterns"][0]["label"] == "writes" and act["runs"] is None and act["file_cmds"] == []
+    row = next(r for r in act["rows"] if r["run_by"])  # each activity row: warehouse, rows, seconds, who ran it
+    assert row["warehouses"] == ["WH_SALES_XS"] and row["seconds"] > 0 and row["run_by"] == [f"procedure {proc}"]
+    ddl = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["ddl"]
+    assert ddl[0]["ops"] == ["ALTER"]
+    assert ("task", tsk) in {(b["kind"], b["name"]) for b in js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["changed_by"]}
+    sa = js(f"/api/activity?name={stg}")  # file commands on a stage: REMOVE deletes real files
+    assert [(c["command"], c["danger"]) for c in sa["file_cmds"]] == [("REMOVE", True), ("LIST", False)]
+    pr = js(f"/api/who?name={proc}")  # a procedure's page: the tables it reads and writes
+    assert {(r["object"], r["action"]) for r in pr["runs"]} == {(order, "WRITE"), (raw, "READ")}
+    assert {r["object"] for r in js(f"/api/who?name={tsk}")["runs"]} >= {"SALES.CORE.TBL_CUSTOMER", order}
+    assert js(f"/api/activity?name={tsk}")["runs"]
+    for o in (order, ext, stg):  # H: the audit SQL behind An object, read-only, no query text or user names returned
+        qs = js(f"/api/sql?page=object&name={o}")["queries"]
+        sql = qs[0]["sql"]
+        assert qs[0]["title"] == f"Audit timeline of {o}" and "-- 0. What this role can see" in sql and "WITH P AS (" in sql
+        assert "\\" not in sql and "SELECT *" not in sql and "USER_NAME" not in sql and "LAST_QUERY_ID" in sql
+        assert "SELECT Q.QUERY_TEXT" not in sql and "QUERY_TEXT ILIKE" in sql and "EXECUTION_STATUS" in sql
+        assert ("EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY" in sql) == (o == ext) and ("'FILE ' || Q.QUERY_TYPE" in sql) == (o == stg)
+    assert "session_id" in js(f"/api/sql?page=object&name={order}")["queries"][1]["sql"]
+    assert server.object_extra(stg, "mine") == dict(active=None, files=None, links=[], runs=None, changed_by=[])
 
 
 def test_object():
@@ -1413,7 +1478,7 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     assert not js("/api/activity?name=SALES.CORE&as=HR_01")["rows"]  # a schema: only that person's use too
     assert {r["area"] for r in js("/api/meta")["rules"] if 24 <= int(r["num"]) <= 28} == {"Activity"}
     al = js("/api/activity?days=60", ["total", "dims", "n", "cross", "who", "who_total"])  # the whole account
-    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] not in a.HOPS + ("BASE",)]  # copy hops are lineage, BASE rows apart
+    acts = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] not in a.HOPS + ("BASE", "FILE")]  # copy hops are lineage, BASE and FILE rows apart
     base = [x for x in a.source["data"]["ACTIVITY"] if x["ACTION"] == "BASE"]
     assert al["through"]["queries"] == sum(x["QUERIES"] for x in base) and al["through"]["rows"][0]["via"]  # reads through a view, apart
     t = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["through"]
@@ -1440,14 +1505,14 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
 
 def test_objuse():  # Object activity: counts per type and age, the tabs, server paging, filters, CSV, Home's card
     d = js("/api/objuse", ["available", "days", "periods", "tab", "types", "tabs", "patterns", "new", "rows", "total", "notes", "refs"])
-    assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=30, read_only=5, write_only=1, all=50)  # with the learning warehouse
+    assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=31, read_only=5, write_only=1, all=51)  # with the learning warehouse and the external table
     dead = [(x["name"], x["kind"], x["objects"]) for x in d["places"] if x["unused"]]
     assert ("DW", "database", 15) in dead and ("HR.PEOPLE", "schema", 1) in dead and len(d["places"]) > len(dead)
     lasts = [x["last"] for x in d["places"]]  # every place, used ones too: never first, then most days unused
     assert lasts == sorted(lasts, key=lambda v: (v is not None, -(v or 0))) and any(not x["unused"] for x in d["places"])
-    assert d["total"] == 30 - d["rolled"] == 14 and not any(r["object"].startswith(("DW.", "HR.PEOPLE.")) for r in d["rows"])  # rolled up
+    assert d["total"] == 31 - d["rolled"] == 15 and not any(r["object"].startswith(("DW.", "HR.PEOPLE.")) for r in d["rows"])  # rolled up
     d = js("/api/objuse?each=1")  # every unused object, as before the roll-up
-    assert d["total"] == 30 and all(r["bucket"] in ("180", "none") for r in d["rows"]) and d["rows"][0]["days_since"] is None  # never used first
+    assert d["total"] == 31 and all(r["bucket"] in ("180", "none") for r in d["rows"]) and d["rows"][0]["days_since"] is None  # never used first
     assert d["unused_new"] == sum(r["new"] for r in d["rows"]) and all(r["history"] == 180 for r in d["rows"])
     t = {x["type"]: x["buckets"] for x in d["types"]}
     assert t["TABLE"]["180"] == 2 and t["DYNAMIC TABLE"]["90"] == 1 and t["PROCEDURE"]["nodata"] == 3
@@ -1458,10 +1523,10 @@ def test_objuse():  # Object activity: counts per type and age, the tabs, server
     wo = js("/api/objuse?tab=write_only&days=180")["rows"]
     assert {r["object"] for r in wo} == {"SALES.CLEAN.TBL_ORDER", "SALES.PIPELINE.TBL_CUSTOMER_CHANGES"}
     one = js("/api/objuse?tab=all&limit=2&offset=2&sort=object&dir=1")
-    assert one["total"] == 50 and len(one["rows"]) == 2 and one["offset"] == 2
+    assert one["total"] == 51 and len(one["rows"]) == 2 and one["offset"] == 2
     assert [r["object"] for r in one["rows"]] == sorted(r["object"] for r in js("/api/objuse?tab=all&limit=100&sort=object")["rows"])[2:4]
     sc = js("/api/objuse?tab=all&scope=SALES.PIPELINE&type=TABLE&q=changes")
-    assert [r["object"] for r in sc["rows"]] == ["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"] and sc["tabs"]["all"] < 50
+    assert [r["object"] for r in sc["rows"]] == ["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"] and sc["tabs"]["all"] < 51
     assert any(r["new"] for r in js("/api/objuse?tab=all&q=core.tbl_customer")["rows"])
     get("/api/objuse?days=7", 400)
     csv = get("/api/objuse.csv?tab=write_only&days=180").text.splitlines()
@@ -2191,7 +2256,7 @@ def test_risks():  # the risk strip at the top of Access Overview, Role paths, W
     assert t == ["Reads 2 sensitive objects unmasked", t[1], "Disabled, still holds 1 role"] and "1 Critical" in t[1], t
     assert js("/api/access?user=FIN_14")["counts"]["sensitive"] == 2  # the same count as the Access page
     t = ok(js("/api/access?user=SVC_DEPLOY")["risks"])
-    assert t[-1].startswith("Very broad access: reads 20 of the account's 40"), t  # BROAD: 25% and at least 20
+    assert t[-1].startswith("Very broad access: reads 21 of the account's 41"), t  # BROAD: 25% and at least 20
     t = ok(js("/api/access?user=ADMIN_01")["risks"])
     assert t[0] == "Holds 2 admin roles: SECURITYADMIN directly; SYSADMIN via F_SECURITY" and "1 account privilege: MANAGE GRANTS" in t
     assert t[-1].startswith("Secondary roles ALL"), t

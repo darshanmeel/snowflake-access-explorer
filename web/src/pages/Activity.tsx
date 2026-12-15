@@ -11,6 +11,7 @@ import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensit
 import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
+import { FileSections } from "./Files";
 
 const LABEL: Record<ActivityKey, string> = { user: "User", role: "Role", client: "Client", type: "Statement", object: "Table" };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -147,11 +148,11 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   }, [raw, work.tz, from]);
   // each section's SQL with the slider's business time filled in
   const secSql = useMemo(() => Object.fromEntries(Object.entries(raw.section_sql ?? {}).map(([k, v]) => [k, v.replace("SET TZ_HOURS = 0;", `SET TZ_HOURS = ${work.tz};`)])), [raw.section_sql, work.tz]);
-  if (d.what === "warehouse") return <Warehouse d={d} />;
-  if (!d.available || Number.isNaN(Date.parse(d.first ?? ""))) return <Card><EmptyState title="– No table activity" art="wait">{d.reason}</EmptyState></Card>;
-  const rows = d.rows!;
   const open: Open = (k, v) => k === "object" ? c.nav("object", { name: v, show: "activity" })
     : k === "user" ? c.nav("access", { user: v, show: "activity" }) : k === "role" && v !== "–" ? c.nav("access", { role: v, show: "activity" }) : undefined;
+  if (d.what === "warehouse") return <Warehouse d={d} />;
+  if (!d.available || Number.isNaN(Date.parse(d.first ?? ""))) return <div className="ae-log"><Card><EmptyState title="– No table activity" art="wait">{d.reason}</EmptyState></Card><FileSections d={d} open={open} /></div>;
+  const rows = d.rows!;
   if (!raw.rows!.length) return (
     <div className="ae-log">
       {d.what === "app" && d.app && <AppViewers d={d} />}
@@ -163,6 +164,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
           && ` Snowflake records table and view use in ACCESS_HISTORY; a ${d.kind.toLowerCase()} may not show up there. Who can use it is under Who has access.`}</EmptyState></Card>
       {d.through && <ThroughCard t={d.through} what={d.what} open={open} />}
       {d.inferred && <InferredCard x={d.inferred} open={open} />}
+      <FileSections d={d} open={open} />
     </div>
   );
   const objs = d.by!.object.length, total = d.daily!.reduce((a, v) => a + v, 0);
@@ -182,6 +184,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} />}
       <WithWhat d={d} work={work} open={open} />
       <WhoUsed d={d} work={work} open={open} />
+      <FileSections d={d} open={open} />
       {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
       <Fold label={`Business time ${tzl(work)}`} on={work.tz !== 0}>
       <div className="ae-log-bar-top">
@@ -208,7 +211,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       <Sensitive d={d} />
       {(d.what === "object" || d.what === "user" || d.what === "role") && <Paths d={d} />}
       {d.ddl!.length > 0 && (
-        <Sec title="DDL changes" sub="CREATE, ALTER and DROP, newest first." sql="ddl">
+        <Sec title="DDL changes" sub="CREATE, REPLACE, ALTER, REFRESH and DROP, newest first." sql="ddl">
           <Plain d={d} rows={d.ddl!} open={open} />
         </Sec>
       )}
@@ -873,14 +876,17 @@ function WhoUsed({ d, work, open }: { d: ActivityPage; work: Work; open: Open })
   const [more, setMore] = useState(false);
   const rows = d.rows!, perObj = d.what !== "object"; // a table's own tab needs no object column
   const list = useMemo(() => {
-    const m = new Map<string, { user: string; role: string; client: string; object: string; kind: string; types: Map<string, string>; n: Record<"WRITE" | "READ" | "DDL", number>; off: number; days: Set<number>; first: string; last: string }>();
+    const m = new Map<string, { user: string; role: string; client: string; object: string; kind: string; types: Map<string, string>; n: Record<"WRITE" | "READ" | "DDL", number>; ins: number; upd: number; del: number; secs: number; wh: Set<string>; by: Set<string>; off: number; days: Set<number>; first: string; last: string }>();
     rows.forEach((r) => { const k = `${r.user}|${r.role}|${r.client}|${perObj ? r.object : ""}`;
-      const x = m.get(k) ?? { user: r.user, role: r.role, client: r.client, object: perObj ? r.object : "", kind: r.kind, types: new Map(), n: { WRITE: 0, READ: 0, DDL: 0 }, off: 0, days: new Set<number>(), first: r.first_day, last: "" };
+      const x = m.get(k) ?? { user: r.user, role: r.role, client: r.client, object: perObj ? r.object : "", kind: r.kind, types: new Map(), n: { WRITE: 0, READ: 0, DDL: 0 }, ins: 0, upd: 0, del: 0, secs: 0, wh: new Set<string>(), by: new Set<string>(), off: 0, days: new Set<number>(), first: r.first_day, last: "" };
       x.types.set(r.type, r.action); x.n[r.action] += r.queries; x.off += offOf(r, work);
+      x.ins += r.rows_inserted ?? 0; x.upd += r.rows_updated ?? 0; x.del += r.rows_deleted ?? 0; x.secs += r.seconds ?? 0;
+      (r.warehouses ?? []).forEach((w) => x.wh.add(w)); (r.run_by ?? []).forEach((b) => x.by.add(b));
       r.daily.forEach((v, i) => { if (v) x.days.add(i); }); x.first = r.first_day < x.first ? r.first_day : x.first; x.last = r.last > x.last ? r.last : x.last; m.set(k, x); });
     return [...m.values()];
   }, [rows, work, perObj]);
   const tot = (x: (typeof list)[number]) => x.n.WRITE + x.n.READ + x.n.DDL;
+  const changed = list.some((x) => x.ins + x.upd + x.del > 0);
   const shown = list.filter((x) => who === "all" || x.kind === "person")
     .sort((a, b) => sort === "volume" ? tot(b) - tot(a) : sort === "days" ? b.days.size - a.days.size : b.last.localeCompare(a.last));
   return (
@@ -888,13 +894,14 @@ function WhoUsed({ d, work, open }: { d: ActivityPage; work: Work; open: Open })
       <Fold label="Sort, people only" on={sort !== "volume" || who !== "all"}><div className="ae-row"><span className="ae-muted">Sort</span><Seg label="Sort" value={sort} items={[["volume", "Volume"], ["days", "Active days"], ["last", "Last seen"]]} onPick={setSort} />
         <Seg label="Who" value={who} items={[["all", "Everyone"], ["people", "People only"]]} onPick={setWho} /></div></Fold>
       <table className="ae-log-table ae-log-who">
-        <thead><tr>{d.what !== "user" && <th>User</th>}{perObj && <th>Object</th>}{d.what !== "role" && <th>Role used</th>}<th>Client</th><th className="num">Reads</th><th className="num">Writes</th><th className="num">Definition changes</th><th className="num">Outside hours</th><th>Last</th></tr></thead>
+        <thead><tr>{d.what !== "user" && <th>User</th>}{perObj && <th>Object</th>}{d.what !== "role" && <th>Role used</th>}<th>Client</th><th className="num">Reads</th><th className="num">Writes</th>{changed && <th className="num">Rows changed</th>}<th className="num">Definition changes</th><th className="num">Outside hours</th><th>Last</th></tr></thead>
         <tbody>{(more ? shown : shown.slice(0, 15)).map((x) => (
-          <tr key={`${x.user}|${x.role}|${x.client}|${x.object}`} title={[...x.types.keys()].join(", ")}>
+          <tr key={`${x.user}|${x.role}|${x.client}|${x.object}`} title={[[...x.types.keys()].join(", "), x.wh.size ? `warehouse ${[...x.wh].join(", ")}` : "", x.secs ? `${fmt(Math.round(x.secs))} s` : ""].filter(Boolean).join(" · ")}>
             {d.what !== "user" && <td><button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>{x.kind !== "person" && <span className="ae-muted"> {x.kind}</span>}</td>}
             {perObj && <td><button type="button" className="ae-link ae-mono" title={x.object} onClick={() => open("object", x.object)}>{x.object.split(".").slice(-2).join(".")}</button>{d.objects?.[x.object]?.sensitive && <> <span className="ae-tag ae-tag-warn">sensitive</span></>}</td>}
             {d.what !== "role" && <td><span className="ae-mono">{x.role}</span></td>}
-            <td>{x.client}</td><td className="num">{fmt(x.n.READ)}</td><td className="num">{fmt(x.n.WRITE)}</td><td className="num">{fmt(x.n.DDL)}</td>
+            <td>{x.client}{x.by.size > 0 && <span className="ae-muted"> via {[...x.by].join(", ")}</span>}</td><td className="num">{fmt(x.n.READ)}</td><td className="num">{fmt(x.n.WRITE)}</td>
+            {changed && <td className="num" title={`${fmt(x.ins)} inserted · ${fmt(x.upd)} updated · ${fmt(x.del)} deleted`}>{fmt(x.ins + x.upd)}{x.del > 0 && <b className="ae-bad"> −{fmt(x.del)}</b>}</td>}<td className="num">{fmt(x.n.DDL)}</td>
             <td className="num">{x.off ? <b className="ae-bad">{fmt(x.off)}</b> : 0}</td><td className="ae-muted">{x.last.slice(5, 16)}</td>
           </tr>
         ))}</tbody>
@@ -958,6 +965,9 @@ function Plain({ d, rows, open }: { d: ActivityPage; rows: ActivityRow[]; open: 
     <DataTable rows={rows} csv={`${d.name}_ddl.csv`} sort={{ key: "last", dir: -1 }} filter={false} columns={[
       ...cols.map((k) => col<ActivityRow>(k, LABEL[k], (r) => r[k], k === "user" || k === "role" || k === "object"
         ? { render: (r) => <button type="button" className="ae-link ae-mono" onClick={() => open(k, r[k])}>{r[k]}</button> } : {})),
+      ...(rows.some((r) => r.ops?.length) ? [col<ActivityRow>("ops", "Operation", (r) => (r.ops ?? []).join(", "), { wrap: "nowrap" })] : []),
+      ...(rows.some((r) => r.warehouses?.length) ? [col<ActivityRow>("wh", "Warehouse", (r) => (r.warehouses ?? []).join(", "), { wrap: "nowrap" })] : []),
+      ...(rows.some((r) => r.run_by?.length) ? [col<ActivityRow>("run_by", "Run by", (r) => (r.run_by ?? []).join(", "), { wrap: "wrap" })] : []),
       col<ActivityRow>("queries", "Queries", (r) => r.queries, { num: true }),
       col<ActivityRow>("last", "Last", (r) => r.last),
     ]} />

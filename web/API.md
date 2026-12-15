@@ -562,7 +562,7 @@ groupGrantees`), most users first; a group lists its first 100 users (`count` al
 ```
 `GET /api/grantees.csv` with the same params: every row of the tab.
 
-### GET /api/who?view=&name=|preset=admin&kinds=
+### GET /api/who?view=&name=|preset=admin&kinds=&act=&runs=
 
 Screen 2 (page key `object`): who has access to one object, or with `preset=admin` who holds an admin role.
 `access.who_has` / `admin_access` / `same_paths` / `column_view`. `risks`: the object's risk strip
@@ -582,8 +582,28 @@ Screen 2 (page key `object`): who has access to one object, or with `preset=admi
              // used_anyway): used it in the window, no grant reaches them; first 200, never in people, counts or the CSV;
              // SYSTEM left out; null for the admin preset, in mine, or when the activity is not read
   builtin,   // a.builtin_on: {grants, roles[]} left out on the object or its database and schema; null when none
-  default_user, refs, kinds }   // kinds: the access kinds asked for, in order (read, dml, ddl, execute), [] = all
+  default_user, refs, kinds,    // kinds: the access kinds asked for, in order (read, dml, ddl, execute), [] = all
+  active, files, links, runs, changed_by }   // see below
 ```
+
+Files, patterns and runs (shared data only; `server.object_extra`, `server.files_card`):
+```
+active: { state: "active"|"inactive"|"unknown", last, text } | null,   // a.active: read in the last USE_DAYS (180) days
+files: { rows: [{ day, object, kind, source: REGISTRATION|COPY|DIRECTORY|PIPE, action, target, via, files, bytes, rows,
+                  last, hours: {UTC hour: files}, danger }],              // a.files_of, newest first, up to MAX_ACTIVITY of total
+         total, days (FILES_DAYS), note, source,
+         patterns: [{ label, unit, cadence: hourly|daily|weekdays|irregular, hours[], first_hour, per_day, rows, days,
+                      flags: [{ kind, n, text }], strip: [{ day, state: ok|off|missed|late|shifted|volume|failed, n, bad,
+                      rows, first }], state: ok|warn|bad, text }],         // a.file_patterns: a page signal, never a rule
+         pill: { state, text, label } | null,                            // a.pattern_pill: the worst pattern
+         totals: [{ source, action, target, via, files, bytes, rows, days, last, danger }] } | null,
+links: [{ source, target, how: STAGE_LOCATION|PIPE_SOURCE|PIPE_TARGET, text }],   // its stage and pipe links
+runs: [{ object, action, types[], queries, days, last }] | null,          // a procedure or task: a.run_objects
+changed_by: ChangedBy[]                                                   // a.changed_by, as on /api/activity
+```
+`act=active|inactive` and `runs=1` shape `lineage` as on /api/collineage. The page shows `active` and `files.pill` as tags
+(the pill opens Activity), the links under Lineage, and an **Audit SQL** button (tables, external tables, stages) that
+opens the page SQL at `a.audit_sql`'s timeline.
 `kinds=read,dml,ddl,execute` keeps the people, roles and groups with a privilege of a picked kind (`a.kinds_of`, `a.access_kind`; empty = all).
 The page names a picked group row ("N people via ...") member by member, and labels a group "via first role → holder role".
 `app` is set for a Streamlit app (else null), from `a.app_exposure`: `{owner: [roles holding OWNERSHIP], sensitive: {object: [sensitive
@@ -1089,6 +1109,18 @@ shows all users. `kinds=read,dml,ddl,execute` keeps only rows of those access ki
 activity: no Enterprise edition, a snapshot made before the table existed, or My access (it reads no ACCESS_HISTORY).
 `note` says when only part of it was read.
 
+An object's page also gets (shared data; `[]` / null otherwise): `files` (as on /api/who), `changed_by` (`a.changed_by`:
+per procedure, task or direct writer `{ kind, name, task, types: [[statement, queries]], ops: [[DDL operation, queries]],
+hours (usual UTC hours), queries, days, per_day, last, rows: {inserted, updated, deleted}, seconds, roles[], warehouses[],
+users[] (who called it), session (the newest LAST_SESSION_ID), session_sql }`, from OBJECTS_MODIFIED and DDL rows, never
+from query text; `session_sql` is the read-only QUERY_HISTORY query for that session, which the page offers to copy and
+the app never runs), `file_cmds` (a stage, `a.file_commands`: `[{ command: LIST|REMOVE|PUT|GET|UNLOAD, queries, days,
+last, users[], roles[], daily[], danger }]`, REMOVE is `danger`) and `runs` (a procedure or task: `a.run_objects`).
+Each row (and DDL row) also carries `ops`, `warehouses`, `run_by` (`"procedure X"`, `"task T"`; empty for direct),
+`rows_inserted`, `rows_updated`, `rows_deleted`, `seconds`. The tab shows Changed by, Files (a day strip per pattern,
+totals, day by day folded), File commands and What it reads and writes after Who did what; the DDL list adds Operation,
+Warehouse and Run by.
+
 ```json
 {"view": "shared", "what": "object", "name": "SALES.CORE.TBL_CUSTOMER", "user": null, "days": 60,
  "kind": "TABLE", "available": true, "reason": null, "note": null, "first": "2026-09-04", "last": "2026-11-02",
@@ -1163,7 +1195,7 @@ user: null, available, reason, warehouse: {used: [{user, queries, last}], unused
 did not]}, source}`. It comes from the query-history read (`USAGE` rows; `source` is its state, `demo values` for fake
 data); `available` is false when that source is `UNAVAILABLE`, with `reason`.
 
-### GET /api/collineage?view=&names=&cols=&tables=1&between=0|1
+### GET /api/collineage?view=&names=&cols=&tables=1&between=0|1&act=active|inactive&runs=1
 
 Table lineage (page key `tablelineage`, sends `tables=1`: no columns read) and Column lineage (page key `collineage`).
 `names`: up to 5 tables, views, streams or stages (comma list; `name=` too); `cols`: up to 10 ticked
@@ -1178,10 +1210,18 @@ folded at 3 steps or more. Shared data only: in mine `reason` says so and nothin
   graph: Graph | null, whole?: Graph,                                    // whole: every table in the lineage, with the column dots
   graphs: [{ name, graph }], common[], apart,                            // picks not on each other's chain: a graph each
   relations: [{ src, dst, steps }], between: { n, shown } | null,
-  objects: [{ object, type, way, steps, pick, how: "defined"|"copied"|"joined", path[], fresh, last, freq, loop }],
+  objects: [{ object, type, way, steps, pick, how: "defined"|"copied"|"joined", path[], fresh, last, freq, loop,
+               active, pattern, link, runs[] }],                         // read in 6 months, files pill, stage/pipe link, run by
   loops: [{ src, dst, how, last, path[] }],                              // lines that close a cycle; path = the whole loop
-  check_sql, log_sql }                                                   // GET_LINEAGE and query-log text, never run
+  check_sql, log_sql, act, runs }                                        // GET_LINEAGE and query-log text, never run
 ```
+
+Every lineage box carries `active` and `pattern` (`server.lin_extra`), every line `link` (a stage or pipe link, drawn as
+defined with its own words), `via` (`a.via_of`: who ran the copies) and `runs` (`"via procedure X: n runs/day, last ...,
+rows"`, drawn as a label on the line). `act=active|inactive` (Read in 6 months) marks the boxes that do not match `off`
+(drawn faded, kept so chains stay whole) and keeps only matching `objects`; `runs=1` (Show procedures and tasks as boxes,
+`server.with_runs`) draws each copy a procedure or task ran as source -> its box (`run: true`) -> target in a "Run by"
+lane. The same two params work on /api/who's `lineage`.
 
 `objects`: each object once, at its fewest steps from a pick, up to `LINEAGE_MAX` each way per pick (as the graph).
 A graph node in the lineage of 2 or more picks on the same side carries `shared` (that count); upstream of one pick and

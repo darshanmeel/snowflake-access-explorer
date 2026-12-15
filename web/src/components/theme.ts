@@ -32,10 +32,12 @@ export type Tokens = typeof TOKENS.light;
 export const OTYPE: Record<ThemeName, Record<string, [string, string, string]>> = {
   light: { TABLE: ["#E3EEFA", "#2F67A8", "#0B2747"], VIEW: ["#E7F4EA", "#2F7D46", "#123B20"], "MATERIALIZED VIEW": ["#E7F4EA", "#2F7D46", "#123B20"],
     "DYNAMIC TABLE": ["#FBF6DC", "#8F7A12", "#3F3606"], "EXTERNAL TABLE": ["#FBEAF1", "#A3416B", "#4A1730"],
-    STAGE: ["#F1ECFA", "#6B4FA3", "#2A1D45"], STREAM: ["#E3F6F4", "#1F7A70", "#0D3A35"] },
+    STAGE: ["#F1ECFA", "#6B4FA3", "#2A1D45"], STREAM: ["#E3F6F4", "#1F7A70", "#0D3A35"],
+    PIPE: ["#E6F3F8", "#2C7D99", "#0E3644"], PROCEDURE: ["#FCEFE2", "#A65A1B", "#4A2508"], TASK: ["#F3EEE8", "#7A5A3A", "#36261A"] },
   dark: { TABLE: ["#13263D", "#6FA2DE", "#DCEAF9"], VIEW: ["#16301E", "#5FB079", "#DDF2E3"], "MATERIALIZED VIEW": ["#16301E", "#5FB079", "#DDF2E3"],
     "DYNAMIC TABLE": ["#2B2A14", "#C9B54A", "#F3EBC2"], "EXTERNAL TABLE": ["#3A1B2A", "#D7779F", "#F6D0E0"],
-    STAGE: ["#261D3A", "#9F85D6", "#E7DEF7"], STREAM: ["#11302D", "#4FB8AC", "#D6F2EE"] },
+    STAGE: ["#261D3A", "#9F85D6", "#E7DEF7"], STREAM: ["#11302D", "#4FB8AC", "#D6F2EE"],
+    PIPE: ["#0F2A35", "#5DB3CF", "#D3EEF7"], PROCEDURE: ["#33210F", "#E0965A", "#F7DFC9"], TASK: ["#2C241B", "#C2A07C", "#F0E2D2"] },
 };
 
 /** Style of a node kind; combined boxes borrow the style of what they hold. */
