@@ -22,6 +22,8 @@ import { runWords } from "../components/Graph";
 const STATES: [WhoState, string][] = [["active", "Active"], ["dormant", "Dormant"], ["disabled", "Disabled"], ["service", "Service"]];
 const STATUS: Record<string, string> = { active: "Active", dormant: "Dormant", never: "Never logged in", disabled: "Disabled" };
 const ini = (n: string) => { const w = n.match(/[A-Z]+|[0-9]+/g) ?? [n]; return w[0][0] + (w[1] ? (/\d/.test(w[1]) ? w[1].slice(-1) : w[1][0]) : ""); };
+// the header band says which part of the object is open
+const HEAD: Record<string, string> = { columns: "Columns of", lineage: "Lineage of", activity: "Activity on", history: "Changes to" };
 const tagWord = (t: string) => (t.includes("SEMANTIC_CATEGORY") ? "" : t.split("=").pop());
 const off = (x: WhoPerson) => x.status !== "active";
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -41,7 +43,7 @@ export function ObjectPageView() {
     <>
       <div className="ae-headrow">
         <div className="ae-h1 ae-h1-pick">
-          {admin ? "Who holds an admin role" : <>Who has access to
+          {admin ? "Who holds an admin role" : <>{HEAD[c.params.show ?? ""] ?? "Who has access to"}
             <Pick label="Object" value={id} width={360} what="objects" params={{ type }}
               onPick={(v) => c.nav("object", { name: v, ...(type && { type }), ...(c.params.builtin && { builtin: c.params.builtin }), ...(c.params.as && { as: c.params.as }), ...(c.params.show && { show: c.params.show }) })} />
             {s.data?.object.type && <span className="ae-otag" title="Type of the picked object">{s.data.object.type.toLowerCase()}</span>}
