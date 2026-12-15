@@ -175,7 +175,7 @@ def read_shared(key=KEY):
     if DIRECT:
         old = cache.old(key, KEY)  # kept with the parts: a resumed load asks for the same activity days
         d = with_query(lambda q: a.live(q, old.get("ACTIVITY"), old.get("OBJECT_USE"), old.get("LINEAGE"), old.get("AT"),
-                                         old.get("FROM"), old.get("FILES")), key)
+                                         old.get("FROM"), old.get("FILES"), old.get("LINKS")), key)
     else:  # the same run: one small query; with parts each table is a part of its own, read once
         d = with_query(lambda q: a.snapshot(q, WHERE, old=cache.last(KEY)), key)
     d["_read"] = time.time()  # a new build key (and rule check) even when the run is the same: a failed table read again
@@ -3256,13 +3256,17 @@ RUNNERS = ("PROCEDURE", "TASK")
 def object_extra(o, view):
     """The object page's file and run signals (shared data only): active (a.active), files (files_card: a stage,
     external table, pipe or loaded table), links (its stage and pipe links: stage -> external table, stage -> pipe ->
-    table), runs (a procedure or task: the tables it reads and writes, a.run_objects), changed_by (who writes it)."""
+    table), runs (a procedure or task: the tables it reads and writes, a.run_objects), changed_by (who writes it),
+    deep (at: the day of the deep read its stage -> external table links come from; ask: a stage or external table
+    with no deep read yet)."""
     if not o or view != "shared":
-        return dict(active=None, files=None, links=[], runs=None, changed_by=[])
+        return dict(active=None, files=None, links=[], runs=None, changed_by=[], deep=dict(at=None, ask=False))
+    at = (a.run.get("SOURCES") or {}).get("deep_at")
     links = [dict(source=s_, target=d_, how=k, text=a.link_tip(s_, d_)) for (s_, d_), k in sorted(a.file_link.items())
              if o in (s_, d_)]
     return dict(active=a.active(o), files=files_card(o), links=links,
-                runs=a.run_objects(o) if a.kinds.get(o) in RUNNERS else None, changed_by=a.changed_by(o))
+                runs=a.run_objects(o) if a.kinds.get(o) in RUNNERS else None, changed_by=a.changed_by(o),
+                deep=dict(at=at, ask=not at and a.kinds.get(o) in ("STAGE", "EXTERNAL TABLE")))
 
 
 def who_csv(p, view):
@@ -5098,7 +5102,7 @@ def compared(d):
 
 def call_snapshot():
     """CALL SP_ACCESS_SNAPSHOT: the procedure's JSON outcome as a dict; none, NULL or other text: None."""
-    sql = f"CALL {WHERE}.SP_ACCESS_SNAPSHOT('AUTO')"
+    sql = f"CALL {WHERE}.SP_ACCESS_SNAPSHOT('{'DEEP' if a.DEEP else 'AUTO'}')"
     try:
         r = with_query(lambda q: a.say(f"{sql}: runs in Snowflake, its steps show when it ends") or q(sql))
     except Exception as x:

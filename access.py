@@ -123,6 +123,9 @@ LINEAGE_DAYS = int(os.environ.get("LINEAGE_DAYS", "365"))
 FILES_DAYS = int(os.environ.get("FILES_DAYS", "365"))
 FILES_MAX = int(os.environ.get("FILES_MAX", "300"))  # external tables and directory stages read
 FILES_BATCH = 50  # per-object Files reads per statement (UNION ALL, one database)
+# a deep read (run.py --deep; the procedure: P_SOURCE 'DEEP'): SHOW EXTERNAL TABLES / STAGES IN ACCOUNT (minutes on a
+# big account) and the per-object Files reads; other reads keep the last deep read's stage links and rows
+DEEP = os.environ.get("DEEP") == "1"
 QUERY_TAG = os.environ.get("QUERY_TAG", "access-explorer")  # set on the app's own connection; its queries are left out of the activity
 APP_ST = os.environ.get("STREAMLIT_APP", "ST_ACCESS_EXPLORER")  # the app inside Snowflake (sql/4_streamlit.sql): its queries carry this StreamlitName
 STATEMENT_TIMEOUT = int(os.environ.get("STATEMENT_TIMEOUT", "300"))  # seconds per statement the app runs, 0 = Snowflake's own
@@ -1463,13 +1466,14 @@ def schema_list(many, dbl, au, text):
         why.append(f"{what}: {text(got[0])}")
     return "UNAVAILABLE", {}, "; ".join(why)
 
-def live(query, old=None, old_use=None, old_lin=None, old_at=None, old_from=None, old_files=None):
+def live(query, old=None, old_use=None, old_lin=None, old_at=None, old_from=None, old_files=None, old_links=None):
     """The whole account, read now with the caller's role, kept in memory: what SP_ACCESS_SNAPSHOT('AUTO') writes to the
-    tables, for accounts where procedures can't be created. ACCOUNT_USAGE where readable, else INFORMATION_SCHEMA, else SHOW
-    (keep in step with sql/1_setup.sql). Writes nothing. query(sql) -> list of dicts; same dict as snapshot().
-    old / old_use / old_lin: ACTIVITY / OBJECT_USE / LINEAGE rows of an earlier read finished at old_at, so only the
-    days / weeks they lack are read; old_from: that read's SOURCES, whose <step>_from says the first day each step
-    covered (head_end), recorded again for this read; old_files: its FILES rows, the same per SOURCE (files_plan)."""
+    tables ('DEEP' with DEEP), for accounts where procedures can't be created. ACCOUNT_USAGE where readable, else
+    INFORMATION_SCHEMA, else SHOW (keep in step with sql/1_setup.sql). Writes nothing. query(sql) -> list of dicts; same
+    dict as snapshot(). old / old_use / old_lin: ACTIVITY / OBJECT_USE / LINEAGE rows of an earlier read finished at
+    old_at, so only the days / weeks they lack are read; old_from: that read's SOURCES, whose <step>_from says the first
+    day each step covered (head_end), recorded again for this read; old_files: its FILES rows, the same per SOURCE
+    (files_plan); old_links: its DEPENDENCY rows, whose stage -> external table links a read that is not deep keeps."""
     def rows(sql):  # lower-case keys: SHOW columns are lower case, views upper case
         return [{k.lower(): v for k, v in r.items()} for r in query(sql)]
 
@@ -1935,20 +1939,31 @@ def live(query, old=None, old_use=None, old_lin=None, old_at=None, old_from=None
     except Exception as e:
         d["COLUMN"] = []
         note("columns", "UNAVAILABLE", line(e))
-    # stage -> external table and stage -> pipe -> table links (SHOW), and the files per object and day: each read may
-    # fail alone, with a note (as SP_ACCESS_SNAPSHOT's files())
-    links, ext, stages, how, why = file_links(many(FILE_SHOWS, "SHOW EXTERNAL TABLES / STAGES / PIPES"), line)
+    # stage -> pipe -> table links and stage URLs (ACCOUNT_USAGE), stage -> external table and directory tables (a deep
+    # read only), and the files per object and day: each read may fail alone, with a note (as SP_ACCESS_SNAPSHOT's files())
+    fau = src.get("grants") == "ACCOUNT_USAGE"
+    got = many(FILE_READS, "ACCOUNT_USAGE.PIPES / STAGES") if fau else [None, None]
+    t = time.monotonic()
+    got += many(DEEP_SHOWS, "SHOW EXTERNAL TABLES / STAGES (deep read)") if DEEP else []
+    links, ext, stages, how, why = file_links(got, line)
+    links, why, deep_at = deep_links(links, old_links or [], DEEP and not isinstance(got[2], Exception),
+                                     day(now).isoformat(), (old_from or {}).get("deep_at"), time.monotonic() - t,
+                                     ([] if fau else ["ACCOUNT_USAGE not read"]) + ([why] if why else []))
     d["DEPENDENCY"] += links
     note("stage_links", how, why)
+    if deep_at:
+        src["deep_at"] = deep_at
     had = {}  # the earlier read's first and last day per SOURCE
     for x in old_files or []:
         if dated(x.get("DAY")):
             lo, hi = had.get(x.get("SOURCE"), (day(x["DAY"]),) * 2)
             had[x.get("SOURCE")] = (min(lo, day(x["DAY"])), max(hi, day(x["DAY"])))
     ffirst, fsince, plan, why = files_plan(ext, stages, had, day(now), frm.get("files_from"),
-                                          True if src.get("grants") == "ACCOUNT_USAGE" else "ACCOUNT_USAGE not read")
+                                          True if fau else "ACCOUNT_USAGE not read")
+    t = time.monotonic()
     plan, got = files_read(plan, fsince, lambda qs: many(qs, "Files"))
     how, why, failed = files_note(plan, got, line, why)
+    why = deep_note(why, DEEP, time.monotonic() - t)
     d["FILES"] = [x for x in old_files or [] if dated(x.get("DAY")) and x.get("SOURCE") in fsince and day(x["DAY"]) >= ffirst
                   and (day(x["DAY"]) < fsince[x["SOURCE"]] or {None, x.get("OBJECT_NAME")} & failed.get(x["SOURCE"], set()))]
     d["FILES"] += hours_of([{k.upper(): v for k, v in x.items()} for r in got if not isinstance(r, Exception) for x in r])
@@ -2051,7 +2066,7 @@ def activity_sql(since, client=True, until=None, tasks=True):
             WHERE QUERY_START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("QUERY_START_TIME")} AND QUERY_ID IS NOT NULL"""
             if tasks else "SELECT NULL AS QUERY_ID, NULL AS TASK")
     # check: the QUERY_TYPE names of the file commands (the docs list none): both spellings are taken
-    files = "'LIST_FILES', 'REMOVE_FILES', 'PUT_FILES', 'GET_FILES', 'UNLOAD', 'LIST', 'REMOVE', 'PUT', 'GET'"
+    files = "'LIST_FILES', 'REMOVE_FILES', 'PUT_FILES', 'GET_FILES', 'UNLOAD'"
     return f"""WITH A AS (
             SELECT QUERY_ID, USER_NAME, QUERY_START_TIME AS T, DIRECT_OBJECTS_ACCESSED, BASE_OBJECTS_ACCESSED, OBJECTS_MODIFIED,
                    OBJECT_MODIFIED_BY_DDL, ROOT_QUERY_ID, CONVERT_TIMEZONE('UTC', QUERY_START_TIME) AS L
@@ -2205,12 +2220,16 @@ def history_rows(rows):
             [{c: x.get(c) for c in ACT_COLS} for x in rows if x.get("PART") == "ACT"])
 
 
-# names cut from SHOW PIPES inside Snowflake (the flow operator ->> reads the SHOW's rows), so the pipe's COPY text
-# never comes back. check: ->> in an owner's-rights procedure. The same text in SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
-PIPES_SQL = """SHOW PIPES IN ACCOUNT ->> SELECT "database_name" AS DB, "schema_name" AS SC, "name" AS NAME,
-    REGEXP_SUBSTR("definition", 'copy[[:space:]]+into[[:space:]]+([^[:space:](]+)', 1, 1, 'ie', 1) AS TARGET,
-    REGEXP_SUBSTR("definition", '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1) AS STAGE FROM $1"""
-FILE_SHOWS = ["SHOW EXTERNAL TABLES IN ACCOUNT", "SHOW STAGES IN ACCOUNT", PIPES_SQL]
+# every read: stage -> pipe -> table from ACCOUNT_USAGE.PIPES, the names cut from the pipe's COPY inside Snowflake (its
+# text never comes back), and the stages' URLs (a load's stage). No SHOW: SHOW ... IN ACCOUNT takes minutes on a big
+# account. The same text in SP_ACCESS_SNAPSHOT (sql/1_setup.sql)
+FILE_READS = [f"""SELECT PIPE_CATALOG AS DB, PIPE_SCHEMA AS SC, PIPE_NAME AS NAME,
+    REGEXP_SUBSTR(DEFINITION, 'copy[[:space:]]+into[[:space:]]+([^[:space:](]+)', 1, 1, 'ie', 1) AS TARGET,
+    REGEXP_SUBSTR(DEFINITION, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1) AS STAGE FROM {AU}.PIPES WHERE DELETED IS NULL""",
+              f"""SELECT STAGE_CATALOG AS DB, STAGE_SCHEMA AS SC, STAGE_NAME AS NAME, STAGE_URL AS URL
+    FROM {AU}.STAGES WHERE DELETED IS NULL"""]
+# a deep read only: the one place an external table's stage and a stage's directory table are listed
+DEEP_SHOWS = ["SHOW EXTERNAL TABLES IN ACCOUNT", "SHOW STAGES IN ACCOUNT"]
 FILE_SOURCES = ("REGISTRATION", "COPY", "DIRECTORY", "PIPE")  # TBL_ACCESS_FILES.SOURCE
 LINK_TYPES = ("STAGE_LOCATION", "PIPE_SOURCE", "PIPE_TARGET")  # DEPENDENCY_TYPE of the links file_links() adds
 
@@ -2230,14 +2249,15 @@ def obj_ref(v, db, sc):
 
 
 def file_links(got, text):
-    """The answers of FILE_SHOWS (rows with lower-case keys, or the exception of a refused SHOW) as (DEPENDENCY rows:
-    stage -> external table (STAGE_LOCATION), stage -> pipe (PIPE_SOURCE) -> table (PIPE_TARGET); the external tables;
-    the external tables as (name, last refreshed or None); the stages as (name, url or None, directory table on);
-    source; note). Each SHOW lists only what the role may see.
+    """The answers of FILE_READS, then of DEEP_SHOWS in a deep read (rows, the exception of a refused read, or None for
+    one not made) as (DEPENDENCY rows: stage -> pipe (PIPE_SOURCE) -> table (PIPE_TARGET), and stage -> external table
+    (STAGE_LOCATION) in a deep read; the external tables (a deep read); the stages as (name, url or None, directory
+    table on (a deep read)); source; note). Each read lists only what the role may see.
     The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
-    bad = [f"{w}: {text(r)}" for w, r in zip(("SHOW EXTERNAL TABLES", "SHOW STAGES", "SHOW PIPES"), got)
-           if isinstance(r, Exception)]
-    ext, stg, pipes = ([] if isinstance(r, Exception) else r for r in got)
+    what = ("ACCOUNT_USAGE.PIPES", "ACCOUNT_USAGE.STAGES", "SHOW EXTERNAL TABLES", "SHOW STAGES")
+    got = (list(got) + [None] * 4)[:4]
+    bad = [f"{w}: {text(r)}" for w, r in zip(what, got) if isinstance(r, Exception)]
+    pipes, stg, ext, shown = ([{k.lower(): v for k, v in x.items()} for x in r] if isinstance(r, list) else [] for r in got)
 
     def link(o, ot, r, rt, how):
         return dict(OBJECT_NAME=o, OBJECT_TYPE=ot, REFERENCED_NAME=r, REFERENCED_TYPE=rt, DEPENDENCY_TYPE=how)
@@ -2246,15 +2266,37 @@ def file_links(got, text):
         return f"{x.get(db)}.{x.get(sc)}.{(x.get('name') or '').replace(chr(34), '')}"
     links, names = [], []
     for x in ext:
-        names.append((full(x), x.get("last_refreshed_on")))
+        names.append(full(x))
         s = obj_ref(x.get("stage"), x.get("database_name"), x.get("schema_name"))
         links += [link(full(x), "EXTERNAL TABLE", s, "STAGE", "STAGE_LOCATION")] if s else []
     for x in pipes:
         s, t = (obj_ref(x.get(k), x.get("db"), x.get("sc")) for k in ("stage", "target"))
         links += [link(full(x, "db", "sc"), "PIPE", s, "STAGE", "PIPE_SOURCE")] if s else []
         links += [link(t, "TABLE", full(x, "db", "sc"), "PIPE", "PIPE_TARGET")] if t else []
-    stages = [(full(x), x.get("url") or None, str(x.get("directory_enabled")).upper() in ("Y", "TRUE")) for x in stg]
-    return links, sorted(names, key=lambda x: x[0]), stages, "UNAVAILABLE" if len(bad) == 3 else "SHOW", "; ".join(bad) or None
+    on = {full(x) for x in shown if str(x.get("directory_enabled")).upper() in ("Y", "TRUE")}
+    stages = [(full(x, "db", "sc"), x.get("url") or None, full(x, "db", "sc") in on) for x in stg]
+    stages += [(n, None, True) for n in sorted(on - {n for n, _, _ in stages})]
+    how = " + ".join(sorted({w.split(".")[0].split(" ")[0] for w, r in zip(what, got) if isinstance(r, list)}))
+    return links, sorted(names), stages, how or "UNAVAILABLE", "; ".join(bad) or None
+
+
+def deep_links(links, old, deep, today, deep_at, secs, why):
+    """(links, note, the day of the last deep read or None) of the stage links: a deep read's (deep: its SHOW EXTERNAL
+    TABLES answered; secs: how long the SHOWs took), else the links read now plus the last deep read's stage ->
+    external table links (old: its DEPENDENCY rows; deep_at: its day), so a read that is not deep keeps them.
+    why: the notes so far. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    if deep:
+        return links, "; ".join(why + [f"deep read: SHOW EXTERNAL TABLES / STAGES took {secs:.0f} s"]), today
+    kept = [x for x in old if x.get("DEPENDENCY_TYPE") == "STAGE_LOCATION"] if deep_at else []
+    say = (f"stage -> external table links from the deep read of {deep_at}" if deep_at else
+           "no deep read yet: external tables are linked to their stage by a deep read (run.py --deep, or P_SOURCE 'DEEP')")
+    return links + kept, "; ".join(why + [say]), deep_at
+
+
+def deep_note(why, deep, secs):
+    """The Files note: why, plus how long a deep read's Files reads took.
+    The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    return "; ".join(([why] if why else []) + ([f"deep read: Files reads took {secs:.0f} s"] if deep else [])) or None
 
 
 def registration_sql(table, since):
@@ -2297,8 +2339,9 @@ def copy_sql(since, until=None, urls=()):
     day, stage, table loaded (TARGET_NAME), pipe (VIA, NULL for a COPY) and ACTION (the STATUS: LOADED, LOAD_FAILED,
     PARTIALLY_LOADED, LOAD_SKIPPED), counted in Snowflake: no file names. The stage of a load: the stage whose URL
     (urls: (stage, url) of the external stages) starts its STAGE_LOCATION, the longest, else the name after @, else the
-    location as it is (check: how STAGE_LOCATION names an internal stage). since: first day read; until: the first day
-    not read (a head read), else up to now. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
+    location as it is. An internal stage's location is an id (stageszz..., userszz...): its loads are filed under the
+    table loaded (KIND internal stage / user stage), the id never comes back. since: first day read; until: the first
+    day not read (a head read), else up to now. The same text is in access.py and SP_ACCESS_SNAPSHOT (sql/1_setup.sql)."""
     end = f" AND LAST_LOAD_TIME < '{until} 00:00:00 +00:00'::TIMESTAMP_TZ" if until else ""
     u = (" UNION ALL ".join(f"SELECT '{sq(n)}' AS STAGE, '{sq(x)}' AS URL" for n, x in urls)
          or "SELECT NULL AS STAGE, NULL AS URL")
@@ -2314,17 +2357,23 @@ def copy_sql(since, until=None, urls=()):
                    SUM(ROW_COUNT) AS R, MAX(T) AS LAST_AT
             FROM C GROUP BY 1, 2, 3, 4, 5, 6),
         M AS (
-            SELECT G.*, COALESCE(U.STAGE, IFF(STARTSWITH(G.LOC, '@'), REPLACE(SPLIT_PART(SUBSTR(G.LOC, 2), '/', 1), '"', ''),
-                                              G.LOC)) AS STAGE
+            SELECT G.*, CASE WHEN U.STAGE IS NOT NULL THEN U.STAGE WHEN STARTSWITH(G.LOC, '@~') OR STARTSWITH(G.LOC, '@%')
+                                  OR NOT (STARTSWITH(G.LOC, '@') OR CONTAINS(G.LOC, '://')) THEN G.TARGET_NAME
+                             WHEN STARTSWITH(G.LOC, '@') THEN REPLACE(SPLIT_PART(SUBSTR(G.LOC, 2), '/', 1), '"', '')
+                             ELSE G.LOC END AS STAGE,
+                   CASE WHEN U.STAGE IS NOT NULL THEN 'stage' WHEN STARTSWITH(G.LOC, '@~') OR STARTSWITH(G.LOC, 'users')
+                        THEN 'user stage' WHEN STARTSWITH(G.LOC, '@%') OR NOT (STARTSWITH(G.LOC, '@') OR CONTAINS(G.LOC, '://'))
+                        THEN 'internal stage' ELSE 'stage' END AS KIND
             FROM G LEFT JOIN U ON STARTSWITH(G.LOC, U.URL)
             QUALIFY ROW_NUMBER() OVER (PARTITION BY G.DAY, G.LOC, G.TARGET_NAME, G.VIA, G.ACTION, G.HR
                                        ORDER BY LENGTH(U.URL) DESC NULLS LAST) = 1),
         S AS (
-            SELECT DAY, STAGE, TARGET_NAME, VIA, ACTION, HR, SUM(N) AS N, SUM(B) AS B, SUM(R) AS R, MAX(LAST_AT) AS LAST_AT
-            FROM M GROUP BY 1, 2, 3, 4, 5, 6)
-        SELECT DAY, STAGE AS OBJECT_NAME, 'stage' AS KIND, 'COPY' AS SOURCE, ACTION, TARGET_NAME, VIA, SUM(N) AS FILES,
+            SELECT DAY, STAGE, KIND, TARGET_NAME, VIA, ACTION, HR, SUM(N) AS N, SUM(B) AS B, SUM(R) AS R,
+                   MAX(LAST_AT) AS LAST_AT
+            FROM M GROUP BY 1, 2, 3, 4, 5, 6, 7)
+        SELECT DAY, STAGE AS OBJECT_NAME, KIND, 'COPY' AS SOURCE, ACTION, TARGET_NAME, VIA, SUM(N) AS FILES,
                SUM(B) AS BYTES, SUM(R) AS ROWS_LOADED, MAX(LAST_AT) AS LAST_AT, OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS
-        FROM S GROUP BY DAY, STAGE, TARGET_NAME, VIA, ACTION"""
+        FROM S GROUP BY DAY, STAGE, KIND, TARGET_NAME, VIA, ACTION"""
 
 
 def pipe_use_sql(since, until=None):
@@ -2350,9 +2399,9 @@ def files_plan(ext, stages, had, today, frm=None, au=True):
     object or None, sql)], note). As the activity read, per SOURCE, so a source that failed reads its own gap: an
     earlier read's rows (had: {SOURCE: (first day, last day)}) are kept up to the day before its last day, which is
     read again, and the head of a widened window (frm, head_end) is read once: by COPY and PIPE (ACCOUNT_USAGE; au:
-    True, else why not) as a read of its own, by the per-object reads (REGISTRATION per external table refreshed in the
-    window (ext: (name, last refreshed); Snowflake keeps 30 days of registrations, a table not refreshed since has
-    none), DIRECTORY per stage with a directory table, FILES_MAX of each) as one read from the window's start, one
+    True, else why not) as a read of its own, by the per-object reads of a deep read (REGISTRATION per external table
+    (ext: their names, a deep read's SHOW EXTERNAL TABLES; Snowflake keeps 30 days of registrations), DIRECTORY per
+    stage with a directory table, FILES_MAX of each; none otherwise: their earlier rows stay) as one read from the window's start, one
     statement per database and FILES_BATCH objects (UNION ALL). today: the current date. The object of a plan row: the
     one read, a tuple for a batch (files_read reads a failed one again object by object), None for a read of the
     whole source, "" for a head read.
@@ -2364,9 +2413,7 @@ def files_plan(ext, stages, had, today, frm=None, au=True):
         heads[s] = head_end(first, since[s], frm, [lo] if lo else [])
         if heads[s] and s in ("REGISTRATION", "DIRECTORY"):
             since[s], heads[s] = first, None
-    fresh = [n for n, t in ext if t and str(t)[:10] >= str(since["REGISTRATION"] - timedelta(days=1))]  # a UTC day's margin
-    why += [f"{len(ext) - len(fresh)} external tables not refreshed since {since['REGISTRATION']}: no registration read"] if len(fresh) < len(ext) else []
-    for s, fn, objs in (("REGISTRATION", registration_sql, fresh), ("DIRECTORY", directory_sql, [n for n, _, on in stages if on])):
+    for s, fn, objs in (("REGISTRATION", registration_sql, ext), ("DIRECTORY", directory_sql, [n for n, _, on in stages if on])):
         by = {}  # one INFORMATION_SCHEMA per database: a batch never spans two
         for o in objs[:FILES_MAX]:
             by.setdefault(o.split(".")[0], []).append(o)
@@ -8240,7 +8287,7 @@ def file_commands(obj):
 
 
 AUDIT_DAYS = 30  # the audit SQL's window
-FILE_TYPES = "'LIST_FILES', 'REMOVE_FILES', 'PUT_FILES', 'GET_FILES', 'UNLOAD', 'LIST', 'REMOVE', 'PUT', 'GET'"
+FILE_TYPES = "'LIST_FILES', 'REMOVE_FILES', 'PUT_FILES', 'GET_FILES', 'UNLOAD'"
 
 
 def audit_sql(obj, days=AUDIT_DAYS):

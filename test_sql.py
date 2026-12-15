@@ -676,11 +676,11 @@ def test_files():
     the reads' text); the stage links from SHOW go to TBL_ACCESS_DEPENDENCY; a read that fails (DuckDB runs none of
     them) keeps the last OK run's rows of its source, so nothing read before is lost, and the note says why."""
     import inspect
-    for f in (a.obj_ref, a.file_links, a.registration_sql, a.directory_sql, a.copy_sql, a.pipe_use_sql, a.files_plan,
-              a.files_read, a.files_note, a.sq):
+    for f in (a.obj_ref, a.file_links, a.deep_links, a.deep_note, a.registration_sql, a.directory_sql, a.copy_sql,
+              a.pipe_use_sql, a.files_plan, a.files_read, a.files_note, a.sq):
         assert inspect.getsource(f) in SETUP, f.__name__
     ns = snapshot_proc()
-    for k in ("PIPES_SQL", "FILE_SHOWS", "FILE_SOURCES", "LINK_TYPES", "FILES_DAYS", "FILES_MAX", "FILES_BATCH"):
+    for k in ("FILE_READS", "DEEP_SHOWS", "FILE_SOURCES", "LINK_TYPES", "FILES_DAYS", "FILES_MAX", "FILES_BATCH"):
         assert ns[k] == getattr(a, k), k
     assert ns["FILES"] in ns["DATA"] and ns["ACT_COLS"] == ", ".join(a.ACT_COLS)
     assert ns["FILES_COLS"] == ", ".join(c.split()[0] for c in a.COLUMNS["FILES"].split(", ")[1:])
@@ -689,14 +689,13 @@ def test_files():
     con.execute("""UPDATE TBL_ACCESS_RUN SET SOURCES = '{"files_from": "2025-11-03"}' WHERE RUN_ID = 'run-2'""")  # no head
     session = fake_session(con)
     show = {"SHOW EXTERNAL TABLES IN ACCOUNT": [dict(database_name="SALES", schema_name="RAW", name="EXT_ORDER_FILES",
-                                                     stage="@SALES.PIPELINE.STG_LANDING/orders/",
-                                                     last_refreshed_on="2026-11-02 08:00:00+00:00"),
+                                                     stage="@SALES.PIPELINE.STG_LANDING/orders/"),
                                                 dict(database_name="SALES", schema_name="RAW", name="EXT_TWO",
-                                                     stage="@SALES.PIPELINE.STG_LANDING/two/",
-                                                     last_refreshed_on="2026-11-02 08:00:00+00:00")],
+                                                     stage="@SALES.PIPELINE.STG_LANDING/two/")],
             "SHOW STAGES IN ACCOUNT": [dict(database_name="SALES", schema_name="PIPELINE", name="STG_LANDING", url="",
                                             directory_enabled="Y")],
-            a.PIPES_SQL: [dict(DB="SALES", SC="PIPELINE", NAME="PIPE_ORDER_RAW", STAGE="stg_landing", TARGET="raw.tbl_order_raw")]}
+            a.FILE_READS[0]: [dict(DB="SALES", SC="PIPELINE", NAME="PIPE_ORDER_RAW", STAGE="stg_landing", TARGET="raw.tbl_order_raw")],
+            a.FILE_READS[1]: [dict(DB="SALES", SC="PIPELINE", NAME="STG_LANDING", URL=None)]}
     duck_sql, sent = session.sql, []
 
     def sql(text, params=None):
@@ -705,8 +704,9 @@ def test_files():
             return SimpleNamespace(collect=lambda **k: [Row(r) for r in show[text]])
         return duck_sql(text.replace("CURRENT_DATE()", "DATE '2026-11-03'"), params)
     session.sql = sql
-    out = ns["files"](session, "run-9", "AUTO")
-    assert out["stage_links"] == ("SHOW", None), out
+    out = ns["files"](session, "run-9", "AUTO", True)  # a deep read
+    assert out["stage_links"][0] == "ACCOUNT_USAGE + SHOW" and out["deep_at"] == str(date.today()), out
+    assert out["stage_links"][1].startswith("deep read: SHOW EXTERNAL TABLES / STAGES took "), out
     got = con.execute("SELECT OBJECT_NAME, REFERENCED_NAME, DEPENDENCY_TYPE FROM TBL_ACCESS_DEPENDENCY WHERE RUN_ID = 'run-9'").fetchall()
     assert sorted(got) == sorted([(x["OBJECT_NAME"], x["REFERENCED_NAME"], x["DEPENDENCY_TYPE"])
                                   for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] in a.LINK_TYPES]
@@ -719,7 +719,20 @@ def test_files():
     assert len(set(reads)) == 6 and all("'2026-10-31 00:00:00 +00:00'" in x for x in reads), len(reads)  # the day before the last
     # the two tables of one database: one UNION ALL read, which failed, then one read each (so one bad table loses only itself)
     assert [x.count("EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY") for x in dict.fromkeys(reads) if "REGISTRATION_HISTORY" in x] == [2, 1, 1]
-    assert ns["files"](session, "run-10", "SHOW")["files"][1].startswith("P_SOURCE = SHOW: ACCOUNT_USAGE not read")
+    assert ns["files"](session, "run-10", "SHOW", False)["files"][1].startswith("P_SOURCE = SHOW: ACCOUNT_USAGE not read")
+    # not deep: no SHOW, no read per external table or stage; the last deep run's stage -> external table links and
+    # REGISTRATION / DIRECTORY rows are kept, and the note names its day
+    con.execute("""UPDATE TBL_ACCESS_RUN SET SOURCES = '{"files_from": "2025-11-03", "deep_at": "2026-11-01"}' WHERE RUN_ID = 'run-2'""")
+    sent.clear()
+    out = ns["files"](session, "run-11", "AUTO", False)
+    assert not [x for x in sent if x.startswith("SHOW") or "REGISTRATION_HISTORY" in x or "DIRECTORY(" in x], sent
+    assert out["deep_at"] == "2026-11-01" and "links from the deep read of 2026-11-01" in out["stage_links"][1], out
+    got = con.execute("SELECT OBJECT_NAME FROM TBL_ACCESS_DEPENDENCY WHERE RUN_ID = 'run-11' AND DEPENDENCY_TYPE = 'STAGE_LOCATION'").fetchall()
+    assert got == [(x["OBJECT_NAME"],) for x in d["DEPENDENCY"] if x["DEPENDENCY_TYPE"] == "STAGE_LOCATION"], got
+    kept = con.execute("SELECT COUNT(*) FROM TBL_ACCESS_FILES WHERE RUN_ID = 'run-11' AND SOURCE IN ('REGISTRATION', 'DIRECTORY')").fetchone()[0]
+    assert kept == sum(x["SOURCE"] in ("REGISTRATION", "DIRECTORY") for x in d["FILES"]), kept
+    con.execute("""UPDATE TBL_ACCESS_RUN SET SOURCES = '{"files_from": "2025-11-03"}' WHERE RUN_ID = 'run-2'""")
+    assert "no deep read yet" in ns["files"](session, "run-12", "AUTO", False)["stage_links"][1]
     # a failed head read keeps the earlier rows as a good one does (all of them would repeat the newer days); a source
     # not read keeps all of its rows (else each run would drop its last day)
     _, why, failed = a.files_note([("COPY", None, ""), ("COPY", "", ""), ("REGISTRATION", "X", "")],

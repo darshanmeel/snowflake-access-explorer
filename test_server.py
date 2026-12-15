@@ -325,7 +325,8 @@ def test_files_runs():  # stage and pipe links, Files with their usual pattern, 
         assert "SELECT Q.QUERY_TEXT" not in sql and "QUERY_TEXT ILIKE" in sql and "EXECUTION_STATUS" in sql
         assert ("EXTERNAL_TABLE_FILE_REGISTRATION_HISTORY" in sql) == (o == ext) and ("'FILE ' || Q.QUERY_TYPE" in sql) == (o == stg)
     assert "session_id" in js(f"/api/sql?page=object&name={order}")["queries"][1]["sql"]
-    assert server.object_extra(stg, "mine") == dict(active=None, files=None, links=[], runs=None, changed_by=[])
+    assert server.object_extra(stg, "mine") == dict(active=None, files=None, links=[], runs=None, changed_by=[],
+                                                    deep=dict(at=None, ask=False))
 
 
 def test_object():

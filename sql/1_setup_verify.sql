@@ -74,15 +74,10 @@ SELECT COUNT(*) AS N FROM SNOWFLAKE.ACCOUNT_USAGE.PIPE_USAGE_HISTORY WHERE START
 -- name: ACCOUNT_USAGE_PIPES (may fail)
 SELECT COUNT(*) AS N FROM SNOWFLAKE.ACCOUNT_USAGE.PIPES WHERE DELETED IS NULL;
 
--- name: SHOW_EXTERNAL_TABLES (may fail)
-SHOW EXTERNAL TABLES IN ACCOUNT;
-
--- name: SHOW_STAGES (may fail)
-SHOW STAGES IN ACCOUNT;
-
--- the pipe's stage and table, cut from its COPY inside Snowflake (flow operator ->>): an error here = no pipe links
--- name: SHOW_PIPES (may fail)
-SHOW PIPES IN ACCOUNT ->> SELECT "database_name", "schema_name", "name" FROM $1;
+-- the stages' URLs (a load's stage); SHOW EXTERNAL TABLES / STAGES run only in a deep read (P_SOURCE 'DEEP'), not here:
+-- on a big account they take minutes
+-- name: ACCOUNT_USAGE_STAGES (may fail)
+SELECT COUNT(*) AS N FROM SNOWFLAKE.ACCOUNT_USAGE.STAGES WHERE DELETED IS NULL;
 
 -- streams (rule 22): SHOW only, the streams the developer role can see
 -- name: SHOW_STREAMS (may fail)

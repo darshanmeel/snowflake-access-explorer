@@ -355,6 +355,7 @@ def old(key, base=None):
     d = last(base or key) or {}
     run = d.get("run") or {}  # FROM: the run's SOURCES, whose <step>_from says the first day each read covered
     keep = {k: d.get(k) for k in ("ACTIVITY", "OBJECT_USE", "LINEAGE", "FILES")} | {"AT": run.get("FINISHED_AT"), "FROM": run.get("SOURCES")}
+    keep["LINKS"] = [x for x in d.get("DEPENDENCY") or [] if x.get("DEPENDENCY_TYPE") == "STAGE_LOCATION"]  # a deep read's
     if not local():
         return keep
     f = parts_dir(key) / "old.pkl"

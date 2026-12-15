@@ -1298,6 +1298,9 @@ export interface WhoPage {
   /** Shared data only (null / [] in My access): read in 6 months, its Files, its stage and pipe links, what a
    * procedure or task runs on, who changes it. */
   active: Active | null; files: FilesCard | null; links: FileLink[]; runs: RunObject[] | null; changed_by: ChangedBy[];
+  /** at: the day of the deep read (SHOW EXTERNAL TABLES) its stage -> external table links come from; ask: a stage or
+   * external table and no deep read yet. */
+  deep: { at: string | null; ask: boolean };
 }
 
 /** One object in a lineage tree: known = in this data; defined = the hop to it is a definition (OBJECT_DEPENDENCIES:

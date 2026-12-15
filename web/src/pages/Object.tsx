@@ -113,7 +113,7 @@ function Who({ d }: { d: WhoPage }) {
         {d.by_role && lvl2([{ key: "sens", label: "Per column" }, { key: "sees", label: "By role" }], "sens")}
       </>}
       {show === "detail" && ln && <ExposedNote ln={ln} />}
-      {show === "lineage" && ln && <LineageTab ln={ln} links={d.links} />}
+      {show === "lineage" && ln && <LineageTab ln={ln} links={d.links} deep={d.deep} />}
       {show === "activity" && <ActivityTab what="object" name={o.id ?? ""} user={c.params.as} />}
       {show === "history" && <ChangeFeed subject={o.id ?? ""} />}
       {(show === "people" || show === "detail") && <Risks list={d.risks} />}
@@ -216,7 +216,7 @@ function ExposedNote({ ln }: { ln: Lineage }) {
 type Hop = { object: string; type: string; scope: string; way: "upstream" | "downstream"; level: number; how: string; via: string;
   queries: string; last: string; roles: string; sensitive: boolean; path: string[] }; // path: this object ... the object, in data-flow order
 
-function LineageTab({ ln, links }: { ln: Lineage; links: FileLink[] }) {
+function LineageTab({ ln, links, deep }: { ln: Lineage; links: FileLink[]; deep?: { at: string | null; ask: boolean } }) {
   const c = useApp();
   const [all, setAll] = useState(false); // every box drawn, no schema boxes
   const [view, setView] = useState(""); // graph, levels or table; "": levels when big, else graph
@@ -358,10 +358,11 @@ function LineageTab({ ln, links }: { ln: Lineage; links: FileLink[] }) {
         <UsedOnly days={ln.days} />
       </Card>}
       {tab === "graph" && g && <Loops loops={ln.loops ?? []} />}
-      {tab === "graph" && links.length > 0 && <Card help={HELP["obj.links"]} title={`Stage and pipe links · ${links.length}`} sub="From SHOW EXTERNAL TABLES and SHOW PIPES: drawn as defined lines">
+      {tab === "graph" && links.length > 0 && <Card help={HELP["obj.links"]} title={`Stage and pipe links · ${links.length}`} sub={`Pipes from ACCOUNT_USAGE.PIPES; external tables from ${deep?.at ? `the deep read of ${deep.at}` : "a deep read"}: drawn as defined lines`}>
         <ul className="ae-plain">{links.map((l) => <li key={`${l.source}>${l.target}`}>{l.text[0].toUpperCase() + l.text.slice(1)}{" "}
           <button type="button" className="ae-link" onClick={() => c.nav("object", { name: l.source === ln.up.name ? l.target : l.source, show: "lineage" })}>open {(l.source === ln.up.name ? l.target : l.source).split(".").pop()}</button></li>)}</ul>
       </Card>}
+      {tab === "graph" && deep?.ask && <p className="ae-muted">External tables are linked to their stage only by a deep read (SHOW EXTERNAL TABLES, minutes on a big account): <code>python run.py --deep</code>, or <code>CALL SP_ACCESS_SNAPSHOT('DEEP')</code>.</p>}
       {tab === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
         <DataTable csv={`${name}_lineage.csv`} rows={shownRows} limit={50} columns={[
           col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),

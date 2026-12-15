@@ -6,6 +6,8 @@
     python run.py streamlit        the Streamlit version -> http://localhost:8501
     python run.py --port 9000      another port (WEB_PORT / STREAMLIT_PORT in .env or the environment)
     python run.py --direct | --objects   SOURCE: read grants directly, or the TBL_ACCESS_ snapshot tables
+    python run.py --deep           a deep read: also SHOW EXTERNAL TABLES / STAGES and the file reads per external
+                                   table and stage (minutes on a big account); other reads keep its results
     python run.py --export         stage 1 only: Snowflake -> .cache/reads/ parts (the missing ones; --fresh: all), exit
     python run.py --build          stage 2 only: build from the parts kept, never read Snowflake, then serve
     python run.py --cache-dir D:\c  the local copies there (CACHE_DIR): used if present, else written there
@@ -32,6 +34,7 @@ def command(argv=None, env=os.environ):
     p.add_argument("--port", type=int)
     p.add_argument("--direct", dest="source", action="store_const", const="direct")
     p.add_argument("--objects", dest="source", action="store_const", const="objects")
+    p.add_argument("--deep", action="store_true")  # SHOW EXTERNAL TABLES / STAGES and the per-object file reads
     stage = p.add_mutually_exclusive_group()
     stage.add_argument("--export", action="store_true")
     stage.add_argument("--build", action="store_true")
@@ -45,6 +48,8 @@ def command(argv=None, env=os.environ):
         env["FAKE_SCALE"] = str(args.scale)
     if args.source:
         env["SOURCE"] = args.source
+    if args.deep:
+        env["DEEP"] = "1"
     if args.cache_dir:  # from where run.py was started; the app runs in its own folder
         env["CACHE_DIR"] = os.path.abspath(args.cache_dir)
     if args.fresh and not args.export:

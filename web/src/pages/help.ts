@@ -121,7 +121,7 @@ export const HELP: Record<string, CardHelp> = {
     use: ["See what breaks if this object changes", "Trace sensitive data back to where it lands first"],
   },
   "obj.links": {
-    shows: ["Each external table reading this stage's files, and each pipe loading from it into a table", "Read from SHOW EXTERNAL TABLES and SHOW PIPES: only what the snapshot role may see"],
+    shows: ["Each external table reading this stage's files, and each pipe loading from it into a table", "Pipes from ACCOUNT_USAGE.PIPES on every read; external tables from SHOW EXTERNAL TABLES in a deep read (run.py --deep, or P_SOURCE 'DEEP'), kept until the next one"],
     use: ["See every table that breaks when the stage or its files change", "Open the other end to check its files and loads"],
   },
   "obj.lineage_table": {

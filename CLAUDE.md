@@ -14,6 +14,10 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   "Data from <time>" and a refresh (Read Snowflake again) that reads again.
 - The app reads only the `TBL_ACCESS_` snapshot tables in the shared view. `SP_ACCESS_SNAPSHOT` (sql/1_setup.sql) fills them from
   ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY` and column lineage plus copy hops (`MOVE` rows, ACCESS_HISTORY only, `LINEAGE_DAYS` 365) into `TBL_ACCESS_LINEAGE`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, plus once the older days a wider window adds (`head_end`, from SOURCES `<step>_from`; object use and lineage the same), `access.activity_start` does the same in Direct mode), and writes nothing else.
+- No `SHOW ... IN ACCOUNT` for external tables or stages on a normal read (minutes on a big account): pipes and stages come
+  from ACCOUNT_USAGE; `SHOW EXTERNAL TABLES` / `SHOW STAGES` and the per-object file reads (registration history,
+  `DIRECTORY(@stage)`) run only in a deep read (`DEEP=1`, `run.py --deep`, procedure `P_SOURCE 'DEEP'`), whose links and
+  rows later reads keep (`deep_links`, SOURCES `deep_at`).
 - `SOURCE=direct|objects` (default direct; `objects` if only `ACCESS_SNAPSHOT` is set; objects location = `ACCESS_SNAPSHOT` or
   `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, else an error; `cache.config()`). Fake data only with `FAKE=1` (`run.py --fake`);
   tests set it themselves.
