@@ -1313,3 +1313,17 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-tabs-l1.ae-tabs-up .ae-tab.ae-tone-warn { color: var(--ae-warn_ink); }
 .side-sub-n.ae-tone-bad { color: var(--ae-bad_ink); }
 .side-sub-n.ae-tone-warn { color: var(--ae-warn_ink); }
+
+/* an object's Activity Overview: four figures, readers next to writers */
+.ae-fig4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.ae-fig4 .ae-log-tile { border: 1px solid var(--ae-line); border-radius: 10px; padding: 14px 16px; background: var(--ae-panel); }
+.ae-fig4 .ae-log-tile.ae-tone-bad { border-color: var(--ae-bad_ink); }
+@media (max-width: 900px) { .ae-fig4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ae-readbars li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) auto; gap: 2px 12px; align-items: center; padding: 6px 0; }
+.ae-readbars li small { grid-column: 1 / -1; }
+.ae-readbar { display: flex; height: 10px; }
+.ae-readbar i { display: block; height: 100%; background: var(--ae-e_read); }
+.ae-readbar i:first-child { border-radius: 3px 0 0 3px; }
+.ae-readbar .ae-readbar-thru { opacity: .45; border-radius: 0 3px 3px 0; }
+.ae-writer { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--ae-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.ae-writer-hand { border-color: var(--ae-bad_bd); background: var(--ae-bad_bg); }

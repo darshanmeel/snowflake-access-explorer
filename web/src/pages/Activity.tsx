@@ -7,7 +7,7 @@
 import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
-import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, Inferred, Readers, Through } from "../api/types";
+import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, ChangedBy, Inferred, Readers, Through } from "../api/types";
 import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager, Tabs, type TabItem } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
@@ -190,13 +190,16 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       {!rows.length ? <p className="ae-log-lead">No use in the last {days} days. Pick a longer period above.</p> : <>
       <p className="ae-log-lead">{lead(d, objs, total, days, from)}</p>
       <Tabs nav={2} tabs={subs} active={sub} onChange={(k) => c.set({ asub: k === "overview" ? undefined : k }, { stay: true })} />
-      {sub === "overview" && <>
+      {sub === "overview" && d.what === "object" && <ObjOverview d={d} work={work} from={from} open={open} go={(k) => c.set({ asub: k }, { stay: true })} />}
+      {sub === "overview" && d.what !== "object" && <>
         {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} thru={d.readers ? readersIn(d.readers, from).reduce((a, x) => a + x.tn, 0) : 0} />}
         <WithWhat d={d} work={work} open={open} />
         {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
         {d.findings!.length > 0 && <p className="ae-muted"><button type="button" className="ae-link ae-bad" onClick={() => c.set({ asub: "checks" }, { stay: true })}>{plural(d.findings!.length, "finding")} on this tab</button>: see Checks.</p>}
       </>}
       {sub === "who" && <>
+        {d.what === "object" && d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
+        {d.what === "object" && <WithWhat d={d} work={work} open={open} />}
         <WhoUsed d={d} work={work} open={open} />
         <Sensitive d={d} />
         {(d.what === "object" || d.what === "user" || d.what === "role") && <Paths d={d} />}
@@ -237,6 +240,49 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       </>}
     </div>
     </SectionSql.Provider>
+  );
+}
+
+/** An object's Overview: four figures (who reads it, what writes it, off-hours, checks), the readers next to what
+ * changes it (procedure, task or person), then every day of the period with the days a person changed it marked. */
+function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work; from: number; open: Open; go: (k: string) => void }) {
+  const rows = d.rows!, n = (a: string) => rows.filter((r) => r.action === a).reduce((s, r) => s + r.queries, 0);
+  const total = rows.reduce((s, r) => s + r.queries, 0), off = rows.reduce((s, r) => s + offOf(r, work), 0);
+  const rd = d.readers ? readersIn(d.readers, from) : [];
+  const direct = rd.filter((x) => x.dn > 0).length, thru = rd.filter((x) => x.tn > 0).length, both = rd.filter((x) => x.dn > 0 && x.tn > 0).length;
+  const cb = d.changed_by ?? [], f = d.findings ?? [];
+  const who = (x: ChangedBy) => (x.kind === "direct" ? x.users.join(", ") || "hand" : `${x.kind} ${(x.name ?? "").split(".").pop()}`);
+  const top = Math.max(1, ...rd.map((x) => x.dn + x.tn));
+  return (
+    <>
+      <div className="ae-fig4">
+        <Tile label="read it" value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no reads in the period"} />
+        <Tile label="writes" value={fmt(n("WRITE"))} cap={cb.length ? `by ${cb.slice(0, 2).map(who).join(" and ")}${cb.length > 2 ? ` and ${cb.length - 2} more` : ""}` : `${fmt(n("DDL"))} definition changes`} />
+        <Tile label={`outside business hours (${tzl(work)})`} value={fmt(off)} tone={off ? "warn" : null} cap={`${total ? Math.round((100 * off) / total) : 0}% of ${fmt(total)} queries`} />
+        <Tile label={f.length === 1 ? "check to look at" : "checks to look at"} value={fmt(f.length)} tone={f.length ? "bad" : null} cap={f.length ? <button type="button" className="ae-link" onClick={() => go("checks")}>{f[0].title}</button> : "none on this object"} />
+      </div>
+      <div className="ae-two">
+        <Card help={HELP["activity.readers"]} title="Who reads it" right={<button type="button" className="ae-link" onClick={() => go("who")}>All {rd.length} in Who and how →</button>}>
+          {rd.length ? <ul className="ae-plain ae-readbars">{[...rd].sort((a, b) => b.dn + b.tn - a.dn - a.tn).slice(0, 5).map((x) => (
+            <li key={x.user}>
+              <button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>
+              <span className="ae-readbar" aria-hidden><i style={{ width: `${(100 * x.dn) / top}%` }} /><i className="ae-readbar-thru" style={{ width: `${(100 * x.tn) / top}%` }} /></span>
+              <b>{fmt(x.dn + x.tn)}</b>
+              <small className="ae-muted">{[x.dn > 0 && "direct", ...x.via.filter((v) => v.view).map((v) => `through ${tail2(v.view!)}`)].filter(Boolean).join(" · ")}{x.roles.length > 0 && ` · ${x.roles.join(", ")}`}</small>
+            </li>))}</ul> : <p className="ae-muted">No reads in the period.</p>}
+          <p className="ae-muted ae-small">Light bar: read through a view. A query through two views counts for each.</p>
+        </Card>
+        <Card help={HELP["activity.changed_by"]} title="What changes it" right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run in Files and loads →</button>}>
+          {cb.length ? cb.slice(0, 3).map((x) => (
+            <div key={`${x.kind}${x.name}${x.users.join()}`} className={`ae-writer${x.kind === "direct" ? " ae-writer-hand" : ""}`}>
+              <div><span className="ae-otag">{x.kind === "direct" ? "By hand" : x.kind === "task" ? "Task" : "Procedure"}</span> <b className="ae-mono">{x.kind === "direct" ? x.users.join(", ") : x.name}</b>{x.task && x.task !== x.name && <span className="ae-muted"> (task {x.task.split(".").pop()})</span>}</div>
+              <span>{x.types.map(([t, q]) => `${t.toLowerCase()} ${fmt(q)}`).join(" · ")} · {x.kind !== "direct" && x.per_day >= 1 ? `${Math.round(x.per_day)} a day` : `on ${x.days} ${x.days === 1 ? "day" : "days"}`}</span>
+              <span className="ae-muted">{fmt(x.rows.inserted)} rows inserted · {fmt(x.rows.updated)} updated{x.rows.deleted ? ` · ${fmt(x.rows.deleted)} deleted` : ""} · last {x.last.slice(0, 16)}</span>
+            </div>)) : <p className="ae-muted">{n("WRITE") + n("DDL") ? "Writes recorded without a procedure, task or person attached." : "Nothing wrote to it in the period."}</p>}
+        </Card>
+      </div>
+      <ByType d={d} rows={rows} work={work} brief />
+    </>
   );
 }
 
@@ -818,7 +864,7 @@ function DayPanel({ d, rows, pin, work }: { d: ActivityPage; rows: ActivityRow[]
 
 /** Queries by statement type: the DML / reads / DDL split, then per day by DML / reads / DDL with the busiest or the
  * picked day spelled out; then queries per day by user, role, client, statement, R / W / DDL or object kind. */
-function ByType({ d, rows, work }: { d: ActivityPage; rows: ActivityRow[]; work: Work }) {
+function ByType({ d, rows, work, brief = false }: { d: ActivityPage; rows: ActivityRow[]; work: Work; brief?: boolean }) {
   const [pin, setPin] = useState<number | null>(null);
   const days = d.days ?? 60;
   const total = rows.reduce((n, r) => n + r.queries, 0);
@@ -834,16 +880,16 @@ function ByType({ d, rows, work }: { d: ActivityPage; rows: ActivityRow[]; work:
   return (
     <>
       <Sec title="Queries by statement type" sql="type_day" sub={`Per day · ${short(d.first!)} → ${short(d.last!)} · ${fmt(total)} queries · weekends marked under the bars · click a day to pin it`}>
-        <div className="ae-log-tiles">
+        {!brief && <div className="ae-log-tiles">
           {([["WRITE", "DML · writes"], ["READ", "Reads"], ["DDL", "DDL"]] as const).map(([a, l]) => (
             <Tile key={a} label={<><i style={{ background: ACT[a] }} className="ae-log-dot" />{l}</>}
               value={<>{fmt(n(a))} <small className="ae-muted">{total ? ((100 * n(a)) / total).toFixed(1) : 0}%</small></>} cap={<span className="ae-mono">{types(a)}</span>} />))}
-        </div>
-        <span className="ae-log-act ae-log-share">{ACTS.map((a) => n(a) ? <i key={a} style={{ flex: n(a), background: ACT[a] }} /> : null)}</span>
+        </div>}
+        {!brief && <span className="ae-log-act ae-log-share">{ACTS.map((a) => n(a) ? <i key={a} style={{ flex: n(a), background: ACT[a] }} /> : null)}</span>}
         <DayStack first={d.first!} label={d.name} series={series} colors={acts.map((a) => ACT[a])} pinned={pin} onPin={setPin} lanes={lanes} />
         <DayPanel d={d} rows={rows} pin={pin} work={work} />
       </Sec>
-      <ByDay d={d} rows={rows} />
+      {!brief && <ByDay d={d} rows={rows} />}
     </>
   );
 }
