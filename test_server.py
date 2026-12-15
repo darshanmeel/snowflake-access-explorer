@@ -1484,6 +1484,18 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     assert al["through"]["queries"] == sum(x["QUERIES"] for x in base) and al["through"]["rows"][0]["via"]  # reads through a view, apart
     t = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["through"]
     assert {r["via"] for r in t["rows"]} == {"SALES.MART.VW_CUSTOMER"} and t["queries"] > 0
+    rd = js("/api/activity?name=SALES.CORE.TBL_CUSTOMER")["readers"]  # readers: direct and through a view, once per user
+    marks = {r["user"]: r["marks"] for r in rd["rows"]}
+    assert rd["head"] == f"{rd['n']} read it ({rd['thru']} through a view)" == "5 read it (3 through a view)", rd["head"]
+    assert marks["REPORT_01"] == ["through SALES.MART.VW_CUSTOMER"] and marks["ENGINEER_01"] == ["direct"]
+    assert marks["ANALYST_01"] == ["direct", "through SALES.MART.VW_CUSTOMER"]  # both ways: one row, both marks
+    assert js("/api/activity?name=HR.PAYROLL.TBL_PAY_00")["readers"]["rows"][0]["marks"] == [
+        "direct", "through HR.PAYROLL.VW_PAY_YEAR > HR.PAYROLL.VW_PAY_MONTH"]  # the view between, from the dependencies
+    assert js("/api/activity?user=HR_01")["readers"] is None and not js("/api/activity?name=SALES.CORE.TBL_CUSTOMER&kinds=dml")["readers"]["n"]
+    # rules 24-28 stay on direct use: REPORT_01 reads TBL_CUSTOMER only through the view, so no rule names it there
+    assert not any(f["grantee"] == "REPORT_01" for f in o["findings"])
+    unk = [r for r in js("/api/activity?name=SALES.MART.VW_CUSTOMER")["rows"] if r["role"] == a.UNKNOWN_ROLE]  # no QUERY_HISTORY row
+    assert unk and unk[0]["user"] == "ANALYST_01" and unk[0]["type"] == "–" and unk[0]["warehouses"] == []
     assert js("/api/activity?user=HR_01")["through"]["rows"][0]["object"] == "HR.PAYROLL.TBL_PAY_00"
     mid = js("/api/activity?name=HR.PAYROLL.VW_PAY_MONTH")  # a view between: no row of its own, used through VW_PAY_YEAR
     assert not mid["rows"] and mid["inferred"]["tops"][0]["object"] == "HR.PAYROLL.VW_PAY_YEAR"

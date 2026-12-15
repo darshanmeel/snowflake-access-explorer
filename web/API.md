@@ -1186,6 +1186,12 @@ procedure). `as` and `kinds` narrow it as they do `rows`. `inferred` (an object 
 object has no direct use but objects built on it were read (`a.used_through`: `TBL_ACCESS_DEPENDENCY` walked up,
 cycle-safe, `INFER_MAX` objects): `{tops: [{object, queries, users, last, path}], capped}`, `path` from this object to the
 one read; a guess, since Snowflake never records views in between. Null when it was used directly or nothing above it was.
+`readers` (an object, else null; `a.readers_of`) counts the direct reads and the reads through a view together, one row per
+user: `{n, thru, head: "N read it (M through a view)", rows: [{user, kind, roles, direct, through, via: [{view, between}],
+marks, last, daily, tdaily}]}`, most queries first; `marks` are `direct` and `through VIEW > VIEW BETWEEN` (`between` from
+`TBL_ACCESS_DEPENDENCY`; a null `view`: `through a procedure or task`). `as` and `kinds` narrow it; rules 24-28 still count
+the direct use only. A query without a `QUERY_HISTORY` row is in `rows` with role `(unknown role)` (`a.UNKNOWN_ROLE`), no
+statement type, client or warehouse.
 Without `name`, `user` or `role` (the Activity page, `days=7|30|60`, `r=` by `c=`; `a.activity_all`) the answer has
 `through` too, over the `days` picked (`a.through("", "all", days=...)`), not in its `total`, `dims`, `cross` or `who`.
 When `available` is false, only the head fields are returned (`view` to `note`).

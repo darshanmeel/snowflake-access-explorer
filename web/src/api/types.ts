@@ -1677,6 +1677,14 @@ export interface Through {
   queries: number; n: number; via: { key: string | null; n: number }[];
   rows: { object: string; via: string | null; user: string; role: string; queries: number; days: number; last: string; daily: number[] }[]; // busiest 200
 }
+/** An object's readers in the activity window, direct and through a view, one row per user (both marks when both).
+ *  thru: of n, the users with a read through a view. via.view null: the query named none (an owner's-rights procedure);
+ *  between: the views in the middle, from the dependencies. daily / tdaily: direct / through queries per day, oldest first. */
+export interface Readers {
+  n: number; thru: number; head: string; // head: "N read it (M through a view)", the whole window
+  rows: { user: string; kind: string; roles: string[]; direct: number; through: number; via: { view: string | null; between: string[] }[]; marks: string[];
+    last: string; daily: number[]; tdaily: number[] }[];
+}
 /** Use of a view or table in the middle, inferred: no direct use, but views built on it (dependencies) were read. */
 export interface Inferred {
   tops: { object: string; queries: number; users: number; last: string; path: string[] }[]; // path: this object first, the view read last
@@ -1718,6 +1726,7 @@ export interface ActivityPage {
   objects?: Record<string, { kind: string; sensitive: boolean }>;
   through?: Through; // reads through a view, not in the counts above
   inferred?: Inferred | null; // an object only: used through the views built on it (no direct use)
+  readers?: Readers | null; // an object only: who read it, directly and through a view
   files?: FilesCard | null; // an object: its Files (stage, external table, pipe, loaded table)
   changed_by?: ChangedBy[]; // an object: who wrote or changed it
   file_cmds?: FileCmd[]; // a stage: LIST, REMOVE, PUT, GET, UNLOAD on it

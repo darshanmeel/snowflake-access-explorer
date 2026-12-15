@@ -7,7 +7,7 @@
 import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
-import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, Inferred, Through } from "../api/types";
+import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, Inferred, Readers, Through } from "../api/types";
 import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
@@ -149,7 +149,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   // each section's SQL with the slider's business time filled in
   const secSql = useMemo(() => Object.fromEntries(Object.entries(raw.section_sql ?? {}).map(([k, v]) => [k, v.replace("SET TZ_HOURS = 0;", `SET TZ_HOURS = ${work.tz};`)])), [raw.section_sql, work.tz]);
   const open: Open = (k, v) => k === "object" ? c.nav("object", { name: v, show: "activity" })
-    : k === "user" ? c.nav("access", { user: v, show: "activity" }) : k === "role" && v !== "–" ? c.nav("access", { role: v, show: "activity" }) : undefined;
+    : k === "user" ? c.nav("access", { user: v, show: "activity" }) : k === "role" && v !== "–" && v !== UNKNOWN_ROLE ? c.nav("access", { role: v, show: "activity" }) : undefined;
   if (d.what === "warehouse") return <Warehouse d={d} />;
   if (!d.available || Number.isNaN(Date.parse(d.first ?? ""))) return <div className="ae-log"><Card><EmptyState title="– No table activity" art="wait">{d.reason}</EmptyState></Card><FileSections d={d} open={open} /></div>;
   const rows = d.rows!;
@@ -162,6 +162,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
         {d.admin && <> <button type="button" className="ae-link" onClick={() => c.nav("rules", { rule: "26" })}>Rule 26: admin role used on data</button>.</>}
         {d.kind && !["TABLE", "VIEW", "MATERIALIZED VIEW", "DYNAMIC TABLE", "EXTERNAL TABLE", "STREAMLIT", "DATABASE", "SCHEMA", "STAGE", "FUNCTION"].includes(d.kind)
           && ` Snowflake records table and view use in ACCESS_HISTORY; a ${d.kind.toLowerCase()} may not show up there. Who can use it is under Who has access.`}</EmptyState></Card>
+      {d.readers && <ReadersCard r={d.readers} open={open} />}
       {d.through && <ThroughCard t={d.through} what={d.what} open={open} />}
       {d.inferred && <InferredCard x={d.inferred} open={open} />}
       <FileSections d={d} open={open} />
@@ -180,8 +181,9 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       {rows.length < (d.total ?? 0) && <Banner tone="warn" title={`Detail uses the ${fmt(rows.length)} busiest of ${fmt(d.total!)} rows`}
         lines={["Off-hours, who touched what, hours, the matrix, clients and the object detail count only these rows, so quiet use (often the odd-hours rows) may be missing. Moving the business time recounts the days from them too. The DDL list has every change."]} />}
       {!rows.length ? <p className="ae-log-lead">No use in the last {days} days. Pick a longer period above.</p> : <>
-      <p className="ae-log-lead">{lead(d, objs, total, days)}</p>
+      <p className="ae-log-lead">{lead(d, objs, total, days, from)}</p>
       {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} />}
+      {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
       <WithWhat d={d} work={work} open={open} />
       <WhoUsed d={d} work={work} open={open} />
       <FileSections d={d} open={open} />
@@ -200,7 +202,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
         {d.what === "app" && " · the queries this Streamlit app ran for each user; opening it without a table query leaves no row"}
         {!!d.housekeeping && ` · ${fmt(d.housekeeping)} queries on the app itself and its version stage (the runtime describing and listing its files) left out`}
         {!!d.likely && ` · ${fmt(d.likely)} likely: they name no app, but ran as its owner role, which the user does not hold (another app or owner's-rights code of that role looks the same)`}</p>
-      {d.what !== "app" && <Tiles d={d} work={work} open={open} />}
+      {d.what !== "app" && <Tiles d={d} work={work} open={open} from={from} />}
       {one && d.rows?.some((r) => offOf(r, work) > 0) && <OffHours d={d} work={work} open={open} />}  {/* the tile's details */}
       {!one && <>  {/* one table, view or app: the PDF's one-object layout, without the overview sections */}
         <OffHours d={d} work={work} open={open} />
@@ -271,11 +273,11 @@ function WithWhat({ d, work, open }: { d: ActivityPage; work: Work; open: Open }
   );
 }
 
-function lead(d: ActivityPage, objs: number, total: number, days: number): ReactNode {
+function lead(d: ActivityPage, objs: number, total: number, days: number, from: number): ReactNode {
   const n = d.name;
   const top = (k: ActivityKey) => { const b = d.by![k][0]; return b && total ? { key: b.key, pc: Math.round((100 * sum(b)) / total) } : null; };
   const u = top("user"), ob = top("object");
-  if (d.what === "object" && u) return <>{u.key} makes {u.pc}% of the queries on {own(d.name)}</>;
+  if (d.what === "object" && u) return <>{d.readers && <>{readersHead(d.readers, from)} · </>}{u.key} makes {u.pc}% of the queries on {own(d.name)}</>;
   if (d.what === "app") { const ppl = d.by!.user.filter((b) => !d.app?.runtime[b.key]).length;
     return <>The app {n} ran {fmt(total)} queries on {plural(objs, "object")}{ppl ? ` for ${ppl === 1 ? "1 person" : `${ppl} people`}` : ""} in {days} days, with its owner's rights.</>; }
   if (d.what === "scope") return <>{plural(objs, "object")} in {d.kind?.toLowerCase()} {n} {objs === 1 ? "was" : "were"} read or changed {fmt(total)} times in {days} days.</>;
@@ -283,7 +285,7 @@ function lead(d: ActivityPage, objs: number, total: number, days: number): React
   return <>{n} used {plural(objs, "object")}{ob && objs === 1 ? <>: {own(ob.key)}</> : ob && <>, mostly {own(ob.key)} ({ob.pc}%)</>}</>;
 }
 
-function Tiles({ d, work, open }: { d: ActivityPage; work: Work; open: Open }) {
+function Tiles({ d, work, open, from }: { d: ActivityPage; work: Work; open: Open; from: number }) {
   const rows = d.rows!;
   const n = (a: string) => rows.filter((r) => r.action === a).reduce((s, r) => s + r.queries, 0);
   const offU = new Set(rows.filter((r) => offOf(r, work)).map((r) => r.user));
@@ -293,7 +295,7 @@ function Tiles({ d, work, open }: { d: ActivityPage; work: Work; open: Open }) {
   return (
     <div className="ae-log-tiles">
       {d.what === "object" ? <>
-        <Tile label="Reads" value={fmt(n("READ"))} cap={`${plural(new Set(rows.map((r) => r.user)).size, "user")} · ${plural(new Set(rows.map((r) => r.role)).size, "role")}`} />
+        <Tile label="Reads" value={fmt(n("READ"))} cap={`${d.readers ? readersHead(d.readers, from) : plural(new Set(rows.map((r) => r.user)).size, "user")} · ${plural(new Set(rows.map((r) => r.role)).size, "role")}`} />
         <Tile label="Writes" value={fmt(n("WRITE"))} cap={[...new Set(rows.filter((r) => r.action === "WRITE").map((r) => r.type))].join(", ") || "none"} />
         <Tile label="DDL" value={fmt(n("DDL"))} cap="CREATE, ALTER, DROP and the like" tone={n("DDL") ? "warn" : null} />
         <Tile label="Clients" value={new Set(rows.map((r) => r.client)).size} cap={[...new Set(rows.map((r) => r.client))].join(", ")} />
@@ -913,6 +915,43 @@ function WhoUsed({ d, work, open }: { d: ActivityPage; work: Work; open: Open })
 }
 
 const tail2 = (v: string) => v.split(".").slice(-2).join(".");
+const UNKNOWN_ROLE = "(unknown role)"; // a query without a QUERY_HISTORY row (access.UNKNOWN_ROLE)
+
+/** The readers of the period: direct and through-a-view queries from the first day index on (0: the whole window). */
+function readersIn(r: Readers, from = 0) {
+  const s = (v: number[]) => v.slice(from).reduce((a, x) => a + x, 0);
+  return r.rows.map((x) => ({ ...x, dn: from ? s(x.daily) : x.direct, tn: from ? s(x.tdaily) : x.through })).filter((x) => x.dn + x.tn > 0);
+}
+
+/** "N read it (M through a view)": access.readers_head, for the period. */
+function readersHead(r: Readers, from = 0) {
+  const rows = readersIn(r, from);
+  return `${rows.length} read it (${rows.filter((x) => x.tn > 0).length} through a view)`;
+}
+
+/** An object's readers, one row per user: read directly, through a view (marked with the view and the views between), or both. */
+function ReadersCard({ r, from = 0, open }: { r: Readers; from?: number; open: Open }) {
+  type R = ReturnType<typeof readersIn>[number];
+  const rows = readersIn(r, from);
+  if (!rows.length) return null;
+  return (
+    <Card help={HELP["activity.readers"]} title={readersHead(r, from)} sub="One row per user: read directly, through a view the query named, or both">
+      <DataTable rows={rows} csv="readers.csv" filter={rows.length > 10} sort={{ key: "n", dir: -1 }} columns={[
+        col<R>("user", "User", (x) => x.user, { render: (x) => <><button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>{x.kind !== "person" && <span className="ae-muted"> {x.kind}</span>}</> }),
+        col<R>("marks", "How", (x) => x.marks.join(", "), { wrap: "wrap", render: (x) => <>
+          {x.dn > 0 && <span className="ae-tag">direct</span>}
+          {x.tn > 0 && x.via.map((v) => v.view
+            ? <span key={v.view} className="ae-tag" title={[v.view, ...v.between].join(" > ")}>through <button type="button" className="ae-link ae-mono" onClick={() => open("object", v.view!)}>{tail2(v.view)}</button>{v.between.length > 0 && <span className="ae-muted"> &gt; {v.between.map(tail2).join(" > ")}</span>}</span>
+            : <span key="-" className="ae-tag" title="The query named no view: an owner's-rights procedure or task">through a procedure or task</span>)}</> }),
+        col<R>("roles", "Roles used", (x) => x.roles.join(", "), { wrap: "wrap", render: (x) => <span className="ae-mono">{x.roles.join(", ")}</span> }),
+        col<R>("dn", "Direct reads", (x) => x.dn, { num: true }),
+        col<R>("tn", "Through a view", (x) => x.tn, { num: true }),
+        col<R>("n", "Queries", (x) => x.dn + x.tn, { num: true }),
+        col<R>("last", "Last", (x) => x.last, { wrap: "nowrap", render: (x) => x.last.slice(5, 16) }),
+      ]} />
+    </Card>
+  );
+}
 
 /** Reads through a view (BASE rows): the table under the view the query named, marked "through VW_X", never in the
  *  direct counts above it. from: the first day index of the period (the tab's period chips; 0 on the Activity page,
@@ -925,7 +964,7 @@ export function ThroughCard({ t, what, from = 0, open }: { t: Through; what: str
   const one = what === "object";
   return (
     <Card help={HELP[what === "all" ? "all.through" : "activity.through"]} title={one ? "Read through a view" : "Tables read through a view"}
-      sub={`${fmt(n)} queries${t.n > t.rows.length ? ` · the busiest ${t.rows.length} of ${fmt(t.n)} rows` : ""} · not in the counts above: the query named the view, Snowflake recorded the table under it`}>
+      sub={`${fmt(n)} queries${t.n > t.rows.length ? ` · the busiest ${t.rows.length} of ${fmt(t.n)} rows` : ""} · not in the direct counts${one ? ", counted in its readers" : ""}: the query named the view, Snowflake recorded the table under it`}>
       <DataTable rows={rows} csv="read_through_view.csv" filter={rows.length > 10} sort={{ key: "n", dir: -1 }} columns={[
         ...(one ? [] : [col<R>("object", "Table", (r) => r.object, { wrap: "wrap", render: (r) => <button type="button" className="ae-link ae-mono" title={r.object} onClick={() => open("object", r.object)}>{tail2(r.object)}</button> })]),
         col<R>("via", "Through", (r) => r.via ?? "", { wrap: "wrap", render: (r) => r.via

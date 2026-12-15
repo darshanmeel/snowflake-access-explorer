@@ -12,8 +12,12 @@ export const HELP: Record<string, CardHelp> = {
     use: ["See where a column's data comes from before trusting or changing it", "Follow sensitive data column by column; click a box to move to that table"],
   },
   "activity.through": {
-    shows: ["Tables read only through a view the query named, marked through that view", "Kept out of the counts above and out of rules 24-28"],
+    shows: ["Tables read only through a view the query named, marked through that view", "Kept out of the direct counts and out of rules 24-28; counted in the object's readers"],
     use: ["See who really reads a table behind a view", "Check a view does not open a table to people with no grant on it"],
+  },
+  "activity.readers": {
+    shows: ["Everyone who read it, once per user: directly, through a view the query named (with the views between), or both", "A read whose query has no QUERY_HISTORY row counts with the role unknown"],
+    use: ["See the real readers of a table that BI tools only read through views", "Check who would notice before you change or drop it"],
   },
   "activity.inferred": {
     shows: ["Views built on this one that were read, with the chain down to it", "A guess from the dependencies: Snowflake never records views in between"],

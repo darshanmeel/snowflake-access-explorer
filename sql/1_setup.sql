@@ -1589,7 +1589,8 @@ def activity_sql(since, client=True, until=None, tasks=True):
     """Table activity from ACCESS_HISTORY (query metadata, never query text or table data), aggregated in Snowflake per
     day, user, role, client, object, ACTION (READ: objects read, WRITE: objects modified, DDL: created, altered or
     dropped) and QUERY_TYPE (SELECT, INSERT, MERGE, ...). Role and statement type come from QUERY_HISTORY, the client
-    from SESSIONS (client=False: not readable, CLIENT stays empty). since: first day read ('YYYY-MM-DD'); both history
+    from SESSIONS (client=False: not readable, CLIENT stays empty); a query without a QUERY_HISTORY row is kept, with
+    ROLE_NAME '(unknown role)' and no statement type, client, warehouse, rows or seconds. since: first day read ('YYYY-MM-DD'); both history
     views are cut at its UTC midnight (not the session's), so Snowflake prunes them, and ACCESS_HISTORY is scanned once;
     until: the first day not read (a head read, the days an earlier read lacks), else up to now. The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
@@ -1638,10 +1639,10 @@ def activity_sql(since, client=True, until=None, tasks=True):
                             REGEXP_SUBSTR(QUERY_TAG, 'streamlitName: ?([^,]+)', 1, 1, 'e')) AS APP,
                    IFF(QUERY_TYPE = 'CALL', REGEXP_SUBSTR(QUERY_TEXT, 'call[[:space:]]+([^([:space:]]+)', 1, 1, 'ie', 1), NULL) AS P,
                    IFF(QUERY_TYPE IN ({files}) AND UPPER(EXECUTION_STATUS) = 'SUCCESS',
-                       REGEXP_SUBSTR(QUERY_TEXT, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1), NULL) AS F
+                       REGEXP_SUBSTR(QUERY_TEXT, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1), NULL) AS F,
+                   COALESCE(QUERY_TAG, '') = '{tag}' OR COALESCE(QUERY_TAG, '') LIKE '%.{app}%' AS OWN
             FROM {AU}.QUERY_HISTORY
-            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")} AND COALESCE(QUERY_TAG, '') <> '{tag}'
-              AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
+            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")}),
         Q AS (  -- the names cut from the statements, completed; a user (~) or table (%) stage stays as it is
             SELECT * EXCLUDE (P, F, DATABASE_NAME, SCHEMA_NAME), {named("P")} AS PROC,
                    IFF(STARTSWITH(F, '~') OR STARTSWITH(F, '%'), F, {named("F")}) AS STAGE
@@ -1680,25 +1681,27 @@ def activity_sql(since, client=True, until=None, tasks=True):
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING
             UNION ALL  -- file commands on a stage
             SELECT QUERY_ID, USER_NAME, START_TIME, CONVERT_TIMEZONE('UTC', START_TIME), STAGE, 'FILE', NULL, NULL
-            FROM Q WHERE STAGE IS NOT NULL),
+            FROM Q WHERE STAGE IS NOT NULL AND NOT OWN),
         K AS ({task}),
         W AS (  -- who ran each query: the procedure (a CALL) and the task at the root of its call chain
-            SELECT Q.QUERY_ID, Q.QUERY_TYPE, Q.SESSION_ID, P.PROC, K.TASK
+            SELECT X.QUERY_ID, Q.QUERY_TYPE, Q.SESSION_ID, P.PROC, K.TASK
             FROM (SELECT DISTINCT QUERY_ID, COALESCE(ROOT_QUERY_ID, QUERY_ID) AS ROOT FROM A) X
-            JOIN Q ON Q.QUERY_ID = X.QUERY_ID LEFT JOIN Q P ON P.QUERY_ID = X.ROOT LEFT JOIN K ON K.QUERY_ID = X.ROOT),
+            LEFT JOIN Q ON Q.QUERY_ID = X.QUERY_ID AND NOT Q.OWN LEFT JOIN Q P ON P.QUERY_ID = X.ROOT AND NOT P.OWN
+            LEFT JOIN K ON K.QUERY_ID = X.ROOT),
         U AS (  -- a TRUNCATE with neither takes those of its session's other statements
             SELECT QUERY_ID,
                    COALESCE(PROC, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND TASK IS NULL, MAX(PROC) OVER (PARTITION BY SESSION_ID), NULL)) AS PROC,
                    COALESCE(TASK, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND PROC IS NULL, MAX(TASK) OVER (PARTITION BY SESSION_ID), NULL)) AS TASK
             FROM W),
         G AS (
-            SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
+            SELECT H.L::DATE AS DAY, H.USER_NAME, COALESCE(Q.ROLE_NAME, '(unknown role)') AS ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
                    H.SOURCE, Q.WAREHOUSE_NAME, H.OP, U.PROC, U.TASK, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N,
                    MAX(H.T) AS LAST_USED, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_INSERTED, NULL)) AS RI,
                    SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_UPDATED, NULL)) AS RU, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_DELETED, NULL)) AS RD,
                    SUM(Q.TOTAL_ELAPSED_TIME) / 1000 AS SEC, MAX_BY(Q.SESSION_ID, H.T) AS SID
-            FROM (SELECT DISTINCT * FROM H) H JOIN Q ON Q.QUERY_ID = H.QUERY_ID LEFT JOIN U ON U.QUERY_ID = H.QUERY_ID {join}
+            FROM (SELECT DISTINCT * FROM H) H LEFT JOIN Q ON Q.QUERY_ID = H.QUERY_ID LEFT JOIN U ON U.QUERY_ID = H.QUERY_ID {join}
             WHERE H.OBJECT_NAME IS NOT NULL AND NOT STARTSWITH(SPLIT_PART(H.OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
+              AND NOT COALESCE(Q.OWN, FALSE)  -- the app's own queries out; one without a QUERY_HISTORY row stays
             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE, WAREHOUSE_NAME, SUM(RI) AS ROWS_INSERTED,

@@ -557,8 +557,9 @@ def fake_activity(end):
     for each of rules 24-28: ENGINEER_01 changes TBL_CUSTOMER and alters it, SVC_DEPLOY from Snowsight, OPS_01 reads
     revenue as SYSADMIN, ENGINEER_01 reads TBL_EMPLOYEE for the first time, REPORT_01's busy day on VW_CUSTOMER;
     SUPPORT_01 opens the Streamlit app ST_CUSTOMER_LOOKUP, whose queries run as its owner role. Reads of VW_CUSTOMER
-    and VW_PAY_YEAR also read their base tables (BASE rows); VW_PAY_MONTH, between VW_PAY_YEAR and TBL_PAY_00, has
-    no row of its own (used_through)."""
+    and VW_PAY_YEAR also read their base tables (BASE rows): REPORT_01 reads TBL_CUSTOMER only through VW_CUSTOMER,
+    ANALYST_01 both ways (readers_of); VW_PAY_MONTH, between VW_PAY_YEAR and TBL_PAY_00, has no row of its own
+    (used_through). One ANALYST_01 read has no QUERY_HISTORY row: UNKNOWN_ROLE, no statement or client."""
     e, F, T, n = day(end), FUNC, TECH, ACTIVITY_DAYS
     rd, wr = ("READ", "SELECT"), ("WRITE", "MERGE")
     plan = [("ENGINEER_01", F + "ENGINEER", "PythonConnector", "SALES.CORE.TBL_CUSTOMER", rd, range(n), 12),
@@ -631,7 +632,13 @@ def fake_activity(end):
                  ROWS_UPDATED=q * 40 if w and x["QUERY_TYPE"] == "MERGE" else None, ROWS_DELETED=None,
                  SECONDS=round(q * 1.5, 1), OPERATION="ALTER" if x["ACTION"] == "DDL" else None,
                  LAST_SESSION_ID=7_000_000_000 + k)
-    return out
+    # a query ACCESS_HISTORY has and QUERY_HISTORY lacks: kept, with no role, statement, client, warehouse or seconds
+    d2 = (e - timedelta(days=2)).isoformat()
+    x = dict(DAY=d2, USER_NAME="ANALYST_01", ROLE_NAME=UNKNOWN_ROLE, CLIENT=None, OBJECT_NAME="SALES.MART.VW_CUSTOMER",
+             ACTION="READ", QUERY_TYPE=None, QUERIES=1, LAST_USED=f"{d2} 10:15", HOURS={"10": 1}, APP=None, SOURCE=None,
+             RUN_BY=None, RUN_KIND="direct", RUN_TASK=None, WAREHOUSE_NAME=None, ROWS_INSERTED=None, ROWS_UPDATED=None,
+             ROWS_DELETED=None, SECONDS=None, OPERATION=None, LAST_SESSION_ID=None)
+    return out + [x, x | dict(OBJECT_NAME=base[x["OBJECT_NAME"]], ACTION="BASE", SOURCE=x["OBJECT_NAME"])]
 
 
 def day_hour(v):
@@ -2029,7 +2036,8 @@ def activity_sql(since, client=True, until=None, tasks=True):
     """Table activity from ACCESS_HISTORY (query metadata, never query text or table data), aggregated in Snowflake per
     day, user, role, client, object, ACTION (READ: objects read, WRITE: objects modified, DDL: created, altered or
     dropped) and QUERY_TYPE (SELECT, INSERT, MERGE, ...). Role and statement type come from QUERY_HISTORY, the client
-    from SESSIONS (client=False: not readable, CLIENT stays empty). since: first day read ('YYYY-MM-DD'); both history
+    from SESSIONS (client=False: not readable, CLIENT stays empty); a query without a QUERY_HISTORY row is kept, with
+    ROLE_NAME '(unknown role)' and no statement type, client, warehouse, rows or seconds. since: first day read ('YYYY-MM-DD'); both history
     views are cut at its UTC midnight (not the session's), so Snowflake prunes them, and ACCESS_HISTORY is scanned once;
     until: the first day not read (a head read, the days an earlier read lacks), else up to now. The app's own queries are left out: QUERY_TAG locally, its Streamlit app (APP_ST) inside Snowflake, and its
     TBL_ACCESS_ tables, which SP_ACCESS_SNAPSHOT writes. DAY and HOURS are in UTC: HOURS = {hour of day: queries}, so the app can count off-hours for any
@@ -2078,10 +2086,10 @@ def activity_sql(since, client=True, until=None, tasks=True):
                             REGEXP_SUBSTR(QUERY_TAG, 'streamlitName: ?([^,]+)', 1, 1, 'e')) AS APP,
                    IFF(QUERY_TYPE = 'CALL', REGEXP_SUBSTR(QUERY_TEXT, 'call[[:space:]]+([^([:space:]]+)', 1, 1, 'ie', 1), NULL) AS P,
                    IFF(QUERY_TYPE IN ({files}) AND UPPER(EXECUTION_STATUS) = 'SUCCESS',
-                       REGEXP_SUBSTR(QUERY_TEXT, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1), NULL) AS F
+                       REGEXP_SUBSTR(QUERY_TEXT, '@([^[:space:]/;,)'']+)', 1, 1, 'e', 1), NULL) AS F,
+                   COALESCE(QUERY_TAG, '') = '{tag}' OR COALESCE(QUERY_TAG, '') LIKE '%.{app}%' AS OWN
             FROM {AU}.QUERY_HISTORY
-            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")} AND COALESCE(QUERY_TAG, '') <> '{tag}'
-              AND COALESCE(QUERY_TAG, '') NOT LIKE '%.{app}%'),
+            WHERE START_TIME >= '{since} 00:00:00 +00:00'::TIMESTAMP_TZ{end("START_TIME")}),
         Q AS (  -- the names cut from the statements, completed; a user (~) or table (%) stage stays as it is
             SELECT * EXCLUDE (P, F, DATABASE_NAME, SCHEMA_NAME), {named("P")} AS PROC,
                    IFF(STARTSWITH(F, '~') OR STARTSWITH(F, '%'), F, {named("F")}) AS STAGE
@@ -2120,25 +2128,27 @@ def activity_sql(since, client=True, until=None, tasks=True):
             WHERE S.VALUE:"objectName"::STRING <> O.VALUE:"objectName"::STRING
             UNION ALL  -- file commands on a stage
             SELECT QUERY_ID, USER_NAME, START_TIME, CONVERT_TIMEZONE('UTC', START_TIME), STAGE, 'FILE', NULL, NULL
-            FROM Q WHERE STAGE IS NOT NULL),
+            FROM Q WHERE STAGE IS NOT NULL AND NOT OWN),
         K AS ({task}),
         W AS (  -- who ran each query: the procedure (a CALL) and the task at the root of its call chain
-            SELECT Q.QUERY_ID, Q.QUERY_TYPE, Q.SESSION_ID, P.PROC, K.TASK
+            SELECT X.QUERY_ID, Q.QUERY_TYPE, Q.SESSION_ID, P.PROC, K.TASK
             FROM (SELECT DISTINCT QUERY_ID, COALESCE(ROOT_QUERY_ID, QUERY_ID) AS ROOT FROM A) X
-            JOIN Q ON Q.QUERY_ID = X.QUERY_ID LEFT JOIN Q P ON P.QUERY_ID = X.ROOT LEFT JOIN K ON K.QUERY_ID = X.ROOT),
+            LEFT JOIN Q ON Q.QUERY_ID = X.QUERY_ID AND NOT Q.OWN LEFT JOIN Q P ON P.QUERY_ID = X.ROOT AND NOT P.OWN
+            LEFT JOIN K ON K.QUERY_ID = X.ROOT),
         U AS (  -- a TRUNCATE with neither takes those of its session's other statements
             SELECT QUERY_ID,
                    COALESCE(PROC, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND TASK IS NULL, MAX(PROC) OVER (PARTITION BY SESSION_ID), NULL)) AS PROC,
                    COALESCE(TASK, IFF(QUERY_TYPE LIKE 'TRUNCATE%' AND PROC IS NULL, MAX(TASK) OVER (PARTITION BY SESSION_ID), NULL)) AS TASK
             FROM W),
         G AS (
-            SELECT H.L::DATE AS DAY, H.USER_NAME, Q.ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
+            SELECT H.L::DATE AS DAY, H.USER_NAME, COALESCE(Q.ROLE_NAME, '(unknown role)') AS ROLE_NAME, {col} AS CLIENT, H.OBJECT_NAME, H.ACTION, Q.QUERY_TYPE, Q.APP,
                    H.SOURCE, Q.WAREHOUSE_NAME, H.OP, U.PROC, U.TASK, HOUR(H.L) AS HR, COUNT(DISTINCT H.QUERY_ID) AS N,
                    MAX(H.T) AS LAST_USED, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_INSERTED, NULL)) AS RI,
                    SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_UPDATED, NULL)) AS RU, SUM(IFF(H.ACTION = 'WRITE', Q.ROWS_DELETED, NULL)) AS RD,
                    SUM(Q.TOTAL_ELAPSED_TIME) / 1000 AS SEC, MAX_BY(Q.SESSION_ID, H.T) AS SID
-            FROM (SELECT DISTINCT * FROM H) H JOIN Q ON Q.QUERY_ID = H.QUERY_ID LEFT JOIN U ON U.QUERY_ID = H.QUERY_ID {join}
+            FROM (SELECT DISTINCT * FROM H) H LEFT JOIN Q ON Q.QUERY_ID = H.QUERY_ID LEFT JOIN U ON U.QUERY_ID = H.QUERY_ID {join}
             WHERE H.OBJECT_NAME IS NOT NULL AND NOT STARTSWITH(SPLIT_PART(H.OBJECT_NAME, '.', 3), 'TBL_ACCESS_')
+              AND NOT COALESCE(Q.OWN, FALSE)  -- the app's own queries out; one without a QUERY_HISTORY row stays
             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
         SELECT DAY, USER_NAME, ROLE_NAME, CLIENT, OBJECT_NAME, ACTION, QUERY_TYPE, SUM(N) AS QUERIES, MAX(LAST_USED) AS LAST_USED,
                OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS, APP, SOURCE, WAREHOUSE_NAME, SUM(RI) AS ROWS_INSERTED,
@@ -7203,6 +7213,73 @@ def through(name, what, user=None, kinds=frozenset(), days=ACTIVITY_DAYS):
                 rows=[dict(r, days=len(r["days"])) for r in out[:MAX_THRU]])
 
 
+UNKNOWN_ROLE = "(unknown role)"  # ROLE_NAME of a query without a QUERY_HISTORY row (activity_sql)
+
+
+def view_chain(top, base):
+    """The views between top (the view a query named) and base (a table it read through it), top side first, by the
+    shortest chain of dependencies (dep_of walked up from base, INFER_MAX objects at most); [] when none is known."""
+    def make():
+        prev, todo = {base: None}, [base]
+        for o in todo:
+            if o == top:
+                break
+            for up in sorted(dep_of.get(o, ())):
+                if up not in prev and len(prev) < INFER_MAX:
+                    prev[up] = o
+                    todo.append(up)
+        if top not in prev:
+            return []
+        out, o = [], prev[top]
+        while o is not None and o != base:
+            out.append(o)
+            o = prev[o]
+        return out
+    return cached(("view_chain", top, base), make)
+
+
+def readers_of(name, user=None, kinds=frozenset()):
+    """Who read the object name in the activity window: directly (READ rows) or through a view (BASE rows), one row
+    per user with both marks when both. user, kinds as in activity(). dict(n (users), thru (of them, users with a read
+    through a view), head (readers_head), rows [dict(user, kind, roles, direct, through (queries), via [dict(view
+    (None: the query named none, an owner's-rights procedure), between [views in the middle, view_chain])], marks
+    ("direct", "through VIEW > MIDDLE VIEW"), last, daily, tdaily (queries per day, oldest first))], most queries
+    first). Rules 24-28 count the direct use only."""
+    end = day(ref_time())
+    first = end - timedelta(days=ACTIVITY_DAYS - 1)
+    out = {}
+    for x in (x for xs in (acts, thru) for x in xs):
+        if x["OBJECT_NAME"] != name or x["ACTION"] not in ("READ", "BASE") or (user and x["USER_NAME"] != user) \
+                or (kinds and act_kind("READ", x["QUERY_TYPE"]) not in kinds):
+            continue
+        i, q, u, base = (day(x["DAY"]) - first).days, int(x["QUERIES"] or 0), x["USER_NAME"], x["ACTION"] == "BASE"
+        if not 0 <= i < ACTIVITY_DAYS:
+            continue
+        r = out.setdefault(u, dict(user=u, kind="system" if u == "SYSTEM" else "app" if is_runtime(u) else
+                                   "service" if is_service(u) else "person", roles=set(), direct=0, through=0, via={},
+                                   last="", daily=[0] * ACTIVITY_DAYS, tdaily=[0] * ACTIVITY_DAYS))
+        r["roles"].add(x["ROLE_NAME"] or "–")
+        r["through" if base else "direct"] += q
+        r["tdaily" if base else "daily"][i] += q
+        r["last"] = max(r["last"], str(x["LAST_USED"] or x["DAY"])[:16])
+        if base:
+            v = x.get("SOURCE") or None
+            r["via"].setdefault(v, view_chain(v, name) if v else [])
+    rows = sorted(out.values(), key=lambda r: (-(r["direct"] + r["through"]), r["user"]))
+    for r in rows:
+        r["via"] = [dict(view=v, between=b) for v, b in sorted(r["via"].items(), key=lambda t: t[0] or "")]
+        r["roles"] = sorted(r["roles"])
+        r["marks"] = ["direct"] * bool(r["direct"]) + [
+            f"through {' > '.join([v['view'], *v['between']])}" if v["view"] else "through a procedure or task" for v in r["via"]]
+    m = sum(r["through"] > 0 for r in rows)
+    return dict(n=len(rows), thru=m, head=readers_head(len(rows), m), rows=rows)
+
+
+def readers_head(n, m):
+    """The readers headline; the Activity tab writes the same for its period."""
+    return f"{n} read it ({m} through a view)"
+
+
 def used_through(name):
     """Inferred use of a view or table in the middle: name has no direct use in the activity window, but objects built
     on it (dep_of, walked up transitively, cycle-safe, INFER_MAX objects at most) were read. Snowflake records the
@@ -7633,7 +7710,7 @@ def activity_graph(name, what, rows):
     shown, gone, seen = {}, [], set()
     for r in rows:
         k = (r["user"], r["role"], r["object"], r["action"])
-        if r["object"] not in objs or r["role"] == "–" or k in seen:
+        if r["object"] not in objs or r["role"] in ("–", UNKNOWN_ROLE) or k in seen:
             continue
         seen.add(k)
         hit = used_path(None if what == "role" else r["user"], r["role"], r["object"], r["action"])

@@ -2885,6 +2885,12 @@ def test_activity():  # Activity tabs and rules 24-28: ACCESS_HISTORY per day, u
                            dict(dict.fromkeys(a.USE_COLS), **act, PART="ACT")]) == ([use], [act])
     sql = a.activity_sql("2026-01-01")
     assert "CONVERT_TIMEZONE('UTC'" in sql and "OBJECT_AGG(HR::STRING, N::VARIANT) AS HOURS" in sql and "StreamlitName" in sql
+    # a query without a QUERY_HISTORY row is kept with the role unknown; the app's own queries still left out
+    assert f"COALESCE(Q.ROLE_NAME, '{a.UNKNOWN_ROLE}') AS ROLE_NAME" in sql and "H LEFT JOIN Q ON Q.QUERY_ID = H.QUERY_ID" in sql
+    assert " JOIN Q ON" not in sql.replace("LEFT JOIN Q ON", "") and "NOT COALESCE(Q.OWN, FALSE)" in sql and "AS OWN" in sql
+    unk = [x for x in a.acts if x["ROLE_NAME"] == a.UNKNOWN_ROLE]  # the fake one: counted as a read, no rule finding
+    assert unk and unk[0]["QUERY_TYPE"] is None and unk[0]["WAREHOUSE_NAME"] is None
+    assert a.readers_of(unk[0]["OBJECT_NAME"])["rows"] and not any(a.UNKNOWN_ROLE in str(c) for c in a.checks())
     assert a.activity("SALES.CORE", "scope")["by"]["object"][0]["key"].startswith("SALES.CORE.")  # a schema: all in it
     assert "LIKE 'SALES.CORE.%'" in a.query_sql("SALES.CORE", "scope", "2026-09-04", "2026-11-02")
     assert "O'BRIEN" not in a.query_sql("O'BRIEN", "user", "2026-09-04", "2026-11-02").replace("O''BRIEN", "")  # quoted
@@ -3058,7 +3064,7 @@ def test_tag_settings():
     env = dict(os.environ, QUERY_TAG="it's", STREAMLIT_APP="ST_OTHER")
     out = subprocess.run([sys.executable, "-c", "import access as a; print(a.QUERY_TAG, a.APP_ST); "
                           "print(a.activity_sql('2026-01-01'))"], env=env, capture_output=True, text=True, check=True).stdout
-    assert out.startswith("it's ST_OTHER") and "<> 'it''s'" in out and "NOT LIKE '%.ST_OTHER%'" in out
+    assert out.startswith("it's ST_OTHER") and "= 'it''s' OR" in out and "LIKE '%.ST_OTHER%' AS OWN" in out
 
 
 def test_progress():
