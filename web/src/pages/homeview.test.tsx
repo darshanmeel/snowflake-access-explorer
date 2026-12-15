@@ -82,7 +82,7 @@ describe("Home page", () => {
     expect(screen.queryByRole("tab")).toBeNull(); // Now is one page
     fireEvent.click(screen.getByRole("button", { name: /At a glance/ }));
     inOrder(["Most findings are medium: 4 of 7", "Admin holders", "Dormant", "Sensitive data", "Findings by area", "People", "Role chain depth", "Activity", "Object activity"]);
-    fireEvent.click(screen.getByRole("tab", { name: "Changes" }));
+    expect(screen.queryByRole("tab", { name: "Changes" })).toBeNull(); // the changes card is on At a glance, the feed on What changed
     expect(screen.getByText("No earlier snapshot yet.")).toBeTruthy();
   });
 

@@ -278,13 +278,12 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
   const ruleN = Object.values(d.per_rule ?? {}).filter(Boolean).length;
   const stale = statusParts(k.stale.by_status);
   const people = statusParts(k.people.by_status, true);
-  const tab = c.params.show === "glance" || c.params.show === "changes" ? c.params.show : "risks";
+  const tab = c.params.show === "glance" || c.params.show === "changes" ? "glance" : "risks"; // changes: an old link, its card is on At a glance
   return (
     <>
       {tab !== "risks" && <Tabs nav active={tab} onChange={(t) => c.set({ show: t === "risks" ? null : t })} tabs={[
         { key: "risks", label: "Now" },
-        { key: "glance", label: "At a glance" },
-        { key: "changes", label: "Changes", count: k.changes?.counts?.all ?? null }]} />}
+        { key: "glance", label: "At a glance" }]} />}
       {tab === "risks" && <>
       <Attention d={d} />
       <Card help={HELP["home.todo"]} title="What to do first" sub="Biggest effect first. Open a line for the steps. Nothing changes in Snowflake.">
@@ -295,7 +294,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
         <span className="ae-muted">More</span>
         <button type="button" className="ae-link" onClick={() => c.nav("rules", {})}>{grantsOff ? "All findings" : `All ${total.toLocaleString("en-US")} findings`}</button>
         <button type="button" className="ae-link" onClick={() => c.set({ show: "glance" })}>At a glance, ask a question</button>
-        <button type="button" className="ae-link" onClick={() => c.set({ show: "changes" })}>Changes</button>
+        <button type="button" className="ae-link" onClick={() => c.nav("changes", {})}>What changed</button>
       </p>
       </>}
 
@@ -404,7 +403,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
         </div>
       </section>}
 
-      {tab === "changes" && k.changes && (k.changes.counts ? (
+      {tab === "glance" && k.changes && (k.changes.counts ? (
         <Card help={HELP["home.changes"]} title={<>What changed <b className="ae-hc-n">{k.changes.counts.all.toLocaleString("en-US")}</b></>} sub={`since ${k.changes.before}`}
           right={<button type="button" className="ae-btn" onClick={() => c.nav("changes", {})}>Open</button>}>
           <StackBar parts={[{ key: "gain", label: "Gained", value: k.changes.counts.gain, cls: "medium" }, { key: "lose", label: "Lost", value: k.changes.counts.lose, cls: "low" }]} />
