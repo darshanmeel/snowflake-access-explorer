@@ -58,7 +58,7 @@ function Body({ d }: { d: ComparePage }) {
       {d.scope === "sensitive" && !d.sensitive && <Banner tone="info" title="No sensitive objects known" lines={["Pick everything or one database as the scope."]} />}
       <Tabs nav active={tab} onChange={(k) => c.set(k === "plan" ? { tab: "plan" } : { tab: null, plan: null })} tabs={[
         { key: "diff", label: "Differences", count: n.only_a + n.only_b + n.different },
-        ...(any ? [{ key: "plan", label: "Plan" }] : [])]} />
+        ...(any ? [{ key: "plan", label: "Make them equal" }] : [])]} />
       {tab === "plan" ? <><Plans d={d} /><PlanText d={d} /></> : <>
         <div className="ae-cmp-sum">
           <Overlap a={d.a.name} b={d.b.name} onlyA={n.only_a} onlyB={n.only_b} different={n.different} same={n.same} />

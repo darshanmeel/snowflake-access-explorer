@@ -80,7 +80,7 @@ function Body({ d }: { d: AccessPage }) {
   const rtabs = user ? [] : roleTabs(rd);
   const part = !user && c.params.show === "detail" && ROLE_PARTS.includes(c.params.part ?? "") ? c.params.part! : c.params.show ?? ""; // old links: show=detail&part=held
   const keys = ["overview", "summary", "privs", "detail", "runs", "history", "activity", ...(user ? [] : ROLE_PARTS)];
-  const show = keys.includes(part) ? part : c.params.filter ? "overview" : "detail"; // the graph first, the long lists on their own tabs
+  const show = keys.includes(part) ? part : "overview"; // Overview first (figures, what they reach, what they can run), each other part on its own tab
   // the list is filtered, sorted and paged on the server: a big user has 100k+ objects
   const ask = { ...subjectOf(c), filter: lvl === "all" ? null : lvl, kinds: c.params.kinds ?? null, q: sq || null, usage: usage ? "1" : null, group: group === "none" ? null : group,
     sort: sort === "risk" ? null : sort, otype: otype || null, short: "1", more: rest ? "1" : null, cell: cell?.schema, min: cell?.min, offset: page ? String(page * d.limit) : null };
@@ -161,9 +161,9 @@ function Body({ d }: { d: AccessPage }) {
   );
   return (
     <>
-      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "detail" ? null : k, part: null })} tabs={[
+      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "overview" ? null : k, part: null })} tabs={[
+        { key: "overview", label: "Overview" },
         { key: "detail", label: "Graph & trace" },
-        { key: "overview", label: user ? "Can do" : "Opens" },
         ...rtabs.filter((t) => t.key === "held"),
         { key: "activity", label: "Activity" },
         { key: "history", label: "History" },

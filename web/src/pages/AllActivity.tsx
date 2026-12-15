@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActDim, AllActivityPage } from "../api/types";
-import { Banner, Card, DataTable, EmptyState, FilterChips, Fold, Tabs } from "../components";
+import { Banner, Card, DataTable, EmptyState, FilterChips, Tabs } from "../components";
 import { useApp } from "../ctx";
 import { Heat, ThroughCard } from "./Activity";
 import { col, Head, Load } from "./common";
@@ -25,6 +25,10 @@ export function AllActivityPageView() {
   const open = (k: ActDim, v: string) => k === "object" ? c.nav("object", { name: v, show: "activity" })
     : k === "user" ? c.nav("access", { user: v, show: "activity" }) : k === "role" && v !== "–" && v !== "(unknown role)" ? c.nav("access", { role: v, show: "activity" }) : undefined;
   const gone = new Set(s.data?.gone ?? []);
+  const subs = [{ key: "overview", label: "Overview" }, { key: "who", label: "Who did what" },
+    ...(s.data?.through?.rows.length ? [{ key: "through", label: "Through views" }] : []), { key: "when", label: "When" }];
+  const sub = subs.some((t) => t.key === c.params.asub) ? c.params.asub! : "overview"; // the page's parts as tabs (URL asub=)
+  const pick = (k: string) => c.set({ asub: k === "overview" ? null : k }, { stay: true });
   const link = (k: ActDim, v: string) => k === "client" || /^Other \(\d+\)$/.test(v) ? v
     : gone.has(v) ? <span className="ae-mono" title={`${v}: not in this snapshot`}>{k === "object" ? tail(v) : v}</span>
     : <button type="button" className="ae-link ae-mono" title={v} onClick={() => open(k, v)}>{k === "object" ? tail(v) : v}</button>;
@@ -39,6 +43,8 @@ export function AllActivityPageView() {
           {d.note && <Banner title="Activity partly read" lines={[d.note]} />}
           {!d.total ? <p className="ae-log-lead">No use recorded in the last {d.days} days.</p> : <>
             <p className="ae-log-lead">{r === "object" ? tail(d.dims![r][0].key) : d.dims![r][0].key} {r === "object" ? "gets" : r === "client" ? "brings" : "makes"} {Math.round((100 * d.dims![r][0].n) / d.total)}% of all queries</p>
+            <Tabs nav={2} tabs={subs} active={sub} onChange={pick} />
+            {sub === "overview" && <>
             <div className="ae-log-tiles ae-log-three">
               <Tile label="Queries" value={fmt(d.total)} cap={`${fmt(d.reads!)} reads · ${fmt(d.writes!)} writes · ${fmt(d.ddl!)} definition changes · ${d.days} days`} />
               <Tile label="Main client" value={d.dims!.client[0].key} cap={`${Math.round((100 * d.dims!.client[0].n) / d.total)}% of the queries${d.dims!.client.length > 1 ? `, then ${d.dims!.client.slice(1, 4).map((x) => x.key).join(", ")}` : ""}`} />
@@ -48,8 +54,10 @@ export function AllActivityPageView() {
               right={<FilterChips label="Across" value={across} onPick={(v) => c.set({ c: v })} items={others.map((k) => ({ key: k, label: `× ${ONE[k].toLowerCase()}` }))} />}>
               <Cross d={d} link={link} />
             </Card>
-            <Card help={HELP["all.who"]} title="Who did what, with what, and when last" sub={d.who_total! > d.who!.length ? `The busiest ${d.who!.length} of ${fmt(d.who_total!)}` : undefined}>
-              <DataTable csv="activity.csv" rows={d.who!} columns={[
+            </>}
+            {(sub === "overview" || sub === "who") && <Card help={HELP["all.who"]} title={sub === "overview" ? "Busiest five: who did what, with what, and when last" : "Who did what, with what, and when last"}
+              sub={sub === "overview" ? <button type="button" className="ae-link" onClick={() => pick("who")}>All {fmt(d.who_total ?? d.who!.length)} rows →</button> : d.who_total! > d.who!.length ? `The busiest ${d.who!.length} of ${fmt(d.who_total!)}` : undefined}>
+              <DataTable csv="activity.csv" rows={sub === "overview" ? d.who!.slice(0, 5) : d.who!} columns={[
                 col("user", "User", (x: Who) => x.user, { wrap: "wrap", render: (x: Who) => <>{link("user", x.user)}{x.kind === "service" && <span className="ae-muted"> service</span>}</> }),
                 col("role", "Role used", (x: Who) => x.role, { wrap: "wrap", render: (x: Who) => link("role", x.role) }),
                 col("client", "Client", (x: Who) => x.client, { wrap: "wrap" }),
@@ -59,9 +67,9 @@ export function AllActivityPageView() {
                 col("off", "Off-hours", (x: Who) => x.off, { num: true }), col("last", "Last", (x: Who) => x.last, { wrap: "nowrap", render: (x: Who) => x.last.slice(5, 16) }),
               ]} />
               <p className="ae-muted"><span className="ae-sens-dot" /> sensitive</p>
-            </Card>
-            {d.through && <ThroughCard t={d.through} what="all" open={(k, v) => open(k as ActDim, v)} />}
-            <When d={d} />
+            </Card>}
+            {sub === "through" && d.through && <ThroughCard t={d.through} what="all" open={(k, v) => open(k as ActDim, v)} />}
+            {sub === "when" && <When d={d} />}
             <p className="ae-muted">ACCESS_HISTORY with QUERY_HISTORY and SESSIONS, {d.days} days to {d.last}. No query text.</p>
           </>}
         </div>
@@ -77,7 +85,7 @@ function When({ d }: { d: AllActivityPage }) {
   const xs = d.daily ?? [], top = Math.max(1, ...xs.map((x) => x.queries)), hs = d.by_hour ?? [], most = Math.max(1, ...hs.flat());
   if (!xs.length) return null;
   return (
-    <Fold label="When: per day and hour">
+    <>
       <Card help={HELP["all.day"]} title="Queries per day" sub={`${xs[0].day} to ${xs[xs.length - 1].day}. Red: outside business hours.`}>
         <div className="ae-daybars" role="img" aria-label={`Queries per day, at most ${fmt(top)}`}>
           {xs.map((x) => <span key={x.day} title={`${x.day}: ${fmt(x.queries)} queries, ${fmt(x.off)} outside business hours`} style={{ height: `${(100 * x.queries) / top}%` }}><i style={{ height: `${x.queries ? (100 * x.off) / x.queries : 0}%` }} /></span>)}</div>
@@ -87,7 +95,7 @@ function When({ d }: { d: AllActivityPage }) {
           {hs.map((row, i) => <div key={DAY[i]}><span className="ae-muted">{DAY[i]}</span>{row.map((n, h) => <i key={h} title={`${DAY[i]} ${h}:00: ${fmt(n)}`} style={{ background: n ? `color-mix(in srgb, var(--ae-accent) ${10 + (70 * n) / most}%, var(--ae-panel))` : undefined }} />)}</div>)}
           <div><span />{Array.from({ length: 24 }, (_, h) => <b key={h} className="ae-muted">{h % 3 ? "" : h}</b>)}</div></div>
       </Card>}
-    </Fold>
+    </>
   );
 }
 

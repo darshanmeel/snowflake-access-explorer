@@ -51,7 +51,7 @@ export function RulesPageView() {
               <NameList items={unknown} onOpen={(o) => c.nav("object", { name: o })} /></Banner>}
             <Tabs nav active={tab} onChange={pick} tabs={[
               { key: "checks", label: "To fix", count: Object.values(d.per_rule).reduce((n, x) => n + x, 0) },
-              { key: "fixes", label: "Plan fixes" },
+              { key: "fixes", label: "All findings" },
               { key: "admins", label: "Admins", count: d.admins_total, tone: d.admins_total ? "bad" : null },
               { key: "stale", label: "Inactive", count: d.stale_total, tone: d.stale_total ? "warn" : null },
               { key: "list", label: "Rules", count: c.meta.rules.length },
