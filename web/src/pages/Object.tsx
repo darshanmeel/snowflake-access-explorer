@@ -491,7 +491,6 @@ function Levels({ rows, fresh, me }: { rows: Hop[]; fresh: (n: string) => Fresh 
 }
 
 /** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
-/** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
 export function BeforeDrop({ sql, many = false, log }: { sql: string; many?: boolean; log?: string }) {
   const [open, setOpen] = useState<"" | "gl" | "log">("");
   const [done, setDone] = useState(false);
