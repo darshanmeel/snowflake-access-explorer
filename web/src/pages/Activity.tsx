@@ -5,7 +5,7 @@
 // client, per day), who used it, sensitive data seen, grant paths, every query as copy-only SQL, the checks.
 // ACCESS_HISTORY + QUERY_HISTORY + SESSIONS metadata only, never query text.
 import { HELP } from "./help";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, ChangedBy, Inferred, Readers, Through } from "../api/types";
 import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindPick, NameList, own, Pager, Tabs, type TabItem } from "../components";
@@ -210,7 +210,8 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       </>}
       {sub === "files" && <FileSections d={d} open={open} />}
       {sub === "through" && <>
-        {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
+        {d.through && (d.what === "object" ? <ThroughViews t={d.through} r={d.readers} name={d.name} from={from} open={open} />
+          : <ThroughCard t={d.through} what={d.what} from={from} open={open} />)}
         {d.inferred && <InferredCard x={d.inferred} open={open} />}
       </>}
       {sub === "when" && <div className="ae-log">
@@ -1041,6 +1042,39 @@ export function ThroughCard({ t, what, from = 0, open }: { t: Through; what: str
       ]} />
       {t.via.length > 1 && <p className="ae-muted">A query that names several views counts under the first by name: ACCESS_HISTORY does not say which view led to which table.</p>}
     </Card>
+  );
+}
+
+/** An object's reads through views, one card per view the queries named: the chain view → views in between (from the
+ * dependencies) → this object, and who read through it. from: the first day index of the period. */
+function ThroughViews({ t, r, name, from, open }: { t: Through; r?: Readers | null; name: string; from: number; open: Open }) {
+  const rows = t.rows.map((x) => ({ ...x, n: from ? x.daily.slice(from).reduce((a, v) => a + v, 0) : x.queries })).filter((x) => x.n > 0);
+  const views = new Map<string, typeof rows>();
+  for (const x of rows) views.set(x.via ?? "", [...(views.get(x.via ?? "") ?? []), x]);
+  const between = (v: string) => r?.rows.flatMap((x) => x.via).find((y) => y.view === v)?.between ?? [];
+  const list = [...views].sort((a, b) => b[1].reduce((n, x) => n + x.n, 0) - a[1].reduce((n, x) => n + x.n, 0));
+  if (!list.length) return null;
+  const total = rows.reduce((n, x) => n + x.n, 0);
+  return (
+    <>
+      <p className="ae-answer">{fmt(total)} reads reached {own(name)} through {plural(list.length, "view")}. Snowflake records the view a query named and this object; the views in between come from the view definitions.</p>
+      {list.map(([v, xs]) => (
+        <Card key={v} help={HELP["activity.through"]} title={v ? <>Through <span className="ae-mono">{v}</span></> : "Through a procedure or task (no view named)"}
+          right={<b>{fmt(xs.reduce((n, x) => n + x.n, 0))} reads · {plural(new Set(xs.map((x) => x.user)).size, "user")}</b>}>
+          {v && <div className="ae-chain">
+            <button type="button" className="ae-chain-box ae-link ae-mono" onClick={() => open("object", v)}>{tail2(v)}<small>named by the query</small></button>
+            {between(v).map((b) => <Fragment key={b}><span aria-hidden>→</span><button type="button" className="ae-chain-box ae-chain-mid ae-link ae-mono" onClick={() => open("object", b)}>{tail2(b)}<small>in between, inferred</small></button></Fragment>)}
+            <span aria-hidden>→</span><span className="ae-chain-box ae-chain-end ae-mono">{tail2(name)}</span>
+          </div>}
+          <DataTable rows={xs} csv={`through_${tail2(v || "procedure")}.csv`} filter={xs.length > 10} limit={10} sort={{ key: "n", dir: -1 }} columns={[
+            col("user", "User", (x: (typeof xs)[number]) => x.user, { render: (x: (typeof xs)[number]) => <button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button> }),
+            col("role", "Role", (x: (typeof xs)[number]) => x.role, { wrap: "wrap" }),
+            col("n", "Reads", (x: (typeof xs)[number]) => x.n, { num: true }),
+            col("days", "Days", (x: (typeof xs)[number]) => x.days, { num: true }),
+            col("last", "Last", (x: (typeof xs)[number]) => x.last, { wrap: "nowrap", render: (x: (typeof xs)[number]) => x.last.slice(5, 16) })]} />
+        </Card>))}
+      <p className="ae-muted ae-small">These reads are not in the query totals on Overview, which count queries that named this object. A query through two views counts once for each.</p>
+    </>
   );
 }
 
