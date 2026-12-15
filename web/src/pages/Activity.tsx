@@ -182,9 +182,9 @@ function Activity({ d: raw }: { d: ActivityPage }) {
         lines={["Off-hours, who touched what, hours, the matrix, clients and the object detail count only these rows, so quiet use (often the odd-hours rows) may be missing. Moving the business time recounts the days from them too. The DDL list has every change."]} />}
       {!rows.length ? <p className="ae-log-lead">No use in the last {days} days. Pick a longer period above.</p> : <>
       <p className="ae-log-lead">{lead(d, objs, total, days, from)}</p>
-      {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} />}
-      {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
+      {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} thru={d.readers ? readersIn(d.readers, from).reduce((a, x) => a + x.tn, 0) : 0} />}
       <WithWhat d={d} work={work} open={open} />
+      {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
       <WhoUsed d={d} work={work} open={open} />
       <FileSections d={d} open={open} />
       {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
@@ -228,14 +228,14 @@ function Activity({ d: raw }: { d: ActivityPage }) {
 }
 
 /** Queries, the main client and off-hours use of the period. */
-function Brief({ d, work, days }: { d: ActivityPage; work: Work; days: number }) {
+function Brief({ d, work, days, thru = 0 }: { d: ActivityPage; work: Work; days: number; thru?: number }) {
   const rows = d.rows!, n = (a: string) => rows.filter((r) => r.action === a).reduce((s, r) => s + r.queries, 0);
   const total = rows.reduce((s, r) => s + r.queries, 0), off = rows.reduce((s, r) => s + offOf(r, work), 0);
   const cl = d.by!.client;
   const pc = (v: number) => `${total ? Math.round((100 * v) / total) : 0}%`;
   return (
     <div className="ae-log-tiles ae-log-three">
-      <Tile label={`queries in ${days} days`} value={fmt(total)} cap={`${fmt(n("READ"))} reads, ${fmt(n("WRITE"))} writes, ${fmt(n("DDL"))} definition changes`} />
+      <Tile label={`queries in ${days} days`} value={fmt(total)} cap={`${fmt(n("READ"))} reads, ${fmt(n("WRITE"))} writes, ${fmt(n("DDL"))} definition changes${thru ? `; reads through views (${fmt(thru)}) are not in this total` : ""}`} />
       <Tile label={`is the main client${cl[0] ? `, ${pc(sum(cl[0]))}` : ""}`} value={cl[0]?.key ?? "–"} cap={cl[0] ? (cl[1] ? `then ${cl.slice(1, 4).map((x) => x.key).join(", ")}` : "the only one") : ""} />
       <Tile label="outside business hours" value={fmt(off)} cap={`${pc(off)} of all`} tone={off ? "warn" : null} />
     </div>
@@ -935,14 +935,15 @@ function ReadersCard({ r, from = 0, open }: { r: Readers; from?: number; open: O
   const rows = readersIn(r, from);
   if (!rows.length) return null;
   return (
-    <Card help={HELP["activity.readers"]} title={readersHead(r, from)} sub="One row per user: read directly, through a view the query named, or both">
-      <DataTable rows={rows} csv="readers.csv" filter={rows.length > 10} sort={{ key: "n", dir: -1 }} columns={[
+    <Card help={HELP["activity.readers"]} title={readersHead(r, from)} sub="One row per user, most queries first: read directly, through a view the query named, or both. Through a view counts per view, so a query through two views counts twice; these reads are not in the query totals above">
+      <DataTable rows={rows} csv="readers.csv" filter={rows.length > 10} limit={5} sort={{ key: "n", dir: -1 }} columns={[
         col<R>("user", "User", (x) => x.user, { render: (x) => <><button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>{x.kind !== "person" && <span className="ae-muted"> {x.kind}</span>}</> }),
         col<R>("marks", "How", (x) => x.marks.join(", "), { wrap: "wrap", render: (x) => <>
           {x.dn > 0 && <span className="ae-tag">direct</span>}
-          {x.tn > 0 && x.via.map((v) => v.view
-            ? <span key={v.view} className="ae-tag" title={[v.view, ...v.between].join(" > ")}>through <button type="button" className="ae-link ae-mono" onClick={() => open("object", v.view!)}>{tail2(v.view)}</button>{v.between.length > 0 && <span className="ae-muted"> &gt; {v.between.map(tail2).join(" > ")}</span>}</span>
-            : <span key="-" className="ae-tag" title="The query named no view: an owner's-rights procedure or task">through a procedure or task</span>)}</> }),
+          {x.tn > 0 && x.via.slice(0, 2).map((v) => v.view
+            ? <span key={v.view} className="ae-tag" title={[v.view, ...v.between].join(" > ")}>through <button type="button" className="ae-link ae-mono" onClick={() => open("object", v.view!)}>{tail2(v.view)}</button>{v.between.length > 0 && <span className="ae-muted"> +{v.between.length} between</span>}</span>
+            : <span key="-" className="ae-tag" title="The query named no view: an owner's-rights procedure or task">through a procedure or task</span>)}
+          {x.tn > 0 && x.via.length > 2 && <span className="ae-muted" title={x.via.map((v) => [v.view ?? "a procedure or task", ...v.between].join(" > ")).join("; ")}> +{x.via.length - 2} more views</span>}</> }),
         col<R>("roles", "Roles used", (x) => x.roles.join(", "), { wrap: "wrap", render: (x) => <span className="ae-mono">{x.roles.join(", ")}</span> }),
         col<R>("dn", "Direct reads", (x) => x.dn, { num: true }),
         col<R>("tn", "Through a view", (x) => x.tn, { num: true }),
