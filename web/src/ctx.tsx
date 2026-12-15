@@ -22,7 +22,7 @@ export const useApp = () => useContext(AppCtx);
 
 /** API params of the page: the URL params plus view. */
 // tfocus / afocus narrow one graph that asks on its own (a Privileges tab diagram, Activity): not the page's call
-export const apiParams = (c: Ctx) => ({ ...c.params, tfocus: undefined, afocus: undefined, pane: undefined, asub: undefined, view: c.view }); // pane: every Access tab shares one fetch; asub: Activity's sub-tab
+export const apiParams = (c: Ctx) => ({ ...c.params, tfocus: undefined, afocus: undefined, pane: undefined, asub: undefined, lsub: undefined, view: c.view }); // pane: every Access tab shares one fetch; asub / lsub: Activity's and Lineage's sub-tabs
 
 const base = (id: string) => id.replace(/ \(user\)$/, "");
 

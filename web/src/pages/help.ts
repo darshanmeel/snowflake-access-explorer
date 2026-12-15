@@ -124,6 +124,10 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["What it is built from (left) and what is built on it (right), one level per lane", "Dashed: defined (a view reads it); blue: copied by a write; crowded levels in schema boxes"],
     use: ["See what breaks if this object changes", "Trace sensitive data back to where it lands first"],
   },
+  "obj.lineage_near": {
+    shows: ["The objects one step before (upstream) or after (downstream) this one, the five with the most copies first", "How each links: defined (a view reads it), copied or joined by a write, with its queries and last run"],
+    use: ["See at a glance what feeds this object and what it feeds", "Open one to follow the chain, or Full lineage for every level"],
+  },
   "obj.links": {
     shows: ["Each external table reading this stage's files, and each pipe loading from it into a table", "Pipes from ACCOUNT_USAGE.PIPES on every read; external tables from SHOW EXTERNAL TABLES in a deep read (run.py --deep, or P_SOURCE 'DEEP'), kept until the next one"],
     use: ["See every table that breaks when the stage or its files change", "Open the other end to check its files and loads"],

@@ -1306,3 +1306,10 @@ summary:focus:not(:focus-visible) { outline: none; }
 .main > .ae-headrow, .main > .ae-pagehead:not(.ae-pagehead-quiet) { background: var(--ae-accent_soft); margin: -4px -4px 16px; padding: 16px 20px;
   border-radius: 10px; align-items: center; }
 @media print { .main > .ae-headrow, .main > .ae-pagehead { background: none; padding: 0; margin: 0 0 8px; } }
+
+/* inner tabs promoted to folder tabs (the menu holds the main ones): counts and warning colours stay */
+.ae-tabs-l1.ae-tabs-up .ae-tab-count { display: inline; }
+.ae-tabs-l1.ae-tabs-up .ae-tab.ae-tone-bad { color: var(--ae-bad_ink); }
+.ae-tabs-l1.ae-tabs-up .ae-tab.ae-tone-warn { color: var(--ae-warn_ink); }
+.side-sub-n.ae-tone-bad { color: var(--ae-bad_ink); }
+.side-sub-n.ae-tone-warn { color: var(--ae-warn_ink); }

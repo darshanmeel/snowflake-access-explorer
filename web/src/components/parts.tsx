@@ -82,15 +82,15 @@ export function Tabs({ tabs, active, onChange, nav }: { tabs: TabItem[]; active:
   if (level === 1 && slot) return createPortal(
     <div className="side-subs" role="tablist" aria-orientation="vertical">
       {tabs.map((t, i) => (
-        <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active ? 0 : -1}
+        <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active || !tabs.some((x) => x.key === active) && !i ? 0 : -1}
           className={t.key === active ? "on" : ""} onClick={() => onChange(t.key)} onKeyDown={(e) => move(e, i)}>
           <span>{t.label}</span>{t.count != null && <span className={`side-sub-n${t.tone ? ` ae-tone-${t.tone}` : ""}`}>{t.count}</span>}
         </button>
       ))}
     </div>, slot);
-  const shown = level === 2 && slot ? 1 : level; // the menu holds the main tabs: the inner ones take their folder look
+  const up = level === 2 && !!slot; // the menu holds the main tabs: the inner ones take their folder look, counts and colours kept
   return (
-    <div className={`ae-tabs${shown ? ` ae-tabs-l${shown}` : ""}`} role="tablist">
+    <div className={`ae-tabs${up ? " ae-tabs-l1 ae-tabs-up" : level ? ` ae-tabs-l${level}` : ""}`} role="tablist">
       {tabs.map((t, i) => (
         <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active || !tabs.some((x) => x.key === active) && !i ? 0 : -1}
           className={`ae-tab${t.key === active ? " on" : ""}${t.tone ? ` ae-tone-${t.tone}` : ""}`} onClick={() => onChange(t.key)}

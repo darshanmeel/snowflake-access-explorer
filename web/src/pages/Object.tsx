@@ -1,10 +1,12 @@
 // Screen 2: who has access to a table (or any object), or to the admin roles (preset=admin). Overview (the object page's
 // summary and graph) first; People by level, by path and users × privileges; Columns; Activity; History.
-import { Fragment, useContext, useEffect, useState } from "react";
+import { LevelNote, LevelPick, LoopNote, Loops, ReadPick } from "./ColLineage";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import { download as saveCsv, useApi } from "../api/client";
-import type { FileLink, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
-import { ActiveTag, PatternTag, SqlCtx, copyText, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, GroupedGrantees, KindChips, KpiRow, ListToolbar, MiniBar, NameList, own, PathChips, Tabs, Toggle, useCsv } from "../components";
+import type { FileLink, Fresh, GraphNode, Lineage, LineageNode, ListItem, MatrixRow, MaybeFrom, SensMark, ObjectPage, RulesPage, WhoEntry, WhoPage, WhoPerson, WhoRole, WhoState } from "../api/types";
+import { ActiveTag, PatternTag, SqlCtx, bridge, levelsOf, withinLevels, copyText, LineModeLegend, LineModePick, nameMatch, paint, type LineMode, type NameMode, Rows, Fold, Banner, Card, Chips, DataTable, EmptyState, Figs, FilterChips, foldLanes, Graph, GroupedGrantees, LineageLegend, KindChips, KpiRow, ListToolbar, MiniBar, NameList, own, PathChips, Tabs, Toggle, useCsv } from "../components";
 import { apiParams, AppCtx, useApp, useOpen } from "../ctx";
+import { FRESH, TOKENS } from "../components/theme";
 import { BuiltinNote, col, Controls, CutBanner, GraphCard, Head, Load, NameLink, PathCell, pathCol, Pick, PickFirst, Risks, Sel, StateTag, Tog } from "./common";
 import { ActivityTab, UseLine } from "./Activity";
 import { ChangeFeed } from "./Changes";
@@ -15,6 +17,7 @@ import { changeOfPath, WhatIfButton } from "./Whatif";
 import { byLevel, NOTE, ORDER, sameLabel, stepsOf, TITLE } from "./who";
 import { doOf, usedHow } from "./verdict";
 import { HELP } from "./help";
+import { runWords } from "../components/Graph";
 
 const STATES: [WhoState, string][] = [["active", "Active"], ["dormant", "Dormant"], ["disabled", "Disabled"], ["service", "Service"]];
 const STATUS: Record<string, string> = { active: "Active", dormant: "Dormant", never: "Never logged in", disabled: "Disabled" };
@@ -109,7 +112,10 @@ function Who({ d }: { d: WhoPage }) {
         {d.by_role && lvl2([{ key: "sens", label: "Per column" }, { key: "sees", label: "By role" }], "sens")}
       </>}
       {show === "detail" && ln && <ExposedNote ln={ln} />}
-      {show === "lineage" && ln && <LineageOverview ln={ln} links={d.links} deep={d.deep} />}
+      {show === "lineage" && ln && <>
+        <Tabs nav={2} active={c.params.lsub === "full" ? "full" : "overview"} onChange={(k) => c.set({ lsub: k === "overview" ? null : k }, { stay: true })}
+          tabs={[{ key: "overview", label: "Overview" }, { key: "full", label: "Full lineage" }]} />
+        {c.params.lsub === "full" ? <LineageTab ln={ln} links={d.links} deep={d.deep} /> : <LineageOverview ln={ln} links={d.links} deep={d.deep} />}</>}
       {show === "activity" && <ActivityTab what="object" name={o.id ?? ""} user={c.params.as} />}
       {show === "history" && <ChangeFeed subject={o.id ?? ""} />}
       {(show === "people" || show === "detail") && <Risks list={d.risks} />}
@@ -225,7 +231,7 @@ function LineageOverview({ ln, links, deep }: { ln: Lineage; links: FileLink[]; 
   const side = (title: string, p: LineageNode) => {
     const xs = near(p);
     return (
-      <Card title={`${title} · ${xs.length + p.more} next to it`} sub={xs.length > 5 ? `The 5 with the most copies of ${xs.length + p.more}` : undefined}>
+      <Card help={HELP["obj.lineage_near"]} title={`${title} · ${xs.length + p.more} next to it`} sub={xs.length > 5 ? `The 5 with the most copies of ${xs.length + p.more}` : undefined}>
         {xs.length ? <ul className="ae-plain">{xs.slice(0, 5).map((x) => <li key={x.name}>
           <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: x.name, show: "lineage" })}>{x.name}</button>
           {x.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>} <span className="ae-muted">{(x.type ?? "").toLowerCase()} · {how(x)}</span></li>)}</ul>
@@ -247,7 +253,8 @@ function LineageOverview({ ln, links, deep }: { ln: Lineage; links: FileLink[]; 
         { label: "Upstream", value: up.toLocaleString("en-US"), caption: "objects it is built or loaded from, every level" },
         { label: "Downstream", value: down.toLocaleString("en-US"), caption: "objects built on it or copied from it, every level" },
         { label: "Lines that close a loop", value: ln.loops?.length ?? 0, tone: ln.loops?.length ? "warn" : null }]} />
-      <p><button type="button" className="ae-btn" onClick={full}>Open the full lineage</button> <span className="ae-muted">graph, levels, filters and the objects table, on the Table lineage page</span></p>
+      <p><button type="button" className="ae-btn" onClick={() => c.set({ lsub: "full" }, { stay: true })}>Full lineage</button> <span className="ae-muted">graph, levels, way and how filters, every hop with its roles</span>
+        {" · "}<button type="button" className="ae-link" onClick={full}>with other tables, on the Table lineage page</button></p>
       <div className="ae-two">{side("Upstream", ln.up)}{side("Downstream", ln.down)}</div>
       {links.length > 0 && <Card help={HELP["obj.links"]} title={`Stage and pipe links · ${links.length}`} sub={`Pipes from ACCOUNT_USAGE.PIPES; external tables from ${deep?.at ? `the deep read of ${deep.at}` : "a deep read"}`}>
         <ul className="ae-plain">{links.map((l) => <li key={`${l.source}>${l.target}`}>{l.text[0].toUpperCase() + l.text.slice(1)}{" "}
@@ -268,8 +275,221 @@ export function PathCell2({ path }: { path: string[] }) {
   return <button type="button" className="ae-link ae-mono ae-small" title={path.join(" → ")} onClick={() => setOpen(true)}>{s(path[0])} … {s(path[path.length - 1])} · {path.length - 1} steps</button>;
 }
 
+/** What the object is built from, down to the base tables, and what is built on it (OBJECT_DEPENDENCIES). */
+type Hop = { object: string; type: string; scope: string; way: "upstream" | "downstream"; level: number; how: string; via: string;
+  queries: string; last: string; roles: string; sensitive: boolean; path: string[] }; // path: this object ... the object, in data-flow order
+
+function LineageTab({ ln, links, deep }: { ln: Lineage; links: FileLink[]; deep?: { at: string | null; ask: boolean } }) {
+  const c = useApp();
+  const [all, setAll] = useState(false); // every box drawn, no schema boxes
+  const [view, setView] = useState(""); // graph, levels or table; "": levels when big, else graph
+  const [way, setWay] = useState(""); // "", upstream, downstream
+  const [db, setDb] = useState("");
+  const [sc, setSc] = useState(""); // DB.SCHEMA
+  const [how, setHow] = useState(""); // "", defined, copied, joined: only hops of that kind are followed
+  const [levels, setLevels] = useState<number | null | undefined>(undefined); // graph: steps each way; null: all
+  const [types, setTypes] = useState<string[]>([]); // object types to show (lower case), none: every type
+  const [lines, setLines] = useState<LineMode>("");
+  const [pat, setPat] = useState(""); // name patterns, comma-separated
+  const [patMode, setPatMode] = useState<NameMode>("contains");
+  const [hide, setHide] = useState(false); // filtered: hide the boxes outside the filter and bridge them, instead of fading
+  const info = useMemo(() => { // object -> its type, from the trees
+    const m = new Map<string, string | null>();
+    const walk = (p: LineageNode) => p.children.forEach((x) => { m.set(x.name, x.type); walk(x); });
+    walk(ln.up); walk(ln.down);
+    return m;
+  }, [ln]);
+  // kept: per way, the objects that match the filters, plus those on the way to one (the chain stays whole)
+  const kept = useMemo(() => {
+    const hit = (n: string, ty: string | null | undefined) => (!db || n.split(".")[0] === db) && (!sc || n.split(".").slice(0, 2).join(".") === sc)
+      && (!types.length || types.includes(ty ? ty.toLowerCase() : "unknown")) && nameMatch(n, pat, patMode);
+    const kind = (x: LineageNode) => !how || (how === "defined" ? x.defined : how === "joined" ? !!x.copy?.joined : !!x.copy && !x.copy.joined);
+    const keep = (p: LineageNode, into: Set<string>): boolean => {
+      let any = false;
+      for (const x of p.children) {
+        if (!kind(x)) continue;
+        if ((!x.cycle && !x.seen && keep(x, into)) || hit(x.name, x.type)) { into.add(x.name); any = true; }
+      }
+      return any;
+    };
+    const up = new Set<string>(), down = new Set<string>();
+    if (way !== "downstream") keep(ln.up, up);
+    if (way !== "upstream") keep(ln.down, down);
+    // kept only to join a match to this object: drawn faded
+    const path = new Set([...up, ...down].filter((n) => { const x = info.get(n); return !hit(n, x); }));
+    return { up, down, hit, path };
+  }, [ln, way, db, sc, how, types, info, pat, patMode]);
+  const filtered = !!(way || db || sc || how || types.length || pat.trim());
+  const most = levelsOf(ln.graph);
+  const lv = levels === undefined ? 1 : levels; // 1 level each way unless picked
+  const shownGraph = useMemo(() => {
+    const g0 = ln.graph && withinLevels(ln.graph, lv);
+    if (!g0 || !filtered) return g0;
+    const ids = new Set([g0.selected ?? "", ...kept.up, ...kept.down]);
+    for (const n of g0.nodes) if (n.run && g0.edges.some((e) => e.target === n.id && ids.has(e.source)) && g0.edges.some((e) => e.source === n.id && ids.has(e.target))) ids.add(n.id);
+    const nodes = g0.nodes.filter((n) => ids.has(n.id));
+    const lanes = g0.lanes.filter((l) => nodes.some((n) => n.lane === l.index));
+    const at = new Map(lanes.map((l, i) => [l.index, i]));
+    return { ...g0, lanes: lanes.map((l, i) => ({ ...l, index: i })), nodes: nodes.map((n) => ({ ...n, lane: at.get(n.lane) ?? 0 })),
+      edges: g0.edges.filter((e) => ids.has(e.source) && ids.has(e.target)
+        && (!how || e.privs.includes(how))) };
+  }, [ln.graph, kept, filtered, how, lv]);
+  const nodeOf = useMemo(() => new Map((ln.graph?.nodes ?? []).map((n): [string, GraphNode] => [n.id, n])), [ln.graph]);
+  const runsOf = useMemo(() => new Map((ln.graph?.edges ?? []).filter((e) => e.runs?.length).map((e): [string, string[]] => [`${e.source}>${e.target}`, e.runs!])), [ln.graph]);
+  const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
+  const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
+  const up = count(ln.up), down = count(ln.down);
+  if (!up && !down) return <><BeforeDrop sql={ln.check_sql} /><EmptyState title="No lineage in this data">{ln.ok
+    ? `Nothing is defined on it or built from it, and nothing was copied into or out of it in the last ${ln.days} days. Snowflake's own lineage may know more: see </> under Columns.`
+    : ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
+  const g = all ? shownGraph : folded;
+  const tab = view || (up + down > 40 ? "levels" : "graph");
+  const boxes = !!folded && !!shownGraph && folded.nodes.length < shownGraph.nodes.length;
+  const hops: Hop[] = []; // one row per hop: the object, its level before or after this one, and the object it links to
+  const walk = (p: LineageNode, back: boolean, level: number, chain: string[] = [ln.up.name]) => p.children.forEach((x) => {
+    const path = [...chain, x.name];
+    hops.push({ object: x.name, type: (x.type ?? "").toLowerCase(), scope: x.name.split(".").slice(0, -1).join("."),
+      way: back ? "upstream" : "downstream", level, how: [...(x.defined ? ["defined"] : []), ...(x.copy?.joined ? ["joined"] : []), ...(x.copy?.older ? [x.copy.joined ? "" : "copied"] : x.copy?.types ?? [])].filter(Boolean).join(" + ") + (x.cycle ? " · ↺ loops back" : ""),
+      via: p.name, queries: x.copy && !x.copy.older ? String(x.copy.queries) : "", last: x.copy?.last ?? "", roles: x.copy?.roles.join(", ") ?? "", sensitive: x.sensitive,
+      path: back ? [...path].reverse() : path });
+    if (!x.cycle && !x.seen) walk(x, back, level + 1, path);
+  });
+  walk(ln.up, true, 1);
+  walk(ln.down, false, 1);
+  const names = [...new Set(hops.map((h) => h.object))];
+  const dbs = [...new Set(names.map((n) => n.split(".")[0]))].sort();
+  const tyN = new Map<string, number>(); // object types in the lineage, with how many
+  for (const n of names) { const ty = hops.find((h) => h.object === n)?.type || "unknown"; tyN.set(ty, (tyN.get(ty) ?? 0) + 1); }
+  const flip = (ty: string) => setTypes(types.includes(ty) ? types.filter((x) => x !== ty) : [...types, ty]);
+  const scs = [...new Set(names.filter((n) => !db || n.split(".")[0] === db).map((n) => n.split(".").slice(0, 2).join(".")))].sort();
+  const rows = filtered ? hops.filter((h) => (!way || h.way === way) && kept.hit(h.object, h.type) && (h.way === "upstream" ? kept.up : kept.down).has(h.object)
+    && (!how || (how === "defined" ? h.how.includes("defined") : how === "joined" ? h.how.includes("joined")
+      : !h.how.includes("joined") && h.how.replace("defined", "").replace(" + ", "") !== ""))) : hops; // the table: matches only
+  const shownRows = ln.act ? rows.filter((h) => nodeOf.get(h.object)?.active?.state === ln.act) : rows;
+  const hopRuns = (h: Hop) => runsOf.get(h.way === "upstream" ? `${h.object}>${h.via}` : `${h.via}>${h.object}`) ?? [];
+  const name = own(ln.up.name);
+  const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n })}>{n}</button>;
+  return (
+    <>
+      {!ln.ok && <Banner tone="warn" title="Copies only: view definitions not read">{ln.reason}</Banner>}
+      {ln.exposed.filter((x) => x.users || x.roles.length).map((x) => (
+        <Banner key={x.object} tone="bad" title={`${x.users ? plural(x.users, "reader") : plural(x.roles.length, "role")} see sensitive ${x.object} only through this object`}>
+          <p>{x.columns.length ? `In clear: ${x.columns.join(", ")}.` : "Whole object tagged sensitive."} A view runs with its owner's rights.</p>
+          {x.users > 0 && <NameList items={x.names} max={5} onOpen={(u) => c.nav("access", { user: u })} />}
+          {x.roles.length > 0 && <NameList items={x.roles} max={5} onOpen={(r) => c.nav("role", { name: r })} />}
+        </Banner>
+      ))}
+      <BeforeDrop sql={ln.check_sql} />
+      <Tabs nav={3} active={tab} onChange={setView} tabs={[{ key: "graph", label: "Graph" }, { key: "levels", label: "Levels" }, { key: "table", label: "Table", count: shownRows.length }]} />
+      <Controls>
+        <Sel label="Way" value={way} onPick={setWay} options={[["", "Upstream and downstream"], ["upstream", "Upstream only"], ["downstream", "Downstream only"]]} />
+        <Sel label="How" value={how} onPick={setHow} options={[["", "Defined, copied and joined"], ["defined", "Defined only (dashed)"], ["copied", "Copied only (blue)"], ["joined", "Joined or filtered only (dotted)"]]} />
+        {most > 1 && <LevelPick value={lv} most={most} onPick={setLevels} />}
+        <LineModePick value={lines} onPick={setLines} />
+        <ReadPick value={ln.act ?? ""} onPick={(v) => c.set({ act: v || null }, { stay: true })} />
+        <Tog label="Show procedures and tasks as boxes" on={!!ln.runs} onPick={(v) => c.set({ runs: v ? "1" : null }, { stay: true })}
+          help="A copy a procedure or task ran goes source → procedure or task → target, in a Run by lane" />
+        <Sel label="Database" value={db} onPick={(v) => { setDb(v); setSc(""); }} options={[["", "Any database"], ...dbs.map((x): [string, string] => [x, x])]} />
+        <Sel label="Schema" value={sc} onPick={setSc} options={[["", "Any schema"], ...scs.map((x): [string, string] => [x, x])]} />
+        <label className="ae-field"><span>Name (comma-separated)</span>
+          <span className="ae-inline"><input className="ae-input" type="search" placeholder="e.g. stg_, tmp_" value={pat} onChange={(e) => setPat(e.target.value)} />
+            <select className="ae-input" aria-label="How a name matches" value={patMode} onChange={(e) => setPatMode(e.target.value as NameMode)}>
+              <option value="contains">contains</option><option value="starts">starts with</option><option value="ends">ends with</option><option value="regex">regex</option></select></span></label>
+        {filtered && <label className="ae-field"><span>Others</span><select className="ae-input" value={hide ? "hide" : "fade"} onChange={(e) => setHide(e.target.value === "hide")}>
+          <option value="fade">fade them</option><option value="hide">hide them, bridge the gaps</option></select></label>}
+        {filtered && <button type="button" className="ae-chip ae-chip-plain" onClick={() => { setWay(""); setDb(""); setSc(""); setHow(""); setTypes([]); setPat(""); }}>Clear ×</button>}
+      </Controls>
+      <fieldset className="ae-checks"><legend>Object types (none ticked: every type)</legend>
+        {[...tyN].sort((a, b) => b[1] - a[1]).map(([ty, n]) => (
+          <label key={ty}><input type="checkbox" checked={types.includes(ty)} onChange={() => flip(ty)} />{ty} <span className="ae-muted">{n}</span></label>
+        ))}
+        {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
+      </fieldset>
+      {filtered && tab === "graph" && <p className="ae-muted">{hide ? "Boxes outside the filter are hidden: a dotted line goes through them." : "Faded boxes are outside the filter: they stay only to join a match to this object."}</p>}
+      {tab === "levels" && <Levels rows={rows} fresh={(n) => shownGraph?.nodes.find((x) => x.id === n)?.fresh ?? null} me={ln.up.name} />}
+      {tab === "graph" && g && <Card help={HELP["obj.lineage"]} title="Lineage" sub={`${plural(up, "object")} before it · ${plural(down, "object")} after it${filtered ? ` · ${(shownGraph?.nodes.length ?? 1) - 1} shown by the filter` : ""}${boxes && !all ? " · crowded levels in schema boxes" : ""}`} sql={ln.sql}
+        right={(boxes || all) ? <button type="button" className="ae-btn" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "Schema boxes" : "Open all"}</button> : undefined}>
+        {ln.act && <p className="ae-muted ae-small">Faded: {ln.act === "active" ? "not read" : "read"} in the last 6 months. They stay so the chains stay whole.</p>}
+        <Graph graph={paint(hide && filtered ? bridge(g, new Set(g.nodes.filter((n) => !kept.path.has(n.id)).map((n) => n.id))) : g, lines)} theme={c.theme} legend={false} fade={filtered && !hide ? kept.path : undefined} onNodeClick={(n) => n.action?.kind === "page" && c.nav("object", n.action.params)} />
+        <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />
+        <LoopNote loops={ln.loops ?? []} />
+        <LineModeLegend mode={lines} theme={c.theme} />
+        <LineageLegend graph={g} theme={c.theme} />
+        <details className="ae-muted"><summary>Where this comes from</summary>
+          <p>Defined: OBJECT_DEPENDENCIES, up to 3 hours behind. Copied: writes in ACCESS_HISTORY, last {ln.days} days (statement type and roles for the last {ln.act_days}){ln.copies ? "" : " (not read in this data)"}. Not linked: objects reached only through a function, or through a procedure's separate queries.</p>
+        </details>
+        <UsedOnly days={ln.days} />
+      </Card>}
+      {tab === "graph" && g && <Loops loops={ln.loops ?? []} />}
+      {tab === "graph" && links.length > 0 && <Card help={HELP["obj.links"]} title={`Stage and pipe links · ${links.length}`} sub={`Pipes from ACCOUNT_USAGE.PIPES; external tables from ${deep?.at ? `the deep read of ${deep.at}` : "a deep read"}: drawn as defined lines`}>
+        <ul className="ae-plain">{links.map((l) => <li key={`${l.source}>${l.target}`}>{l.text[0].toUpperCase() + l.text.slice(1)}{" "}
+          <button type="button" className="ae-link" onClick={() => c.nav("object", { name: l.source === ln.up.name ? l.target : l.source, show: "lineage" })}>open {(l.source === ln.up.name ? l.target : l.source).split(".").pop()}</button></li>)}</ul>
+      </Card>}
+      {tab === "graph" && deep?.ask && <p className="ae-muted">External tables are linked to their stage only by a deep read (SHOW EXTERNAL TABLES, minutes on a big account): <code>python run.py --deep</code>, or <code>CALL SP_ACCESS_SNAPSHOT('DEEP')</code>.</p>}
+      {tab === "table" && <Card help={HELP["obj.lineage_table"]} title="Upstream and downstream" sub="Level 1 links to this object, level 2 to a level 1 object, and so on." sql={ln.sql}>
+        <DataTable csv={`${name}_lineage.csv`} rows={shownRows} limit={50} columns={[
+          col("w", "Way", (r: Hop) => r.way, { wrap: "nowrap" }),
+          col("n", "Level", (r: Hop) => r.level, { wrap: "nowrap" }),
+          col("o", "Object", (r: Hop) => r.object, { wrap: "wrap", render: (r: Hop) => <>{link(r.object)}{r.sensitive && <span className="ae-otag ae-sens-tag" style={{ marginLeft: 6 }}>Sensitive</span>}</> }),
+          col("t", "Type", (r: Hop) => r.type, { wrap: "nowrap" }),
+          col("s", "Schema", (r: Hop) => r.scope, { wrap: "wrap" }),
+          col("h", "How", (r: Hop) => r.how, { wrap: "nowrap" }),
+          col("v", "Linked to", (r: Hop) => r.via, { wrap: "wrap", render: (r: Hop) => link(r.via) }),
+          col("p", "Path", (r: Hop) => r.path.join(" > "), { wrap: "wrap", render: (r: Hop) => <PathCell2 path={r.path} /> }),
+          col("q", "Queries", (r: Hop) => r.queries, { wrap: "nowrap" }),
+          col("l", "Last run", (r: Hop) => r.last, { wrap: "nowrap" }),
+          col("r", "Roles", (r: Hop) => r.roles, { wrap: "wrap" }),
+          col("rd", "Read in 6 months", (r: Hop) => nodeOf.get(r.object)?.active?.text ?? "", { wrap: "nowrap", render: (r: Hop) => { const a = nodeOf.get(r.object)?.active; return a ? <ActiveTag a={a} /> : null; } }),
+          col("pt", "Files or writes", (r: Hop) => nodeOf.get(r.object)?.pattern?.text ?? "", { wrap: "nowrap", render: (r: Hop) => { const p = nodeOf.get(r.object)?.pattern; return p ? <PatternTag p={p} /> : null; } }),
+          col("rb", "Run by", (r: Hop) => hopRuns(r).join("; "), { wrap: "wrap", render: (r: Hop) => hopRuns(r).length ? <span title={hopRuns(r).join("\n")}>{runWords(hopRuns(r))}</span> : null })]} />
+      </Card>}
+      <ColumnLineage ln={ln} />
+    </>
+  );
+}
+
 /** Lineage as bands, one per level (-3 upstream ... +2 downstream): its objects, their type and last load, and what
  * each links to. Reads better than a big graph. */
+function Levels({ rows, fresh, me }: { rows: Hop[]; fresh: (n: string) => Fresh | null; me: string }) {
+  const c = useApp();
+  const t = TOKENS[c.theme];
+  const by = new Map<number, Map<string, Hop[]>>();
+  for (const r of rows) {
+    const l = r.way === "upstream" ? -r.level : r.level;
+    const m = by.get(l) ?? new Map<string, Hop[]>();
+    m.set(r.object, [...(m.get(r.object) ?? []), r]);
+    by.set(l, m);
+  }
+  const levels = [...by.keys(), 0].sort((a, b) => a - b);
+  const link = (n: string) => <button type="button" className="ae-link ae-mono ae-wrap" onClick={() => c.nav("object", { name: n, show: "lineage" })}>{n}</button>;
+  return (
+    <Card title="Levels" sub="One band per level: upstream above, this object, downstream below. Click a name to open its lineage.">
+      {levels.map((l) => {
+        const objs = l === 0 ? [] : [...(by.get(l) ?? new Map<string, Hop[]>()).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+        const side = l < 0 ? "up" : l > 0 ? "down" : "main";
+        return (
+          <section key={l} className={`ae-level ae-level-${side}`}>
+            <div className="ae-level-n"><b>{l > 0 ? `+${l}` : l}</b><span>{l < 0 ? "upstream" : l > 0 ? "downstream" : "this object"}</span></div>
+            <div className="ae-level-rows">
+              {l === 0 ? <div className="ae-mono"><b>{me}</b></div> : objs.map(([n, hs]) => {
+                const f = fresh(n);
+                return (
+                  <div key={n} className="ae-level-row">
+                    {f && <span className="ae-fresh-key" title={f.last ? `Last load ${f.last}` : "No load seen"} style={{ background: f.age === "none" ? "transparent" : t[FRESH[f.age][0]] as string, borderColor: t[FRESH[f.age][0]] as string }} />}
+                    {link(n)}<span className="ae-muted ae-small">{hs[0].type}</span>
+                    <span className="ae-muted ae-small">{l < 0 ? "feeds" : "from"} {hs.map((h) => own(h.via)).join(", ")} · {[...new Set(hs.map((h) => h.how))].join(", ")}</span>
+                  </div>);
+              })}
+              {l !== 0 && <div className="ae-muted ae-small">{plural(objs.length, "object")}</div>}
+            </div>
+          </section>);
+      })}
+    </Card>
+  );
+}
+
+/** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
+/** Before dropping or changing: Snowflake's GET_LINEAGE for the object(s), ready to copy. Always shown. */
 export function BeforeDrop({ sql, many = false, log }: { sql: string; many?: boolean; log?: string }) {
   const [open, setOpen] = useState<"" | "gl" | "log">("");
   const [done, setDone] = useState(false);
