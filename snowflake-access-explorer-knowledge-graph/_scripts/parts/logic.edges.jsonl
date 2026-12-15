@@ -454,7 +454,7 @@
 {"from": "test_case:test_access.py:test_activity", "to": "business_rule:activity_query_sql", "type": "illustrates", "evidence": "test_access.py:2895-2896", "status": "verified"}
 {"from": "doc:kg/logic/activity.md", "to": "business_rule:activity_query_sql", "type": "documents", "evidence": "snowflake-access-explorer-knowledge-graph/logic/activity.md:1", "status": "verified"}
 {"from": "function:server.py:who_data", "to": "business_rule:app_owner_rights", "type": "depends_on", "evidence": "server.py:2596", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:AppNote", "to": "business_rule:app_owner_rights", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:171-509", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:AppNote", "to": "business_rule:app_owner_rights", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:175-567", "status": "verified"}
 {"from": "function:access.py:page_sql", "to": "business_rule:page_sql", "type": "implements", "evidence": "access.py:7573-7683", "status": "verified"}
 {"from": "function:access.py:activity_section_sql", "to": "business_rule:activity_section_sql", "type": "implements", "evidence": "access.py:7543-7553", "status": "verified"}
 {"from": "test_case:test_server.py:test_sql_page", "to": "business_rule:page_sql", "type": "illustrates", "evidence": "test_server.py:1559-1577", "status": "verified"}
@@ -729,7 +729,7 @@
 {"from": "doc:kg/logic/scope-access.md", "to": "business_rule:blocked_lines", "type": "documents", "evidence": "logic/scope-access.md", "status": "verified"}
 {"from": "file:web/src/pages/blocked.test.tsx", "to": "business_rule:blocked_lines", "type": "illustrates", "evidence": "web/src/pages/blocked.test.tsx:6-15", "status": "verified"}
 {"from": "function:server.py:risk", "to": "business_rule:risk_tables", "type": "implements", "evidence": "server.py:1774-1777", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "business_rule:risk_tables", "type": "implements", "evidence": "web/src/components/kit.tsx:192-226", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "business_rule:risk_tables", "type": "implements", "evidence": "web/src/components/kit.tsx:205-239", "status": "verified"}
 {"from": "doc:kg/logic/risks-home.md", "to": "business_rule:risk_tables", "type": "documents", "evidence": "logic/risks-home.md", "status": "verified"}
 {"from": "test_case:test_server.py:test_risks", "to": "business_rule:risk_tables", "type": "illustrates", "evidence": "test_server.py:2248-2294", "status": "verified"}
 {"from": "function:access.py:compare", "to": "business_rule:compare_equal", "type": "implements", "evidence": "access.py:6586-6672", "status": "verified"}
@@ -741,7 +741,7 @@
 {"from": "function:server.py:rule_index", "to": "business_rule:rule_group_people", "type": "implements", "evidence": "server.py:4219-4231", "status": "verified"}
 {"from": "doc:kg/logic/rules.md", "to": "business_rule:rule_group_people", "type": "documents", "evidence": "logic/rules.md", "status": "verified"}
 {"from": "test_case:test_server.py:test_rules_paged", "to": "business_rule:rule_group_people", "type": "illustrates", "evidence": "test_server.py:1342-1344", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "business_rule:nav_subsections", "type": "implements", "evidence": "web/src/App.tsx:387-387", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "business_rule:nav_subsections", "type": "implements", "evidence": "web/src/App.tsx:194-202", "status": "verified"}
 {"from": "doc:kg/modules/web.md", "to": "business_rule:nav_subsections", "type": "documents", "evidence": "modules/web.md", "status": "verified"}
 {"from": "function:access.py:user_sens", "to": "business_rule:rule_29", "type": "implements", "evidence": "access.py:7733-7736", "status": "verified"}
 {"from": "function:access.py:sens_roles", "to": "business_rule:app_owner_rights", "type": "implements", "evidence": "access.py:7747", "status": "verified"}
@@ -862,7 +862,7 @@
 {"from": "function:access.py:access_kind", "to": "business_rule:access_kinds", "type": "implements", "evidence": "access.py:2978-2981", "status": "verified"}
 {"from": "function:access.py:act_kind", "to": "business_rule:access_kinds", "type": "implements", "evidence": "access.py:2984-2986", "status": "verified"}
 {"from": "function:access.py:kinds_of", "to": "business_rule:access_kinds", "type": "implements", "evidence": "access.py:2989-2991", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:KindChips", "to": "business_rule:access_kinds", "type": "implements", "evidence": "web/src/components/kit.tsx:80-91", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:KindChips", "to": "business_rule:access_kinds", "type": "implements", "evidence": "web/src/components/kit.tsx:80-104", "status": "verified"}
 {"from": "function:access.py:is_runtime", "to": "business_rule:app_runtime_users", "type": "implements", "evidence": "access.py:4156-4157", "status": "verified"}
 {"from": "function:access.py:app_self", "to": "business_rule:app_runtime_users", "type": "implements", "evidence": "access.py:4160-4164", "status": "verified"}
 {"from": "function:access.py:activity", "to": "business_rule:app_runtime_users", "type": "implements", "evidence": "access.py:7129", "status": "verified"}
@@ -881,13 +881,13 @@
 {"from": "function:access.py:late", "to": "business_rule:freshness", "type": "implements", "evidence": "access.py:8057-8060", "status": "verified"}
 {"from": "business_rule:freshness", "to": "config:access.py:FRESH", "type": "depends_on", "evidence": "access.py:8001", "status": "verified"}
 {"from": "function:access.py:drop_check_sql", "to": "business_rule:drop_check", "type": "implements", "evidence": "access.py:7880-7956", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "business_rule:drop_check", "type": "implements", "evidence": "web/src/pages/Object.tsx:437-450", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "business_rule:drop_check", "type": "implements", "evidence": "web/src/pages/Object.tsx:495-508", "status": "verified"}
 {"from": "function:server.py:collineage_page", "to": "business_rule:collineage_layout", "type": "implements", "evidence": "server.py:2774-2840", "status": "verified"}
 {"from": "function:server.py:split", "to": "business_rule:collineage_layout", "type": "implements", "evidence": "server.py:2941-2956", "status": "verified"}
 {"from": "function:server.py:place", "to": "business_rule:collineage_layout", "type": "implements", "evidence": "server.py:2962-2997", "status": "verified"}
 {"from": "function:server.py:multi_graph", "to": "business_rule:collineage_layout", "type": "implements", "evidence": "server.py:3000-3041", "status": "verified"}
 {"from": "function:server.py:columns_graph", "to": "business_rule:collineage_layout", "type": "implements", "evidence": "server.py:3077-3121", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:keepPath", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:386-403", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:keepPath", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:388-405", "status": "verified"}
 {"from": "business_rule:severity_low_when", "to": "config:access.py:LOW_WHEN", "type": "depends_on", "evidence": "access.py:214-216", "status": "verified"}
 {"from": "function:access.py:find", "to": "business_rule:severity_low_when", "type": "implements", "evidence": "access.py:9449", "status": "verified"}
 {"from": "function:access.py:rule17", "to": "business_rule:severity_low_when", "type": "implements", "evidence": "access.py:9708", "status": "verified"}
@@ -908,7 +908,7 @@
 {"from": "function:server.py:split", "to": "business_rule:freshness", "type": "implements", "evidence": "server.py:2953", "status": "verified"}
 {"from": "function:server.py:tables_graph", "to": "business_rule:freshness", "type": "implements", "evidence": "server.py:3067", "status": "verified"}
 {"from": "function:server.py:columns_graph", "to": "business_rule:freshness", "type": "implements", "evidence": "server.py:3112", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/pages/Object.tsx:240-257", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/pages/Object.tsx:305-322", "status": "verified"}
 {"from": "function:access.py:own_name", "to": "business_rule:blank_name", "type": "implements", "evidence": "access.py:3278-3280", "status": "verified"}
 {"from": "function:web/src/components/graphs.ts:own", "to": "business_rule:blank_name", "type": "implements", "evidence": "web/src/components/graphs.ts:6", "status": "verified"}
 {"from": "function:server.py:loops", "to": "business_rule:lineage_loops", "type": "implements", "evidence": "server.py:2699-2756", "status": "verified"}
@@ -926,8 +926,8 @@
 {"from": "function:access.py:activity_start", "to": "business_rule:lineage_incremental", "type": "implements", "evidence": "access.py:2539-2550", "status": "verified"}
 {"from": "function:access.py:col_hops", "to": "business_rule:column_lineage", "type": "implements", "evidence": "access.py:8494-8505", "status": "verified"}
 {"from": "function:access.py:col_walk", "to": "business_rule:column_lineage", "type": "implements", "evidence": "access.py:8511-8534", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:nameMatch", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:409", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:bridge", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:424", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:nameMatch", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:411", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:bridge", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:426", "status": "verified"}
 {"from": "function:access.py:head_end", "to": "business_rule:window_head_fill", "type": "implements", "evidence": "access.py:2474-2480", "status": "verified"}
 {"from": "function:access.py:activity_start", "to": "business_rule:window_head_fill", "type": "implements", "evidence": "access.py:2539-2551", "status": "verified"}
 {"from": "function:access.py:use_start", "to": "business_rule:window_head_fill", "type": "implements", "evidence": "access.py:2483-2494", "status": "verified"}

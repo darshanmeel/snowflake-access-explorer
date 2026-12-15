@@ -50,4 +50,4 @@ Asked about a database or schema, Can they? answers per table and view inside it
 ## Access kinds (`access_kind`, `act_kind`, `kinds_of`, `access.py:2975-2991`)
 - Four kinds, any combination (`kinds=read,dml`; none = all): read; dml (changes rows); ddl (owns, creates or alters: OWNERSHIP and manage privileges); execute (runs a function, procedure or task).
 - A grant's kind comes from its privilege class (`priv_cat`); USAGE on a container or warehouse and a held role have no kind and drop out when a filter is set. An Activity row's kind: a CALL is execute, else READ / WRITE / DDL (`act_kind`, used in `activity`, `access.py:7127`).
-- Pages: Access, An object, Activity and Can they? (`server.py:1670`, `server.py:3202`, `server.py:3793`); chips `KindChips` (`web/src/components/kit.tsx:80-91`); checked by `test_server.py:150`.
+- Pages: Access, An object, Activity and Can they? (`server.py:1670`, `server.py:3202`, `server.py:3793`); chips `KindChips` (`web/src/components/kit.tsx:80-104`); checked by `test_server.py:150`.

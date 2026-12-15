@@ -42,7 +42,7 @@ flowchart LR
 ## Switches: rules that do not run
 - `HIERARCHY=0` (`config:HIERARCHY`, `access.py:134`): the checks in `WALKS` = {3, 5, 7, 10, 11, 14, 17, 18, 19, 20, 21, 22, 23, 24, 29, 30} do not run; rule 6 runs without its reader count (`affects` None); `rule_rows` counts no "who loses access"; rule 17's What-if breaks list is off (`server.py:352`) — `access.py:9972-9974`, `access.py:9420`, `access.py:9622`. Pages still walk.
 - `ACTIVITY=0` (`config:ACTIVITY`): no activity rows, so rules 24-28 (`ACTIVITY_RULES`) are skipped — `access.py:9975`, `access.py:9986-9988`.
-- `skipped_rules()` -> `{rule: "skipped (HIERARCHY=0)" | "skipped (ACTIVITY=0)"}` — `access.py:9978-9989`. Risks & fixes and Home send it as `skipped`; `Passing` leaves skipped rules out (`server.py:4319-4359`, `server.py:1936`); the React pages say "N rules skipped: ..." (`skipNote`, `web/src/pages/Risks.tsx:145-149`, `web/src/pages/Rules.tsx:69`, `web/src/pages/Home.tsx:364`) and show the reason instead of "passes" (`web/src/pages/Risks.tsx:369`).
+- `skipped_rules()` -> `{rule: "skipped (HIERARCHY=0)" | "skipped (ACTIVITY=0)"}` — `access.py:9978-9989`. Risks & fixes and Home send it as `skipped`; `Passing` leaves skipped rules out (`server.py:4319-4359`, `server.py:1936`); the React pages say "N rules skipped: ..." (`skipNote`, `web/src/pages/Risks.tsx:145-149`, `web/src/pages/Rules.tsx:69`, `web/src/pages/Home.tsx:306`) and show the reason instead of "passes" (`web/src/pages/Risks.tsx:369`).
 - At the defaults nothing is skipped and every rule has a finding on the fake data (`test_switches`, `test_access.py:586-630`; both versions answer the same JSON, `test_server.py:1998-2033`).
 
 ## Rule table

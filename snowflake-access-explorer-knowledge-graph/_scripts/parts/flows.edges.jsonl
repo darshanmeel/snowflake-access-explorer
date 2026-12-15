@@ -168,7 +168,7 @@
 {"from": "test_case:test_server.py:test_activity", "to": "flow:activity_tab", "type": "illustrates", "evidence": "test_server.py:1457-1480", "status": "verified"}
 {"from": "test_case:test_sql.py:test_activity", "to": "flow:activity_read", "type": "illustrates", "evidence": "test_sql.py:362-379", "status": "verified"}
 {"from": "test_case:test_access.py:test_live", "to": "flow:activity_read", "type": "illustrates", "evidence": "test_access.py:812-843", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/App.tsx:485", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/App.tsx:501", "status": "verified"}
 {"from": "component:web/src/pages/common.tsx:SqlPanel", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/common.tsx:168", "status": "verified"}
 {"from": "endpoint:GET /api/sql", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:5387", "status": "verified"}
 {"from": "function:server.py:sql_page", "to": "flow:show_sql", "type": "part_of", "evidence": "server.py:3818", "status": "verified"}
@@ -188,7 +188,7 @@
 {"from": "endpoint:GET /api/progress", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:5318-5320", "status": "verified"}
 {"from": "function:web/src/api/client.ts:peek", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/api/client.ts:65", "status": "verified"}
 {"from": "component:web/src/components/LoadLog.tsx:LoadLog", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/components/LoadLog.tsx:7", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/App.tsx:502", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/App.tsx:507", "status": "verified"}
 {"from": "function:st_react.py:shown", "to": "flow:load_progress", "type": "part_of", "evidence": "st_react.py:56", "status": "verified"}
 {"from": "function:server.py:tracked", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "server.py:240", "status": "verified"}
 {"from": "function:server.py:tracked", "to": "flow:direct_live", "type": "part_of", "evidence": "server.py:240", "status": "verified"}
@@ -214,7 +214,7 @@
 {"from": "function:server.py:renew", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:5063", "status": "verified"}
 {"from": "function:server.py:call_snapshot", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:5105", "status": "verified"}
 {"from": "function:cache.py:swap", "to": "flow:background_refresh", "type": "part_of", "evidence": "cache.py:167", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:background_refresh", "type": "part_of", "evidence": "web/src/App.tsx:385", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:background_refresh", "type": "part_of", "evidence": "web/src/App.tsx:388", "status": "verified"}
 {"from": "function:access.py:step", "to": "flow:load_progress", "type": "part_of", "evidence": "access.py:894", "status": "verified"}
 {"from": "function:server.py:quiet_log", "to": "flow:load_progress", "type": "part_of", "evidence": "server.py:5425", "status": "verified"}
 {"from": "function:server.py:renew", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:5084", "status": "verified"}
@@ -351,7 +351,7 @@
 {"from": "function:server.py:subject_risks", "to": "flow:home", "type": "part_of", "evidence": "server.py:1818-1822", "status": "verified"}
 {"from": "function:server.py:risks_of", "to": "flow:home", "type": "part_of", "evidence": "server.py:1825-1873", "status": "verified"}
 {"from": "function:server.py:object_risks", "to": "flow:home", "type": "part_of", "evidence": "server.py:1876-1880", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "flow:home", "type": "part_of", "evidence": "web/src/components/kit.tsx:192-226", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "flow:home", "type": "part_of", "evidence": "web/src/components/kit.tsx:205-239", "status": "verified"}
 {"from": "function:server.py:home_page", "to": "function:server.py:home_summary", "type": "calls", "evidence": "server.py:1928", "status": "verified"}
 {"from": "function:server.py:home_page", "to": "function:server.py:home_cards", "type": "calls", "evidence": "server.py:1932", "status": "verified"}
 {"from": "function:server.py:subject_risks", "to": "function:server.py:risks_of", "type": "calls", "evidence": "server.py:1822", "status": "verified"}
@@ -362,7 +362,7 @@
 {"from": "function:access.py:ask_privs", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:3401", "status": "verified"}
 {"from": "component:web/src/pages/Check.tsx:Blocked", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:424-442", "status": "verified"}
 {"from": "test_case:test_server.py:test_check", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:488", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:66-116", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:67-97", "status": "verified"}
 {"from": "endpoint:GET /api/who", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:5152", "status": "verified"}
 {"from": "function:server.py:who_page", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:3192-3198", "status": "verified"}
 {"from": "function:server.py:who_all", "to": "flow:object_lineage", "type": "part_of", "evidence": "server.py:2542-2551", "status": "verified"}
@@ -398,11 +398,11 @@
 {"from": "function:access.py:freshness", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "access.py:8024-8054", "status": "verified"}
 {"from": "function:access.py:drop_check_sql", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "access.py:7880-7956", "status": "verified"}
 {"from": "component:web/src/pages/ColLineage.tsx:ColLineagePageView", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/pages/ColLineage.tsx:20-63", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:keepPath", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/components/graphs.ts:386-403", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:keepPath", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/components/graphs.ts:388-405", "status": "verified"}
 {"from": "function:access.py:drop_check_sql", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:7880-7956", "status": "verified"}
 {"from": "function:access.py:freshness", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:8024-8054", "status": "verified"}
 {"from": "function:access.py:late", "to": "flow:object_lineage", "type": "part_of", "evidence": "access.py:8057-8060", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:437-450", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:495-508", "status": "verified"}
 {"from": "test_case:test_server.py:test_paged", "to": "flow:column_lineage_page", "type": "illustrates", "evidence": "test_server.py:175-233", "status": "verified"}
 {"from": "ui_screen:tablelineage", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "server.py:38", "status": "verified"}
 {"from": "component:web/src/pages/ColLineage.tsx:TableLineagePageView", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/pages/ColLineage.tsx:20", "status": "verified"}

@@ -30,7 +30,7 @@ sequenceDiagram
 
 ## Steps
 
-1. UI: "My access" button shown unless `meta.mine_available === false`; click -> `post("mine/load")` (Reload: `?fresh=1`) then switch view; switching to My access from `review`, `flow`, `changes` (SHARED_ONLY, same set as `server.SHARED_ONLY`, server.py:47) lands on `access`; `home` stays home (`viewPage`) — web/src/App.tsx:476-478, web/src/App.tsx:381, web/src/App.tsx:369, web/src/App.tsx:33-36.
+1. UI: "My access" button shown unless `meta.mine_available === false`; click -> `post("mine/load")` (Reload: `?fresh=1`) then switch view; switching to My access from `review`, `flow`, `changes` (SHARED_ONLY, same set as `server.SHARED_ONLY`, server.py:47) lands on `access`; `home` stays home (`viewPage`) — web/src/App.tsx:480-482, web/src/App.tsx:384, web/src/App.tsx:372, web/src/App.tsx:33-36.
 2. Endpoint: new random sid, `load_mine(sid, fresh)`, drop old sid, set cookie `ae_sid` (`max_age=TTL`, httponly, samesite strict, path `/api`) — server.py:5322-5330. Streamlit bridge does the same without cookie — st_react.py:38-42.
 3. `mine_off()` order: inside Snowflake -> off (owner's rights); `MY_ACCESS=1|0` decides; `HOST` not loopback, or `ALLOWED_HOSTS` naming any host besides loopback (a proxy or tunnel) -> off (shared server) — server.py:288-289; Snowflake mode with `SNOWFLAKE_PRIVATE_KEY_FILE` -> off (service user); else on — server.py:276-294.
 4. `load_mine`: refused -> 409 `mine_unavailable`; expired entries dropped; Snowflake: cache key `my_data`, `fresh` drops it, reads `a.mine(q, WHERE db or None)`; errors -> 503 `mine_unreadable`; fake: `a.only(load_shared(), DEMO_USER)` — server.py:297-320.

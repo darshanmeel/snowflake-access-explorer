@@ -43,7 +43,7 @@ sequenceDiagram
 9. Errors as in the web version: `ApiError` -> its status, other exceptions -> 500 `{detail:"error"}` — st_react.py:50-53; `_js` escapes `</` — st_react.py:18-20.
 10. Connection: `sf.connect()` returns the app's own session when `INSIDE` — sf.py:19-22; `sf.owned()` is False inside, so `with_query` never closes it — sf.py:46-48, server.py:132-133.
 11. No disk inside: `cache.local()` False -> memory only; no DuckDB copy — cache.py:69-71, cache.py:219-224.
-12. My access hidden: `mine_off()` returns the "not available inside Snowflake" reason first — server.py:281-283; `meta.mine_available=False` hides the button — server.py:4944, web/src/App.tsx:476.
+12. My access hidden: `mine_off()` returns the "not available inside Snowflake" reason first — server.py:281-283; `meta.mine_available=False` hides the button — server.py:4944, web/src/App.tsx:480.
 13. What changed has no previous snapshot inside (memory only) — server.py:3995-3997.
 14. Direct inside: `live()` with the owner role; `USE SECONDARY ROLES` and `CURRENT_DATABASE` may be refused — access.py:1500-1508.
 15. Long loads: `shown()` runs `answer()` in a thread kept in `st.session_state["_ae_running"]` (a rerun waits for it instead of reading again) and, about once a second, writes `server.progress()` lines into the `st.empty()` box above the app, cleared at the end; `answer()` also serves `progress` — st_react.py:56-80, st_react.py:89, st_react.py:98, st_react.py:34-35 ([flows/load-progress.md](load-progress.md)). `WORKERS` reads share the app's session from `each()`'s threads (marked "to verify" in st_react.py:60, access.py:745).

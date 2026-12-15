@@ -162,9 +162,10 @@ flowchart LR
 | pages/fixes.test.ts | list toolbar search and CSV (21), access list grouping and sort (38), Home search (48) |
 | pages/history.test.ts | granted vs used (11), what changed (18) |
 | pages/homedata.test.ts | Home takeaways (5): rounded shares, weekend shading and busiest day, depth fill, active count and biggest area; Needs attention (32): one tile per problem, tone from the count, tiles whose source was not read left out; headline (54): the worst thing true now, never a number from a source not read |
-| pages/homeview.test.tsx | readers as dots (65); Home page (74): the sections of each tab (Risks / At a glance / Changes) in order with headings that never skip a level, tiles open their page, quick links grouped, busiest day and service users with admin, `/` focuses the search |
+| pages/homeview.test.tsx | readers as dots (65); Home page (74): the sections of each tab (Now / At a glance, the changes card on At a glance) in order with headings that never skip a level, tiles open their page, quick links grouped, busiest day and service users with admin, `/` focuses the search |
 | pages/oldmap.test.ts | old-to-new map (51), Home (62) |
 | pages/rules.test.tsx | Risks & fixes (26) |
+| components/sidetabs.test.tsx | tabs with the left menu open (9): main tabs in the menu slot, inner tabs as folder tabs with counts and tones; folded menu keeps them on the page (21); arrow keys and one reachable tab when the active key is unknown (27); `asub` / `lsub` kept out of `apiParams` (37) |
 | pages/screens.test.ts | access graph, what they see, compare (7) |
 | pages/signoff.test.ts | review grid and sign-off (15), catalog (41), sensitive data flow (56), data age (67) |
 | pages/verdict.test.ts | Can they? helpers (18), Request access text (71), doOf (140); a No used all the same is certain only for a named app |

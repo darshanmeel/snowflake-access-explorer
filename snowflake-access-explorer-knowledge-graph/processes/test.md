@@ -12,12 +12,12 @@ flowchart LR
 ```
 
 ## Commands (from CLAUDE.md "Verify before saying done")
-- Rule check: `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` must list all 30 rules — CLAUDE.md:116-125.
-- `python test_access.py` and `python test_sql.py` green — CLAUDE.md:126-127.
-- Spot-check paths: user via group role, role reached through 2 paths, an admin holder — CLAUDE.md:128.
-- `python access_queries/test_queries.py` green: query files and `functions.sql` equal to `access.py`, notebook current — CLAUDE.md:129 (modules/access-queries.md > Test).
-- `test_pages` (app.py hands every page to the component) and `test_server.py` (what each page answers) — CLAUDE.md:130-131.
-- Test packages: `requirements-dev.txt` — CLAUDE.md:127, requirements-dev.txt:1-4.
+- Rule check: `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` must list all 30 rules — CLAUDE.md:121-130.
+- `python test_access.py` and `python test_sql.py` green — CLAUDE.md:131-132.
+- Spot-check paths: user via group role, role reached through 2 paths, an admin holder — CLAUDE.md:133.
+- `python access_queries/test_queries.py` green: query files and `functions.sql` equal to `access.py`, notebook current — CLAUDE.md:134 (modules/access-queries.md > Test).
+- `test_pages` (app.py hands every page to the component) and `test_server.py` (what each page answers) — CLAUDE.md:135-136.
+- Test packages: `requirements-dev.txt` — CLAUDE.md:132, requirements-dev.txt:1-4.
 - README version incl. `python test_server.py` and `cd web; npm test` and `python access_queries/test_queries.py` — README.md:503.
 
 ## test_access.py

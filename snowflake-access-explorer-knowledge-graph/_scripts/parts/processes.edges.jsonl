@@ -41,7 +41,7 @@
 {"from": "process:build_web", "to": "config:web/vite.config.ts", "type": "depends_on", "evidence": "web/vite.config.ts:22-24", "status": "verified"}
 {"from": "process:build_web", "to": "dir:web/dist", "type": "writes", "evidence": "web/vite.config.ts:27", "status": "verified"}
 {"from": "process:build_web", "to": "dir:web/dist-st", "type": "writes", "evidence": "web/vite.config.ts:27", "status": "verified"}
-{"from": "process:test", "to": "config:requirements-dev.txt", "type": "depends_on", "evidence": "CLAUDE.md:123", "status": "verified"}
+{"from": "process:test", "to": "config:requirements-dev.txt", "type": "depends_on", "evidence": "CLAUDE.md:128", "status": "verified"}
 {"from": "process:test", "to": "config:web/package.json", "type": "depends_on", "evidence": "web/package.json:11", "status": "verified"}
 {"from": "process:test", "to": "dir:web/dist", "type": "reads", "evidence": "test_server.py:1044-1056", "status": "verified"}
 {"from": "process:test", "to": "dir:web/dist-st", "type": "reads", "evidence": "test_server.py:1044-1056", "status": "verified"}
@@ -76,7 +76,7 @@
 {"from": "document:README.html", "to": "process:deploy_snowflake", "type": "documents", "evidence": "README.html:744-755", "status": "verified"}
 {"from": "document:README.html", "to": "process:access_requests", "type": "documents", "evidence": "README.html:361-380", "status": "verified"}
 {"from": "document:README.html", "to": "process:run_local", "type": "documents", "evidence": "README.html:705-742", "status": "verified"}
-{"from": "document:CLAUDE.md", "to": "process:test", "type": "documents", "evidence": "CLAUDE.md:111-127", "status": "verified"}
+{"from": "document:CLAUDE.md", "to": "process:test", "type": "documents", "evidence": "CLAUDE.md:116-132", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:build_web", "type": "documents", "evidence": "CLAUDE.md:41-42", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:access_requests", "type": "documents", "evidence": "CLAUDE.md:6-7", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:run_local", "type": "documents", "evidence": "CLAUDE.md:34-36", "status": "verified"}

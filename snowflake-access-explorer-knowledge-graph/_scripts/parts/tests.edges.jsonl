@@ -154,3 +154,6 @@
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:FilesCardView", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:ChangedByCard", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:FileCmdsCard", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "component:web/src/components/parts.tsx:Tabs", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:9", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "const:web/src/components/parts.tsx:SideSlot", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:9", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "function:web/src/ctx.tsx:apiParams", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:37", "status": "verified"}

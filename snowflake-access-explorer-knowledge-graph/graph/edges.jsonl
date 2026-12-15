@@ -118,15 +118,15 @@
 {"from": "column:TBL_ACCESS_USER_ROLE.ROLE_NAME", "to": "column:TBL_ACCESS_GRANT.GRANTEE_ROLE", "type": "fk", "evidence": "sql/1_setup.sql:2038-2039", "status": "verified", "evidence_orig": "sql/1_setup.sql:2038-2039, 1271-1278; access.py:2661-2663, 1888"}
 {"from": "column:TBL_ACCESS_USER_ROLE.RUN_ID", "to": "column:TBL_ACCESS_RUN.RUN_ID", "type": "fk", "evidence": "access.py:744", "status": "verified"}
 {"from": "column:TBL_ACCESS_USER_ROLE.USER_NAME", "to": "column:TBL_ACCESS_USER.USER_NAME", "type": "fk", "evidence": "sql/1_setup.sql:2040-2043", "status": "verified", "evidence_orig": "sql/1_setup.sql:2040-2043; access.py:2661-2671"}
-{"from": "component:web/src/App.tsx:App", "to": "component:web/src/components/kit.tsx:Waiting", "type": "calls", "evidence": "web/src/App.tsx:504", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "component:web/src/pages/common.tsx:SqlPanel", "type": "calls", "evidence": "web/src/App.tsx:496", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "endpoint:GET /api/meta", "type": "calls", "evidence": "web/src/App.tsx:353", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "endpoint:POST /api/mine/load", "type": "calls", "evidence": "web/src/App.tsx:381", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "endpoint:POST /api/reload", "type": "calls", "evidence": "web/src/App.tsx:382", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:background_refresh", "type": "part_of", "evidence": "web/src/App.tsx:385", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/App.tsx:502", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/App.tsx:485", "status": "verified"}
-{"from": "component:web/src/App.tsx:App", "to": "function:web/src/components/table.ts:CsvOn", "type": "calls", "evidence": "web/src/App.tsx:460", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "component:web/src/components/kit.tsx:Waiting", "type": "calls", "evidence": "web/src/App.tsx:509", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "component:web/src/pages/common.tsx:SqlPanel", "type": "calls", "evidence": "web/src/App.tsx:501", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "endpoint:GET /api/meta", "type": "calls", "evidence": "web/src/App.tsx:356", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "endpoint:POST /api/mine/load", "type": "calls", "evidence": "web/src/App.tsx:384", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "endpoint:POST /api/reload", "type": "calls", "evidence": "web/src/App.tsx:385", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:background_refresh", "type": "part_of", "evidence": "web/src/App.tsx:388", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/App.tsx:507", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/App.tsx:501", "status": "verified"}
+{"from": "component:web/src/App.tsx:App", "to": "function:web/src/components/table.ts:CsvOn", "type": "calls", "evidence": "web/src/App.tsx:464", "status": "verified"}
 {"from": "component:web/src/App.tsx:Find", "to": "endpoint:GET /api/find", "type": "calls", "evidence": "web/src/App.tsx:159", "status": "verified"}
 {"from": "component:web/src/components/DataTable.tsx:DataTable", "to": "component:web/src/components/DataTable.tsx:Pager", "type": "calls", "evidence": "web/src/components/DataTable.tsx:131", "status": "verified"}
 {"from": "component:web/src/components/DataTable.tsx:DataTable", "to": "flow:paged_tables", "type": "part_of", "evidence": "web/src/components/DataTable.tsx:64", "status": "verified"}
@@ -143,89 +143,90 @@
 {"from": "component:web/src/components/LoadLog.tsx:LoadLog", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/components/LoadLog.tsx:7", "status": "verified"}
 {"from": "component:web/src/components/PrivilegeTabs.tsx:PrivilegeTabs", "to": "endpoint:GET /api/graph", "type": "calls", "evidence": "web/src/components/PrivilegeTabs.tsx:44", "status": "verified"}
 {"from": "component:web/src/components/PrivilegeTabs.tsx:PrivilegeTabs", "to": "endpoint:GET /api/privs", "type": "calls", "evidence": "web/src/components/PrivilegeTabs.tsx:65", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:KindChips", "to": "business_rule:access_kinds", "type": "implements", "evidence": "web/src/components/kit.tsx:80-91", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:ListToolbar", "to": "function:web/src/components/table.ts:useCsv", "type": "calls", "evidence": "web/src/components/kit.tsx:97", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "business_rule:risk_tables", "type": "implements", "evidence": "web/src/components/kit.tsx:192-226", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "flow:home", "type": "part_of", "evidence": "web/src/components/kit.tsx:192-226", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:Waiting", "to": "business_rule:page_never_waits", "type": "implements", "evidence": "web/src/components/kit.tsx:301-308", "status": "verified"}
-{"from": "component:web/src/components/kit.tsx:Waiting", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/components/kit.tsx:301-308", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:KindChips", "to": "business_rule:access_kinds", "type": "implements", "evidence": "web/src/components/kit.tsx:80-104", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:ListToolbar", "to": "function:web/src/components/table.ts:useCsv", "type": "calls", "evidence": "web/src/components/kit.tsx:110", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "business_rule:risk_tables", "type": "implements", "evidence": "web/src/components/kit.tsx:205-239", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:RiskStrip", "to": "flow:home", "type": "part_of", "evidence": "web/src/components/kit.tsx:205-239", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:Waiting", "to": "business_rule:page_never_waits", "type": "implements", "evidence": "web/src/components/kit.tsx:314-321", "status": "verified"}
+{"from": "component:web/src/components/kit.tsx:Waiting", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/components/kit.tsx:314-321", "status": "verified"}
+{"from": "component:web/src/components/parts.tsx:Tabs", "to": "const:web/src/components/parts.tsx:SideSlot", "type": "reads", "evidence": "web/src/components/parts.tsx:72", "status": "verified"}
 {"from": "component:web/src/components/visuals.tsx:DayStack", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/components/visuals.tsx:61-148", "status": "verified"}
 {"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "endpoint:GET /api/access", "type": "calls", "evidence": "web/src/pages/Access.tsx:34", "status": "verified"}
 {"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "flow:access_page", "type": "part_of", "evidence": "web/src/pages/Access.tsx:29-52", "status": "verified"}
-{"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "ui_screen:access", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/Access.tsx:AccessPageView", "to": "ui_screen:access", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:ActivityTab", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "web/src/pages/Activity.tsx:68", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:ActivityTab", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:66", "status": "verified"}
-{"from": "component:web/src/pages/Activity.tsx:Detail", "to": "component:web/src/components/DataTable.tsx:Pager", "type": "calls", "evidence": "web/src/pages/Activity.tsx:649", "status": "verified"}
+{"from": "component:web/src/pages/Activity.tsx:Detail", "to": "component:web/src/components/DataTable.tsx:Pager", "type": "calls", "evidence": "web/src/pages/Activity.tsx:713", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:Sec", "to": "component:web/src/components/parts.tsx:Card", "type": "calls", "evidence": "web/src/pages/Activity.tsx:105", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:Sec", "to": "component:web/src/pages/Activity.tsx:SectionSql", "type": "depends_on", "evidence": "web/src/pages/Activity.tsx:105", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:Sec", "to": "flow:show_sql", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:104", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:UseLine", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "web/src/pages/Activity.tsx:86", "status": "verified"}
 {"from": "component:web/src/pages/Activity.tsx:UseLine", "to": "flow:activity_tab", "type": "part_of", "evidence": "web/src/pages/Activity.tsx:84", "status": "verified"}
 {"from": "component:web/src/pages/AllActivity.tsx:AllActivityPageView", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "web/src/pages/AllActivity.tsx:24", "status": "verified"}
-{"from": "component:web/src/pages/AllActivity.tsx:AllActivityPageView", "to": "ui_screen:activity", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "component:web/src/pages/AllActivity.tsx:AllActivityPageView", "to": "ui_screen:activity", "type": "implements", "evidence": "web/src/App.tsx:336", "status": "verified"}
 {"from": "component:web/src/pages/Changes.tsx:ChangeFeed", "to": "endpoint:GET /api/changes", "type": "calls", "evidence": "web/src/pages/Changes.tsx:35", "status": "verified"}
-{"from": "component:web/src/pages/Changes.tsx:ChangesPageView", "to": "ui_screen:changes", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "component:web/src/pages/Changes.tsx:ChangesPageView", "to": "ui_screen:changes", "type": "implements", "evidence": "web/src/App.tsx:336", "status": "verified"}
 {"from": "component:web/src/pages/Check.tsx:Blocked", "to": "business_rule:blocked_lines", "type": "implements", "evidence": "web/src/pages/Check.tsx:424-442", "status": "verified"}
 {"from": "component:web/src/pages/Check.tsx:Blocked", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:424-442", "status": "verified"}
 {"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "endpoint:GET /api/check", "type": "calls", "evidence": "web/src/pages/Check.tsx:21", "status": "verified"}
 {"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "flow:can_they", "type": "part_of", "evidence": "web/src/pages/Check.tsx:16-39", "status": "verified"}
-{"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "ui_screen:check", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/Check.tsx:CheckPageView", "to": "ui_screen:check", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/ColLineage.tsx:ColLineagePageView", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/pages/ColLineage.tsx:20-63", "status": "verified"}
-{"from": "component:web/src/pages/ColLineage.tsx:ColLineagePageView", "to": "ui_screen:collineage", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/ColLineage.tsx:ColLineagePageView", "to": "ui_screen:collineage", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/ColLineage.tsx:TableLineagePageView", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/pages/ColLineage.tsx:20", "status": "verified"}
-{"from": "component:web/src/pages/ColLineage.tsx:TableLineagePageView", "to": "ui_screen:tablelineage", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/ColLineage.tsx:TableLineagePageView", "to": "ui_screen:tablelineage", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/Compare.tsx:ComparePageView", "to": "endpoint:GET /api/compare", "type": "calls", "evidence": "web/src/pages/Compare.tsx:18", "status": "verified"}
-{"from": "component:web/src/pages/Compare.tsx:ComparePageView", "to": "ui_screen:compare", "type": "implements", "evidence": "web/src/App.tsx:331", "status": "verified"}
+{"from": "component:web/src/pages/Compare.tsx:ComparePageView", "to": "ui_screen:compare", "type": "implements", "evidence": "web/src/App.tsx:334", "status": "verified"}
 {"from": "component:web/src/pages/Flow.tsx:FlowPageView", "to": "endpoint:GET /api/flow", "type": "calls", "evidence": "web/src/pages/Flow.tsx:22", "status": "verified"}
-{"from": "component:web/src/pages/Flow.tsx:FlowPageView", "to": "ui_screen:flow", "type": "implements", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "component:web/src/pages/Home.tsx:Attention", "to": "function:web/src/pages/homedata.ts:attention", "type": "calls", "evidence": "web/src/pages/Home.tsx:204", "status": "verified"}
+{"from": "component:web/src/pages/Flow.tsx:FlowPageView", "to": "ui_screen:flow", "type": "implements", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "component:web/src/pages/Home.tsx:Attention", "to": "function:web/src/pages/homedata.ts:attention", "type": "calls", "evidence": "web/src/pages/Home.tsx:205", "status": "verified"}
 {"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "endpoint:GET /api/find", "type": "calls", "evidence": "web/src/pages/Home.tsx:91", "status": "verified"}
 {"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "endpoint:GET /api/home", "type": "calls", "evidence": "web/src/pages/Home.tsx:77", "status": "verified"}
 {"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "flow:home", "type": "part_of", "evidence": "web/src/pages/Home.tsx:75-101", "status": "verified"}
-{"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "ui_screen:home", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/Home.tsx:HomePageView", "to": "ui_screen:home", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:Filters", "to": "component:web/src/pages/common.tsx:ScopePick", "type": "calls", "evidence": "web/src/pages/Map.tsx:186", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/Map.tsx:31", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "endpoint:GET /api/map", "type": "calls", "evidence": "web/src/pages/Map.tsx:29", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "web/src/pages/Map.tsx:31", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "endpoint:GET /api/role", "type": "calls", "evidence": "web/src/pages/Map.tsx:32", "status": "verified"}
 {"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/pages/Map.tsx:28", "status": "verified"}
-{"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "ui_screen:graph", "type": "implements", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:AppNote", "to": "business_rule:app_owner_rights", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:171-509", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "business_rule:drop_check", "type": "implements", "evidence": "web/src/pages/Object.tsx:437-450", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:437-450", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectDetail", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "web/src/pages/Object.tsx:756", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/Object.tsx:39", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "endpoint:GET /api/who", "type": "calls", "evidence": "web/src/pages/Object.tsx:36", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:66-116", "status": "verified"}
-{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "ui_screen:object", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/Map.tsx:GraphPageView", "to": "ui_screen:graph", "type": "implements", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:AppNote", "to": "business_rule:app_owner_rights", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:175-567", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "business_rule:drop_check", "type": "implements", "evidence": "web/src/pages/Object.tsx:495-508", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:BeforeDrop", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:495-508", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectDetail", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "web/src/pages/Object.tsx:814", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/Object.tsx:40", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "endpoint:GET /api/who", "type": "calls", "evidence": "web/src/pages/Object.tsx:37", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/pages/Object.tsx:67-97", "status": "verified"}
+{"from": "component:web/src/pages/Object.tsx:ObjectPageView", "to": "ui_screen:object", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "endpoint:GET /api/objuse", "type": "calls", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
 {"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "flow:object_activity", "type": "part_of", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
-{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "ui_screen:objuse", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "ui_screen:objuse", "type": "implements", "evidence": "web/src/App.tsx:336", "status": "verified"}
 {"from": "component:web/src/pages/Plan.tsx:PlanTab", "to": "endpoint:GET /api/whatif", "type": "calls", "evidence": "web/src/pages/Plan.tsx:167", "status": "verified"}
 {"from": "component:web/src/pages/Request.tsx:RequestPageView", "to": "endpoint:GET /api/request", "type": "calls", "evidence": "web/src/pages/Request.tsx:20", "status": "verified"}
-{"from": "component:web/src/pages/Request.tsx:RequestPageView", "to": "ui_screen:request", "type": "implements", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "component:web/src/pages/Review.tsx:ReviewPageView", "to": "ui_screen:review", "type": "implements", "evidence": "web/src/App.tsx:332", "status": "verified"}
+{"from": "component:web/src/pages/Request.tsx:RequestPageView", "to": "ui_screen:request", "type": "implements", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "component:web/src/pages/Review.tsx:ReviewPageView", "to": "ui_screen:review", "type": "implements", "evidence": "web/src/App.tsx:335", "status": "verified"}
 {"from": "component:web/src/pages/ReviewGrid.tsx:ReviewGrid", "to": "endpoint:GET /api/grid", "type": "calls", "evidence": "web/src/pages/ReviewGrid.tsx:36", "status": "verified"}
 {"from": "component:web/src/pages/Risks.tsx:FindingFix", "to": "endpoint:GET /api/finding", "type": "calls", "evidence": "web/src/pages/Risks.tsx:46", "status": "verified"}
 {"from": "component:web/src/pages/Risks.tsx:GroupItems", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Risks.tsx:23", "status": "verified"}
 {"from": "component:web/src/pages/Risks.tsx:PlanPanel", "to": "endpoint:GET /api/whatif", "type": "calls", "evidence": "web/src/pages/Risks.tsx:288", "status": "verified"}
 {"from": "component:web/src/pages/Role.tsx:RolePageView", "to": "endpoint:GET /api/role", "type": "calls", "evidence": "web/src/pages/Role.tsx:97", "status": "verified"}
-{"from": "component:web/src/pages/Role.tsx:RolePageView", "to": "ui_screen:role", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/Role.tsx:RolePageView", "to": "ui_screen:role", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/Rules.tsx:RulesPageView", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Rules.tsx:30", "status": "verified"}
 {"from": "component:web/src/pages/Rules.tsx:RulesPageView", "to": "endpoint:GET /api/rules.csv", "type": "calls", "evidence": "web/src/pages/Rules.tsx:37", "status": "verified"}
-{"from": "component:web/src/pages/Rules.tsx:RulesPageView", "to": "ui_screen:rules", "type": "implements", "evidence": "web/src/App.tsx:332", "status": "verified"}
+{"from": "component:web/src/pages/Rules.tsx:RulesPageView", "to": "ui_screen:rules", "type": "implements", "evidence": "web/src/App.tsx:335", "status": "verified"}
 {"from": "component:web/src/pages/See.tsx:SeePageView", "to": "endpoint:GET /api/see", "type": "calls", "evidence": "web/src/pages/See.tsx:21", "status": "verified"}
-{"from": "component:web/src/pages/See.tsx:SeePageView", "to": "ui_screen:see", "type": "implements", "evidence": "web/src/App.tsx:331", "status": "verified"}
+{"from": "component:web/src/pages/See.tsx:SeePageView", "to": "ui_screen:see", "type": "implements", "evidence": "web/src/App.tsx:334", "status": "verified"}
 {"from": "component:web/src/pages/Sensitive.tsx:SensitivePageView", "to": "endpoint:GET /api/sensitive", "type": "calls", "evidence": "web/src/pages/Sensitive.tsx:34", "status": "verified"}
-{"from": "component:web/src/pages/Sensitive.tsx:SensitivePageView", "to": "ui_screen:sensitive", "type": "implements", "evidence": "web/src/App.tsx:332", "status": "verified"}
+{"from": "component:web/src/pages/Sensitive.tsx:SensitivePageView", "to": "ui_screen:sensitive", "type": "implements", "evidence": "web/src/App.tsx:335", "status": "verified"}
 {"from": "component:web/src/pages/Usage.tsx:UsagePageView", "to": "endpoint:GET /api/usage", "type": "calls", "evidence": "web/src/pages/Usage.tsx:28", "status": "verified"}
-{"from": "component:web/src/pages/Usage.tsx:UsagePageView", "to": "ui_screen:usage", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "component:web/src/pages/Usage.tsx:UsagePageView", "to": "ui_screen:usage", "type": "implements", "evidence": "web/src/App.tsx:336", "status": "verified"}
 {"from": "component:web/src/pages/User.tsx:UserPage", "to": "endpoint:GET /api/user", "type": "calls", "evidence": "web/src/pages/User.tsx:15", "status": "verified"}
-{"from": "component:web/src/pages/User.tsx:UserPage", "to": "ui_screen:user", "type": "implements", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "component:web/src/pages/User.tsx:UserPage", "to": "ui_screen:user", "type": "implements", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "component:web/src/pages/Whatif.tsx:WhatIfPageView", "to": "endpoint:GET /api/changes", "type": "calls", "evidence": "web/src/pages/Whatif.tsx:199", "status": "verified"}
 {"from": "component:web/src/pages/Whatif.tsx:WhatIfPageView", "to": "endpoint:GET /api/whatif", "type": "calls", "evidence": "web/src/pages/Whatif.tsx:198", "status": "verified"}
 {"from": "component:web/src/pages/Whatif.tsx:WhatIfPageView", "to": "endpoint:GET /api/whatif.csv", "type": "calls", "evidence": "web/src/pages/Whatif.tsx:205", "status": "verified"}
-{"from": "component:web/src/pages/Whatif.tsx:WhatIfPageView", "to": "ui_screen:whatif", "type": "implements", "evidence": "web/src/App.tsx:332", "status": "verified"}
+{"from": "component:web/src/pages/Whatif.tsx:WhatIfPageView", "to": "ui_screen:whatif", "type": "implements", "evidence": "web/src/App.tsx:335", "status": "verified"}
 {"from": "component:web/src/pages/common.tsx:Load", "to": "component:web/src/components/kit.tsx:Waiting", "type": "calls", "evidence": "web/src/pages/common.tsx:28", "status": "verified"}
 {"from": "component:web/src/pages/common.tsx:Pick", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/common.tsx:117", "status": "verified"}
 {"from": "component:web/src/pages/common.tsx:Risks", "to": "component:web/src/components/kit.tsx:RiskStrip", "type": "calls", "evidence": "web/src/pages/common.tsx:71", "status": "verified"}
@@ -501,13 +502,13 @@
 {"from": "doc:kg/logic/what-if.md", "to": "business_rule:what_if_restore", "type": "documents", "evidence": "snowflake-access-explorer-knowledge-graph/logic/what-if.md:1", "status": "verified", "evidence_orig": "logic/what-if.md"}
 {"from": "doc:kg/logic/what-if.md", "to": "business_rule:whatif_keep_pick", "type": "documents", "evidence": "snowflake-access-explorer-knowledge-graph/logic/what-if.md:1", "status": "verified", "evidence_orig": "logic/what-if.md"}
 {"from": "doc:kg/modules/web.md", "to": "business_rule:nav_subsections", "type": "documents", "evidence": "snowflake-access-explorer-knowledge-graph/modules/web.md:1", "status": "verified", "evidence_orig": "modules/web.md"}
-{"from": "document:CLAUDE.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "CLAUDE.md:125", "status": "verified"}
+{"from": "document:CLAUDE.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "CLAUDE.md:130", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "module:access_queries", "type": "documents", "evidence": "CLAUDE.md:79", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:access_requests", "type": "documents", "evidence": "CLAUDE.md:6-7", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:build_web", "type": "documents", "evidence": "CLAUDE.md:41-42", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:container_services", "type": "documents", "evidence": "CLAUDE.md:48", "status": "verified"}
 {"from": "document:CLAUDE.md", "to": "process:run_local", "type": "documents", "evidence": "CLAUDE.md:34-36", "status": "verified"}
-{"from": "document:CLAUDE.md", "to": "process:test", "type": "documents", "evidence": "CLAUDE.md:111-127", "status": "verified"}
+{"from": "document:CLAUDE.md", "to": "process:test", "type": "documents", "evidence": "CLAUDE.md:116-132", "status": "verified"}
 {"from": "document:README.html", "to": "business_rule:changes_at_refresh", "type": "documents", "evidence": "README.html:595", "status": "verified"}
 {"from": "document:README.html", "to": "business_rule:lane_fold", "type": "documents", "evidence": "README.html:638", "status": "verified"}
 {"from": "document:README.html", "to": "business_rule:lazy_boxes", "type": "documents", "evidence": "README.html:638", "status": "verified"}
@@ -562,17 +563,17 @@
 {"from": "document:access_queries/README.md", "to": "task:access_queries/3_role_access.sql:3_role_access", "type": "documents", "evidence": "access_queries/README.md:23", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "task:access_queries/4_role_holders.sql:4_role_holders", "type": "documents", "evidence": "access_queries/README.md:24", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "task:access_queries/5_object_users.sql:5_object_users", "type": "documents", "evidence": "access_queries/README.md:25", "status": "verified"}
-{"from": "document:docs/overview.html", "to": "business_rule:lazy_boxes", "type": "documents", "evidence": "docs/overview.html:245", "status": "verified"}
-{"from": "document:docs/overview.html", "to": "business_rule:paging_windows", "type": "documents", "evidence": "docs/overview.html:245", "status": "verified"}
-{"from": "document:docs/overview.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/overview.html:374", "status": "verified"}
-{"from": "document:docs/overview.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/overview.html:374", "status": "verified"}
+{"from": "document:docs/overview.html", "to": "business_rule:lazy_boxes", "type": "documents", "evidence": "docs/overview.html:247", "status": "verified"}
+{"from": "document:docs/overview.html", "to": "business_rule:paging_windows", "type": "documents", "evidence": "docs/overview.html:247", "status": "verified"}
+{"from": "document:docs/overview.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/overview.html:376", "status": "verified"}
+{"from": "document:docs/overview.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/overview.html:376", "status": "verified"}
 {"from": "document:docs/redesign-notes.md", "to": "document:README.html", "type": "documents", "evidence": "docs/redesign-notes.md:226-227", "status": "verified"}
 {"from": "document:docs/redesign-notes.md", "to": "module:web/src/App.tsx", "type": "documents", "evidence": "docs/redesign-notes.md:10", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "module:access.py", "type": "documents", "evidence": "docs/review-2026-11-09.md:6", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "module:server.py", "type": "documents", "evidence": "docs/review-2026-11-09.md:107", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "process:container_services", "type": "documents", "evidence": "docs/review-2026-11-09.md:320", "status": "verified"}
-{"from": "document:docs/technical.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/technical.html:271", "status": "verified"}
-{"from": "document:docs/technical.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/technical.html:271", "status": "verified"}
+{"from": "document:docs/technical.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
+{"from": "document:docs/technical.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
 {"from": "document:reviews/review-2026-11-10-2027.html", "to": "file:access.py", "type": "documents", "evidence": "reviews/review-2026-11-10-2027.html:1", "status": "inferred"}
 {"from": "document:web/API.md", "to": "business_rule:changes_at_refresh", "type": "documents", "evidence": "web/API.md:1071", "status": "verified"}
 {"from": "document:web/API.md", "to": "business_rule:event_names_cap", "type": "documents", "evidence": "web/API.md:1076", "status": "verified"}
@@ -2255,10 +2256,10 @@
 {"from": "file:ui.py", "to": "function:ui.py:_kinds", "type": "contains", "evidence": "ui.py:11", "status": "verified"}
 {"from": "file:ui.py", "to": "function:ui.py:psort", "type": "contains", "evidence": "ui.py:80", "status": "verified"}
 {"from": "file:ui.py", "to": "module:ui.py", "type": "contains", "evidence": "ui.py:1", "status": "verified"}
-{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:App", "type": "contains", "evidence": "web/src/App.tsx:337", "status": "verified"}
-{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:DataInfo", "type": "contains", "evidence": "web/src/App.tsx:277", "status": "verified"}
+{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:App", "type": "contains", "evidence": "web/src/App.tsx:340", "status": "verified"}
+{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:DataInfo", "type": "contains", "evidence": "web/src/App.tsx:280", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:Find", "type": "contains", "evidence": "web/src/App.tsx:155", "status": "verified"}
-{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:More", "type": "contains", "evidence": "web/src/App.tsx:260", "status": "verified"}
+{"from": "file:web/src/App.tsx", "to": "component:web/src/App.tsx:More", "type": "contains", "evidence": "web/src/App.tsx:263", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "file:web/src/api/client.ts", "type": "imports", "evidence": "web/src/App.tsx:5", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/App.tsx:6", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "file:web/src/components/index.ts", "type": "imports", "evidence": "web/src/App.tsx:7", "status": "verified"}
@@ -2286,8 +2287,8 @@
 {"from": "file:web/src/App.tsx", "to": "file:web/src/pages/changeplan.ts", "type": "imports", "evidence": "web/src/App.tsx:18", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/App.tsx:14", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "file:web/src/pages/screens.ts", "type": "imports", "evidence": "web/src/App.tsx:19", "status": "verified"}
-{"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:ago", "type": "contains", "evidence": "web/src/App.tsx:304", "status": "verified"}
-{"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:family", "type": "contains", "evidence": "web/src/App.tsx:204", "status": "verified"}
+{"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:ago", "type": "contains", "evidence": "web/src/App.tsx:307", "status": "verified"}
+{"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:family", "type": "contains", "evidence": "web/src/App.tsx:206", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:mine", "type": "contains", "evidence": "web/src/App.tsx:118", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:mineText", "type": "contains", "evidence": "web/src/App.tsx:110", "status": "verified"}
 {"from": "file:web/src/App.tsx", "to": "function:web/src/App.tsx:redirect", "type": "contains", "evidence": "web/src/App.tsx:46", "status": "verified"}
@@ -2571,31 +2572,31 @@
 {"from": "file:web/src/components/graphs.ts", "to": "const:web/src/components/graphs.ts:MAX_LANE", "type": "contains", "evidence": "web/src/components/graphs.ts:134", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/components/graphs.ts:2", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:BLANK", "type": "contains", "evidence": "web/src/components/graphs.ts:4", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:bridge", "type": "contains", "evidence": "web/src/components/graphs.ts:424", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:buckets", "type": "contains", "evidence": "web/src/components/graphs.ts:243", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:bridge", "type": "contains", "evidence": "web/src/components/graphs.ts:426", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:buckets", "type": "contains", "evidence": "web/src/components/graphs.ts:245", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:classCounts", "type": "contains", "evidence": "web/src/components/graphs.ts:146", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:combine", "type": "contains", "evidence": "web/src/components/graphs.ts:192", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:dbOf", "type": "contains", "evidence": "web/src/components/graphs.ts:34", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:edgeTip", "type": "contains", "evidence": "web/src/components/graphs.ts:350", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:expand", "type": "contains", "evidence": "web/src/components/graphs.ts:279", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:edgeTip", "type": "contains", "evidence": "web/src/components/graphs.ts:352", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:expand", "type": "contains", "evidence": "web/src/components/graphs.ts:281", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:fold", "type": "contains", "evidence": "web/src/components/graphs.ts:102", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:foldLanes", "type": "contains", "evidence": "web/src/components/graphs.ts:209", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:foldRoles", "type": "contains", "evidence": "web/src/components/graphs.ts:159", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:keepPath", "type": "contains", "evidence": "web/src/components/graphs.ts:386", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:legendOf", "type": "contains", "evidence": "web/src/components/graphs.ts:377", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:levelsOf", "type": "contains", "evidence": "web/src/components/graphs.ts:470", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:keepPath", "type": "contains", "evidence": "web/src/components/graphs.ts:388", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:legendOf", "type": "contains", "evidence": "web/src/components/graphs.ts:379", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:levelsOf", "type": "contains", "evidence": "web/src/components/graphs.ts:472", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:makeNode", "type": "contains", "evidence": "web/src/components/graphs.ts:22", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:nameMatch", "type": "contains", "evidence": "web/src/components/graphs.ts:409", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:nameMatch", "type": "contains", "evidence": "web/src/components/graphs.ts:411", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:normKind", "type": "contains", "evidence": "web/src/components/graphs.ts:17", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:own", "type": "contains", "evidence": "web/src/components/graphs.ts:6", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:pathGraph", "type": "contains", "evidence": "web/src/components/graphs.ts:51", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:plural", "type": "contains", "evidence": "web/src/components/graphs.ts:141", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:related", "type": "contains", "evidence": "web/src/components/graphs.ts:322", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:withinLevels", "type": "contains", "evidence": "web/src/components/graphs.ts:453", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:related", "type": "contains", "evidence": "web/src/components/graphs.ts:324", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "function:web/src/components/graphs.ts:withinLevels", "type": "contains", "evidence": "web/src/components/graphs.ts:455", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "module:web/src/components/graphs.ts", "type": "contains", "evidence": "web/src/components/graphs.ts:1", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:Bucket", "type": "contains", "evidence": "web/src/components/graphs.ts:235", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:Bucket", "type": "contains", "evidence": "web/src/components/graphs.ts:237", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:BuildOpts", "type": "contains", "evidence": "web/src/components/graphs.ts:42", "status": "verified"}
-{"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:NameMode", "type": "contains", "evidence": "web/src/components/graphs.ts:405", "status": "verified"}
+{"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:NameMode", "type": "contains", "evidence": "web/src/components/graphs.ts:407", "status": "verified"}
 {"from": "file:web/src/components/graphs.ts", "to": "type:web/src/components/graphs.ts:PathIn", "type": "contains", "evidence": "web/src/components/graphs.ts:36", "status": "verified"}
 {"from": "file:web/src/components/helpers.test.ts", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/components/helpers.test.ts:2", "status": "verified"}
 {"from": "file:web/src/components/helpers.test.ts", "to": "file:web/src/components/graphs.ts", "type": "imports", "evidence": "web/src/components/helpers.test.ts:3", "status": "verified"}
@@ -2625,34 +2626,36 @@
 {"from": "file:web/src/components/index.ts", "to": "file:web/src/components/visuals.tsx", "type": "imports", "evidence": "web/src/components/index.ts:21", "status": "verified"}
 {"from": "file:web/src/components/index.ts", "to": "module:web/src/components/index.ts", "type": "contains", "evidence": "web/src/components/index.ts:1", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:AccessPill", "type": "contains", "evidence": "web/src/components/kit.tsx:9", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:CodeOutput", "type": "contains", "evidence": "web/src/components/kit.tsx:119", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:EmptyState", "type": "contains", "evidence": "web/src/components/kit.tsx:180", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:CodeOutput", "type": "contains", "evidence": "web/src/components/kit.tsx:132", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:EmptyState", "type": "contains", "evidence": "web/src/components/kit.tsx:193", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:FilterChips", "type": "contains", "evidence": "web/src/components/kit.tsx:64", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:FindingChip", "type": "contains", "evidence": "web/src/components/kit.tsx:35", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:IdentityCard", "type": "contains", "evidence": "web/src/components/kit.tsx:279", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:IdentityCard", "type": "contains", "evidence": "web/src/components/kit.tsx:292", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:KindChips", "type": "contains", "evidence": "web/src/components/kit.tsx:80", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:ListToolbar", "type": "contains", "evidence": "web/src/components/kit.tsx:94", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:MaskDots", "type": "contains", "evidence": "web/src/components/kit.tsx:269", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:MiniBar", "type": "contains", "evidence": "web/src/components/kit.tsx:256", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:NameList", "type": "contains", "evidence": "web/src/components/kit.tsx:325", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:KindPick", "type": "contains", "evidence": "web/src/components/kit.tsx:94", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:ListToolbar", "type": "contains", "evidence": "web/src/components/kit.tsx:107", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:MaskDots", "type": "contains", "evidence": "web/src/components/kit.tsx:282", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:MiniBar", "type": "contains", "evidence": "web/src/components/kit.tsx:269", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:NameList", "type": "contains", "evidence": "web/src/components/kit.tsx:338", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:PathChips", "type": "contains", "evidence": "web/src/components/kit.tsx:19", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:RiskStrip", "type": "contains", "evidence": "web/src/components/kit.tsx:192", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Rows", "type": "contains", "evidence": "web/src/components/kit.tsx:313", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:RiskStrip", "type": "contains", "evidence": "web/src/components/kit.tsx:205", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Rows", "type": "contains", "evidence": "web/src/components/kit.tsx:326", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:SensitiveCell", "type": "contains", "evidence": "web/src/components/kit.tsx:49", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:StackBar", "type": "contains", "evidence": "web/src/components/kit.tsx:231", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Toggle", "type": "contains", "evidence": "web/src/components/kit.tsx:112", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Waiting", "type": "contains", "evidence": "web/src/components/kit.tsx:301", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:StackBar", "type": "contains", "evidence": "web/src/components/kit.tsx:244", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Toggle", "type": "contains", "evidence": "web/src/components/kit.tsx:125", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "component:web/src/components/kit.tsx:Waiting", "type": "contains", "evidence": "web/src/components/kit.tsx:314", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "const:web/src/components/kit.tsx:KINDS", "type": "contains", "evidence": "web/src/components/kit.tsx:76", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "const:web/src/components/kit.tsx:LEVEL_WORD", "type": "contains", "evidence": "web/src/components/kit.tsx:7", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "const:web/src/components/kit.tsx:RISK_WORD", "type": "contains", "evidence": "web/src/components/kit.tsx:188", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "const:web/src/components/kit.tsx:RISK_WORD", "type": "contains", "evidence": "web/src/components/kit.tsx:201", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "file:web/src/components/codegen.ts", "type": "imports", "evidence": "web/src/components/kit.tsx:4", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "file:web/src/components/table.ts", "type": "imports", "evidence": "web/src/components/kit.tsx:5", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "function:web/src/components/kit.tsx:copyText", "type": "contains", "evidence": "web/src/components/kit.tsx:156", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "function:web/src/components/kit.tsx:copyText", "type": "contains", "evidence": "web/src/components/kit.tsx:169", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "module:web/src/components/kit.tsx", "type": "contains", "evidence": "web/src/components/kit.tsx:1", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:Art", "type": "contains", "evidence": "web/src/components/kit.tsx:164", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:BarPart", "type": "contains", "evidence": "web/src/components/kit.tsx:228", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:Art", "type": "contains", "evidence": "web/src/components/kit.tsx:177", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:BarPart", "type": "contains", "evidence": "web/src/components/kit.tsx:241", "status": "verified"}
 {"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:FilterItem", "type": "contains", "evidence": "web/src/components/kit.tsx:61", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:NameItem", "type": "contains", "evidence": "web/src/components/kit.tsx:310", "status": "verified"}
-{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:RiskLine", "type": "contains", "evidence": "web/src/components/kit.tsx:184", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:NameItem", "type": "contains", "evidence": "web/src/components/kit.tsx:323", "status": "verified"}
+{"from": "file:web/src/components/kit.tsx", "to": "type:web/src/components/kit.tsx:RiskLine", "type": "contains", "evidence": "web/src/components/kit.tsx:197", "status": "verified"}
 {"from": "file:web/src/components/layout.ts", "to": "const:web/src/components/layout.ts:LANE_GAP", "type": "contains", "evidence": "web/src/components/layout.ts:8", "status": "verified"}
 {"from": "file:web/src/components/layout.ts", "to": "const:web/src/components/layout.ts:TOP", "type": "contains", "evidence": "web/src/components/layout.ts:10", "status": "verified"}
 {"from": "file:web/src/components/layout.ts", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/components/layout.ts:4", "status": "verified"}
@@ -2695,22 +2698,23 @@
 {"from": "file:web/src/components/paint.tsx", "to": "file:web/src/components/theme.ts", "type": "imports", "evidence": "web/src/components/paint.tsx:4", "status": "verified"}
 {"from": "file:web/src/components/paint.tsx", "to": "function:web/src/components/paint.tsx:paint", "type": "contains", "evidence": "web/src/components/paint.tsx:9", "status": "verified"}
 {"from": "file:web/src/components/paint.tsx", "to": "type:web/src/components/paint.tsx:LineMode", "type": "contains", "evidence": "web/src/components/paint.tsx:6", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Banner", "type": "contains", "evidence": "web/src/components/parts.tsx:102", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Card", "type": "contains", "evidence": "web/src/components/parts.tsx:34", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Chips", "type": "contains", "evidence": "web/src/components/parts.tsx:83", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Figs", "type": "contains", "evidence": "web/src/components/parts.tsx:144", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Fold", "type": "contains", "evidence": "web/src/components/parts.tsx:131", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:KpiRow", "type": "contains", "evidence": "web/src/components/parts.tsx:116", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Root", "type": "contains", "evidence": "web/src/components/parts.tsx:157", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:SqlCtx", "type": "contains", "evidence": "web/src/components/parts.tsx:7", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Tabs", "type": "contains", "evidence": "web/src/components/parts.tsx:65", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "file:web/src/components/kit.tsx", "type": "imports", "evidence": "web/src/components/parts.tsx:3", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "file:web/src/components/theme.ts", "type": "imports", "evidence": "web/src/components/parts.tsx:4", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:CardHelp", "type": "contains", "evidence": "web/src/components/parts.tsx:32", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:ChipItem", "type": "contains", "evidence": "web/src/components/parts.tsx:80", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:Fig", "type": "contains", "evidence": "web/src/components/parts.tsx:141", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:Kpi", "type": "contains", "evidence": "web/src/components/parts.tsx:114", "status": "verified"}
-{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:TabItem", "type": "contains", "evidence": "web/src/components/parts.tsx:62", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Banner", "type": "contains", "evidence": "web/src/components/parts.tsx:128", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Card", "type": "contains", "evidence": "web/src/components/parts.tsx:35", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Chips", "type": "contains", "evidence": "web/src/components/parts.tsx:109", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Figs", "type": "contains", "evidence": "web/src/components/parts.tsx:170", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Fold", "type": "contains", "evidence": "web/src/components/parts.tsx:157", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:KpiRow", "type": "contains", "evidence": "web/src/components/parts.tsx:142", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Root", "type": "contains", "evidence": "web/src/components/parts.tsx:183", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:SqlCtx", "type": "contains", "evidence": "web/src/components/parts.tsx:8", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "component:web/src/components/parts.tsx:Tabs", "type": "contains", "evidence": "web/src/components/parts.tsx:71", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "const:web/src/components/parts.tsx:SideSlot", "type": "contains", "evidence": "web/src/components/parts.tsx:67", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "file:web/src/components/kit.tsx", "type": "imports", "evidence": "web/src/components/parts.tsx:4", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "file:web/src/components/theme.ts", "type": "imports", "evidence": "web/src/components/parts.tsx:5", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:CardHelp", "type": "contains", "evidence": "web/src/components/parts.tsx:33", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:ChipItem", "type": "contains", "evidence": "web/src/components/parts.tsx:106", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:Fig", "type": "contains", "evidence": "web/src/components/parts.tsx:167", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:Kpi", "type": "contains", "evidence": "web/src/components/parts.tsx:140", "status": "verified"}
+{"from": "file:web/src/components/parts.tsx", "to": "type:web/src/components/parts.tsx:TabItem", "type": "contains", "evidence": "web/src/components/parts.tsx:63", "status": "verified"}
 {"from": "file:web/src/components/render.test.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/components/render.test.tsx:3", "status": "verified"}
 {"from": "file:web/src/components/render.test.tsx", "to": "file:web/src/components/graphs.ts", "type": "imports", "evidence": "web/src/components/render.test.tsx:6", "status": "verified"}
 {"from": "file:web/src/components/render.test.tsx", "to": "file:web/src/components/index.ts", "type": "imports", "evidence": "web/src/components/render.test.tsx:4", "status": "verified"}
@@ -2727,6 +2731,8 @@
 {"from": "file:web/src/components/review1110.test.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/components/review1110.test.tsx:9", "status": "verified"}
 {"from": "file:web/src/components/review1110.test.tsx", "to": "file:web/src/st/protocol.ts", "type": "imports", "evidence": "web/src/components/review1110.test.tsx:10", "status": "verified"}
 {"from": "file:web/src/components/risks.test.tsx", "to": "file:web/src/components/kit.tsx", "type": "imports", "evidence": "web/src/components/risks.test.tsx:4", "status": "verified"}
+{"from": "file:web/src/components/sidetabs.test.tsx", "to": "file:web/src/components/parts.tsx", "type": "imports", "evidence": "web/src/components/sidetabs.test.tsx:3", "status": "verified"}
+{"from": "file:web/src/components/sidetabs.test.tsx", "to": "file:web/src/ctx.tsx", "type": "imports", "evidence": "web/src/components/sidetabs.test.tsx:4", "status": "verified"}
 {"from": "file:web/src/components/tabgraph.ts", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/components/tabgraph.ts:2", "status": "verified"}
 {"from": "file:web/src/components/tabgraph.ts", "to": "file:web/src/components/graphs.ts", "type": "imports", "evidence": "web/src/components/tabgraph.ts:3", "status": "verified"}
 {"from": "file:web/src/components/tabgraph.ts", "to": "file:web/src/components/tabs.ts", "type": "imports", "evidence": "web/src/components/tabgraph.ts:4", "status": "verified"}
@@ -2822,17 +2828,17 @@
 {"from": "file:web/src/pages/Access.tsx", "to": "file:web/src/pages/verdict.ts", "type": "imports", "evidence": "web/src/pages/Access.tsx:14", "status": "verified"}
 {"from": "file:web/src/pages/Access.tsx", "to": "function:web/src/pages/Access.tsx:mid", "type": "contains", "evidence": "web/src/pages/Access.tsx:19", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:ActivityTab", "type": "contains", "evidence": "web/src/pages/Activity.tsx:66", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:AppViewers", "type": "contains", "evidence": "web/src/pages/Activity.tsx:329", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Detail", "type": "contains", "evidence": "web/src/pages/Activity.tsx:617", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Heat", "type": "contains", "evidence": "web/src/pages/Activity.tsx:459", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Hours", "type": "contains", "evidence": "web/src/pages/Activity.tsx:568", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:OffHours", "type": "contains", "evidence": "web/src/pages/Activity.tsx:406", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:QuerySql", "type": "contains", "evidence": "web/src/pages/Activity.tsx:1068", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:ThroughCard", "type": "contains", "evidence": "web/src/pages/Activity.tsx:959", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Touched", "type": "contains", "evidence": "web/src/pages/Activity.tsx:524", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:AppViewers", "type": "contains", "evidence": "web/src/pages/Activity.tsx:393", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Detail", "type": "contains", "evidence": "web/src/pages/Activity.tsx:681", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Heat", "type": "contains", "evidence": "web/src/pages/Activity.tsx:523", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Hours", "type": "contains", "evidence": "web/src/pages/Activity.tsx:632", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:OffHours", "type": "contains", "evidence": "web/src/pages/Activity.tsx:470", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:QuerySql", "type": "contains", "evidence": "web/src/pages/Activity.tsx:1166", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:ThroughCard", "type": "contains", "evidence": "web/src/pages/Activity.tsx:1024", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Touched", "type": "contains", "evidence": "web/src/pages/Activity.tsx:588", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:UseLine", "type": "contains", "evidence": "web/src/pages/Activity.tsx:84", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Warehouse", "type": "contains", "evidence": "web/src/pages/Activity.tsx:377", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:WhoUsed", "type": "contains", "evidence": "web/src/pages/Activity.tsx:875", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:Warehouse", "type": "contains", "evidence": "web/src/pages/Activity.tsx:441", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "component:web/src/pages/Activity.tsx:WhoUsed", "type": "contains", "evidence": "web/src/pages/Activity.tsx:939", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/api/client.ts", "type": "imports", "evidence": "web/src/pages/Activity.tsx:9", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/pages/Activity.tsx:10", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/components/index.ts", "type": "imports", "evidence": "web/src/pages/Activity.tsx:11", "status": "verified"}
@@ -2840,7 +2846,7 @@
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/pages/Files.tsx", "type": "imports", "evidence": "web/src/pages/Activity.tsx:14", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/pages/Activity.tsx:13", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "file:web/src/pages/help.ts", "type": "imports", "evidence": "web/src/pages/Activity.tsx:7", "status": "verified"}
-{"from": "file:web/src/pages/Activity.tsx", "to": "function:web/src/pages/Activity.tsx:combine", "type": "contains", "evidence": "web/src/pages/Activity.tsx:770", "status": "verified"}
+{"from": "file:web/src/pages/Activity.tsx", "to": "function:web/src/pages/Activity.tsx:combine", "type": "contains", "evidence": "web/src/pages/Activity.tsx:834", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "function:web/src/pages/Activity.tsx:localize", "type": "contains", "evidence": "web/src/pages/Activity.tsx:32", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "function:web/src/pages/Activity.tsx:offOf", "type": "contains", "evidence": "web/src/pages/Activity.tsx:27", "status": "verified"}
 {"from": "file:web/src/pages/Activity.tsx", "to": "function:web/src/pages/Activity.tsx:short", "type": "contains", "evidence": "web/src/pages/Activity.tsx:62", "status": "verified"}
@@ -2947,15 +2953,15 @@
 {"from": "file:web/src/pages/Home.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/pages/Home.tsx:11", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "file:web/src/pages/help.ts", "type": "imports", "evidence": "web/src/pages/Home.tsx:13", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "file:web/src/pages/homedata.ts", "type": "imports", "evidence": "web/src/pages/Home.tsx:9", "status": "verified"}
-{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:areaCounts", "type": "contains", "evidence": "web/src/pages/Home.tsx:537", "status": "verified"}
+{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:areaCounts", "type": "contains", "evidence": "web/src/pages/Home.tsx:536", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:groupOf", "type": "contains", "evidence": "web/src/pages/Home.tsx:69", "status": "verified"}
-{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:ladderParts", "type": "contains", "evidence": "web/src/pages/Home.tsx:516", "status": "verified"}
+{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:ladderParts", "type": "contains", "evidence": "web/src/pages/Home.tsx:515", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:openFound", "type": "contains", "evidence": "web/src/pages/Home.tsx:20", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:parseQuestion", "type": "contains", "evidence": "web/src/pages/Home.tsx:38", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:recent", "type": "contains", "evidence": "web/src/pages/Home.tsx:28", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:remember", "type": "contains", "evidence": "web/src/pages/Home.tsx:32", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:screensFor", "type": "contains", "evidence": "web/src/pages/Home.tsx:48", "status": "verified"}
-{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:sevParts", "type": "contains", "evidence": "web/src/pages/Home.tsx:531", "status": "verified"}
+{"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:sevParts", "type": "contains", "evidence": "web/src/pages/Home.tsx:530", "status": "verified"}
 {"from": "file:web/src/pages/Home.tsx", "to": "function:web/src/pages/Home.tsx:shortcuts", "type": "contains", "evidence": "web/src/pages/Home.tsx:65", "status": "verified"}
 {"from": "file:web/src/pages/Map.tsx", "to": "component:web/src/pages/Map.tsx:GraphPageView", "type": "contains", "evidence": "web/src/pages/Map.tsx:21", "status": "verified"}
 {"from": "file:web/src/pages/Map.tsx", "to": "endpoint:GET /api/graph", "type": "calls", "evidence": "web/src/pages/Map.tsx:85", "status": "verified"}
@@ -2969,34 +2975,33 @@
 {"from": "file:web/src/pages/Map.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/pages/Map.tsx:9", "status": "verified"}
 {"from": "file:web/src/pages/Map.tsx", "to": "file:web/src/pages/help.ts", "type": "imports", "evidence": "web/src/pages/Map.tsx:12", "status": "verified"}
 {"from": "file:web/src/pages/Map.tsx", "to": "file:web/src/pages/screens.ts", "type": "imports", "evidence": "web/src/pages/Map.tsx:10", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/pages/Object.tsx:240-257", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:AppNote", "type": "contains", "evidence": "web/src/pages/Object.tsx:171", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:BeforeDrop", "type": "contains", "evidence": "web/src/pages/Object.tsx:437", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:ObjectDetail", "type": "contains", "evidence": "web/src/pages/Object.tsx:751", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:ObjectPageView", "type": "contains", "evidence": "web/src/pages/Object.tsx:31", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:PathCell2", "type": "contains", "evidence": "web/src/pages/Object.tsx:389", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:UsedOnly", "type": "contains", "evidence": "web/src/pages/Object.tsx:453", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Object.tsx:734", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/pages/Object.tsx:305-322", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:AppNote", "type": "contains", "evidence": "web/src/pages/Object.tsx:175", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:BeforeDrop", "type": "contains", "evidence": "web/src/pages/Object.tsx:495", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:ObjectDetail", "type": "contains", "evidence": "web/src/pages/Object.tsx:809", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:ObjectPageView", "type": "contains", "evidence": "web/src/pages/Object.tsx:32", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:PathCell2", "type": "contains", "evidence": "web/src/pages/Object.tsx:273", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "component:web/src/pages/Object.tsx:UsedOnly", "type": "contains", "evidence": "web/src/pages/Object.tsx:511", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Object.tsx:792", "status": "verified"}
 {"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/api/client.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:5", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:7", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/Graph.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:21", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/index.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:8", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/table.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:6", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/theme.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:10", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/ctx.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:9", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Activity.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:12", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Changes.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:13", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:6", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/Graph.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:20", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/index.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:7", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/components/theme.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:9", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/ctx.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:8", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Activity.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:11", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Changes.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:12", "status": "verified"}
 {"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/ColLineage.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:3", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Home.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:14", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Rules.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:16", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Whatif.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:17", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:11", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/help.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:20", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/paged.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:15", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/verdict.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:19", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/who.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:18", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "function:web/src/pages/Object.tsx:adminText", "type": "contains", "evidence": "web/src/pages/Object.tsx:741", "status": "verified"}
-{"from": "file:web/src/pages/Object.tsx", "to": "function:web/src/pages/Object.tsx:adminTitle", "type": "contains", "evidence": "web/src/pages/Object.tsx:744", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Home.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:13", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Rules.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:15", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/Whatif.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:16", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/common.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:10", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/help.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:19", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/paged.tsx", "type": "imports", "evidence": "web/src/pages/Object.tsx:14", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/verdict.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:18", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "file:web/src/pages/who.ts", "type": "imports", "evidence": "web/src/pages/Object.tsx:17", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "function:web/src/pages/Object.tsx:adminText", "type": "contains", "evidence": "web/src/pages/Object.tsx:799", "status": "verified"}
+{"from": "file:web/src/pages/Object.tsx", "to": "function:web/src/pages/Object.tsx:adminTitle", "type": "contains", "evidence": "web/src/pages/Object.tsx:802", "status": "verified"}
 {"from": "file:web/src/pages/ObjectUse.tsx", "to": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "type": "contains", "evidence": "web/src/pages/ObjectUse.tsx:14", "status": "verified"}
 {"from": "file:web/src/pages/ObjectUse.tsx", "to": "file:web/src/api/client.ts", "type": "imports", "evidence": "web/src/pages/ObjectUse.tsx:4", "status": "verified"}
 {"from": "file:web/src/pages/ObjectUse.tsx", "to": "file:web/src/api/types.ts", "type": "imports", "evidence": "web/src/pages/ObjectUse.tsx:5", "status": "verified"}
@@ -3452,6 +3457,7 @@
 {"from": "folder:web/src/components", "to": "file:web/src/components/render.test.tsx", "type": "contains", "evidence": "web/src/components/render.test.tsx:1", "status": "verified"}
 {"from": "folder:web/src/components", "to": "file:web/src/components/review1110.test.tsx", "type": "contains", "evidence": "web/src/components/review1110.test.tsx:1", "status": "verified"}
 {"from": "folder:web/src/components", "to": "file:web/src/components/risks.test.tsx", "type": "contains", "evidence": "web/src/components/risks.test.tsx:1", "status": "verified"}
+{"from": "folder:web/src/components", "to": "file:web/src/components/sidetabs.test.tsx", "type": "contains", "evidence": "web/src/components/sidetabs.test.tsx:1", "status": "verified"}
 {"from": "folder:web/src/components", "to": "file:web/src/components/styles.css", "type": "contains", "evidence": "web/src/components/styles.css:1", "status": "verified"}
 {"from": "folder:web/src/components", "to": "file:web/src/components/tabgraph.ts", "type": "contains", "evidence": "web/src/components/tabgraph.ts:1", "status": "verified"}
 {"from": "folder:web/src/components", "to": "file:web/src/components/table.ts", "type": "contains", "evidence": "web/src/components/table.ts:1", "status": "verified"}
@@ -7108,12 +7114,12 @@
 {"from": "function:web/src/api/client.ts:get", "to": "flow:web_request", "type": "part_of", "evidence": "web/src/api/client.ts:53", "status": "verified"}
 {"from": "function:web/src/api/client.ts:peek", "to": "flow:load_progress", "type": "part_of", "evidence": "web/src/api/client.ts:65", "status": "verified"}
 {"from": "function:web/src/components/codegen.ts:sqlOf", "to": "business_rule:server_writes_sql", "type": "implements", "evidence": "web/src/components/codegen.ts:70", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:bridge", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:424", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:bridge", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:426", "status": "verified"}
 {"from": "function:web/src/components/graphs.ts:foldLanes", "to": "flow:object_lineage", "type": "part_of", "evidence": "web/src/components/graphs.ts:209", "status": "verified"}
 {"from": "function:web/src/components/graphs.ts:foldRoles", "to": "flow:lazy_graph_box", "type": "part_of", "evidence": "web/src/components/graphs.ts:159", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:keepPath", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:386-403", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:keepPath", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/components/graphs.ts:386-403", "status": "verified"}
-{"from": "function:web/src/components/graphs.ts:nameMatch", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:409", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:keepPath", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:388-405", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:keepPath", "to": "flow:column_lineage_page", "type": "part_of", "evidence": "web/src/components/graphs.ts:388-405", "status": "verified"}
+{"from": "function:web/src/components/graphs.ts:nameMatch", "to": "business_rule:lineage_filter_path", "type": "implements", "evidence": "web/src/components/graphs.ts:411", "status": "verified"}
 {"from": "function:web/src/components/graphs.ts:own", "to": "business_rule:blank_name", "type": "implements", "evidence": "web/src/components/graphs.ts:6", "status": "verified"}
 {"from": "function:web/src/components/paint.tsx:paint", "to": "business_rule:copy_frequency", "type": "implements", "evidence": "web/src/components/paint.tsx:9-15", "status": "verified"}
 {"from": "function:web/src/components/table.ts:toCsv", "to": "business_rule:csv_formula_safe", "type": "implements", "evidence": "web/src/components/table.ts:40", "status": "verified"}
@@ -7538,33 +7544,34 @@
 {"from": "module:test_sql.py", "to": "test_case:test_sql.py:test_show_fallback", "type": "contains", "evidence": "test_sql.py:382", "status": "verified"}
 {"from": "module:test_sql.py", "to": "test_case:test_sql.py:test_streams", "type": "contains", "evidence": "test_sql.py:312", "status": "verified"}
 {"from": "module:ui.py", "to": "function:ui.py:psort", "type": "contains", "evidence": "ui.py:80", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "business_rule:nav_subsections", "type": "implements", "evidence": "web/src/App.tsx:387-387", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "business_rule:nav_subsections", "type": "implements", "evidence": "web/src/App.tsx:194-202", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "const:web/src/components/parts.tsx:SideSlot", "type": "calls", "evidence": "web/src/App.tsx:498", "status": "verified"}
 {"from": "module:web/src/App.tsx", "to": "endpoint:GET /api/find", "type": "calls", "evidence": "web/src/App.tsx:159", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "endpoint:GET /api/meta", "type": "calls", "evidence": "web/src/App.tsx:353", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "endpoint:POST /api/mine/load", "type": "calls", "evidence": "web/src/App.tsx:381", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "endpoint:POST /api/reload", "type": "calls", "evidence": "web/src/App.tsx:382", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "endpoint:GET /api/meta", "type": "calls", "evidence": "web/src/App.tsx:356", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "endpoint:POST /api/mine/load", "type": "calls", "evidence": "web/src/App.tsx:384", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "endpoint:POST /api/reload", "type": "calls", "evidence": "web/src/App.tsx:385", "status": "verified"}
 {"from": "module:web/src/App.tsx", "to": "module:web/src/api/client.ts", "type": "imports", "evidence": "web/src/App.tsx:5", "status": "verified"}
 {"from": "module:web/src/App.tsx", "to": "module:web/src/components/index.ts", "type": "imports", "evidence": "web/src/App.tsx:7", "status": "verified"}
 {"from": "module:web/src/App.tsx", "to": "module:web/src/ctx.tsx", "type": "imports", "evidence": "web/src/App.tsx:8", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:A person or role", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Access graph", "type": "contains", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Activity", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Can they?", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Compare", "type": "contains", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Granted vs used", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Home", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Object activity", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Request access", "type": "contains", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Review & sign-off", "type": "contains", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Risks & fixes", "type": "contains", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Role paths", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Sensitive data", "type": "contains", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Sensitive data flow", "type": "contains", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:User paths", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:What changed", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:What if", "type": "contains", "evidence": "web/src/App.tsx:332", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:What they see", "type": "contains", "evidence": "web/src/App.tsx:331", "status": "verified"}
-{"from": "module:web/src/App.tsx", "to": "ui_screen:Who has access to an object", "type": "contains", "evidence": "web/src/App.tsx:330", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:A person or role", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Access graph", "type": "contains", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Activity", "type": "contains", "evidence": "web/src/App.tsx:336", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Can they?", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Compare", "type": "contains", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Granted vs used", "type": "contains", "evidence": "web/src/App.tsx:336", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Home", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Object activity", "type": "contains", "evidence": "web/src/App.tsx:336", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Request access", "type": "contains", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Review & sign-off", "type": "contains", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Risks & fixes", "type": "contains", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Role paths", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Sensitive data", "type": "contains", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Sensitive data flow", "type": "contains", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:User paths", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:What changed", "type": "contains", "evidence": "web/src/App.tsx:336", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:What if", "type": "contains", "evidence": "web/src/App.tsx:335", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:What they see", "type": "contains", "evidence": "web/src/App.tsx:334", "status": "verified"}
+{"from": "module:web/src/App.tsx", "to": "ui_screen:Who has access to an object", "type": "contains", "evidence": "web/src/App.tsx:333", "status": "verified"}
 {"from": "module:web/src/main.tsx", "to": "module:web/src/App.tsx", "type": "imports", "evidence": "web/src/main.tsx:5", "status": "verified"}
 {"from": "module:web/src/pages/common.tsx", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/common.tsx:117", "status": "verified"}
 {"from": "module:web/src/pages/common.tsx", "to": "module:web/src/api/client.ts", "type": "imports", "evidence": "web/src/pages/common.tsx:3", "status": "verified"}
@@ -7657,12 +7664,12 @@
 {"from": "process:setup_local", "to": "secret_ref:.env", "type": "writes", "evidence": "README.md:180", "status": "verified"}
 {"from": "process:setup_local", "to": "secret_ref:settings.local.sql", "type": "writes", "evidence": "README.md:289", "status": "verified"}
 {"from": "process:snapshot_task", "to": "task:TSK_ACCESS_SNAPSHOT", "type": "deploys", "evidence": "README.html:749-751", "status": "verified"}
-{"from": "process:test", "to": "config:requirements-dev.txt", "type": "depends_on", "evidence": "CLAUDE.md:123", "status": "verified"}
+{"from": "process:test", "to": "config:requirements-dev.txt", "type": "depends_on", "evidence": "CLAUDE.md:128", "status": "verified"}
 {"from": "process:test", "to": "config:web/package.json", "type": "depends_on", "evidence": "web/package.json:11", "status": "verified"}
 {"from": "process:test", "to": "dir:web/dist", "type": "reads", "evidence": "test_server.py:1044-1056", "status": "verified"}
 {"from": "process:test", "to": "dir:web/dist-st", "type": "reads", "evidence": "test_server.py:1044-1056", "status": "verified"}
 {"from": "process:test", "to": "document:README.html", "type": "reads", "evidence": "test_access.py:3018-3028", "status": "verified"}
-{"from": "process:test", "to": "file:access_queries/test_queries.py", "type": "calls", "evidence": "CLAUDE.md:125", "status": "verified"}
+{"from": "process:test", "to": "file:access_queries/test_queries.py", "type": "calls", "evidence": "CLAUDE.md:130", "status": "verified"}
 {"from": "process:test", "to": "file:sql/4_streamlit.sql", "type": "reads", "evidence": "test_access.py:1452-1459", "status": "verified"}
 {"from": "repo:snowflake-access-explorer", "to": "file:.env.example", "type": "contains", "evidence": ".env.example:1", "status": "verified"}
 {"from": "repo:snowflake-access-explorer", "to": "file:.gitignore", "type": "contains", "evidence": ".gitignore:1", "status": "verified"}
@@ -9126,6 +9133,9 @@
 {"from": "test_case:test_sql.py:test_window_head", "to": "table:TBL_ACCESS_LINEAGE", "type": "writes", "evidence": "test_sql.py:957", "status": "verified"}
 {"from": "test_case:test_sql.py:test_window_head", "to": "table:TBL_ACCESS_OBJECT_USE", "type": "writes", "evidence": "test_sql.py:906", "status": "verified"}
 {"from": "test_case:test_sql.py:test_window_head", "to": "table:TBL_ACCESS_RUN", "type": "writes", "evidence": "test_sql.py:916", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "component:web/src/components/parts.tsx:Tabs", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:9", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "const:web/src/components/parts.tsx:SideSlot", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:9", "status": "verified"}
+{"from": "test_case:web/src/components/sidetabs.test.tsx", "to": "function:web/src/ctx.tsx:apiParams", "type": "illustrates", "evidence": "web/src/components/sidetabs.test.tsx:37", "status": "verified"}
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:ChangedByCard", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:FileCmdsCard", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
 {"from": "test_case:web/src/pages/files.test.tsx", "to": "component:web/src/pages/Files.tsx:FilesCardView", "type": "illustrates", "evidence": "web/src/pages/files.test.tsx:7", "status": "verified"}
@@ -9139,7 +9149,7 @@
 {"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_RUN", "type": "reads", "evidence": "sql/1_setup.sql:2088-2132", "status": "verified"}
 {"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER", "type": "reads", "evidence": "sql/1_setup.sql:2088-2132", "status": "verified"}
 {"from": "udtf:TF_WHO_CAN", "to": "table:TBL_ACCESS_USER_ROLE", "type": "reads", "evidence": "sql/1_setup.sql:2088-2132", "status": "verified"}
-{"from": "ui_screen:A person or role", "to": "component:web/src/pages/common.tsx:Risks", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:180", "status": "verified"}
+{"from": "ui_screen:A person or role", "to": "component:web/src/pages/common.tsx:Risks", "type": "depends_on", "evidence": "web/src/pages/Access.tsx:212", "status": "verified"}
 {"from": "ui_screen:A person or role", "to": "endpoint:GET /api/access", "type": "calls", "evidence": "web/src/pages/Access.tsx:34", "status": "verified"}
 {"from": "ui_screen:A person or role", "to": "endpoint:GET /api/access.csv", "type": "calls", "evidence": "web/src/pages/Access.tsx:102", "status": "verified"}
 {"from": "ui_screen:A person or role", "to": "endpoint:GET /api/role", "type": "calls", "evidence": "web/src/pages/Access.tsx:79", "status": "verified"}
@@ -9157,15 +9167,18 @@
 {"from": "ui_screen:Access graph", "to": "function:server.py:map_page", "type": "calls", "evidence": "web/src/pages/Map.tsx:29", "status": "verified"}
 {"from": "ui_screen:Activity", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "web/src/pages/AllActivity.tsx:24", "status": "verified"}
 {"from": "ui_screen:Activity", "to": "function:server.py:activity_page", "type": "calls", "evidence": "web/src/pages/AllActivity.tsx:24", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:AppViewers", "type": "calls", "evidence": "web/src/pages/Activity.tsx:185", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Detail", "type": "calls", "evidence": "web/src/pages/Activity.tsx:212", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Hours", "type": "calls", "evidence": "web/src/pages/Activity.tsx:210", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:OffHours", "type": "calls", "evidence": "web/src/pages/Activity.tsx:208", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:QuerySql", "type": "calls", "evidence": "web/src/pages/Activity.tsx:220", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:SectionSql", "type": "depends_on", "evidence": "web/src/pages/Activity.tsx:177", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Touched", "type": "calls", "evidence": "web/src/pages/Activity.tsx:209", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Warehouse", "type": "calls", "evidence": "web/src/pages/Activity.tsx:153", "status": "verified"}
-{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:WhoUsed", "type": "calls", "evidence": "web/src/pages/Activity.tsx:188", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/components/kit.tsx:KindPick", "type": "calls", "evidence": "web/src/pages/Activity.tsx:193", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:AppViewers", "type": "calls", "evidence": "web/src/pages/Activity.tsx:199", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Detail", "type": "calls", "evidence": "web/src/pages/Activity.tsx:236", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Hours", "type": "calls", "evidence": "web/src/pages/Activity.tsx:228", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:ObjOverview", "type": "contains", "evidence": "web/src/pages/Activity.tsx:197", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:OffHours", "type": "calls", "evidence": "web/src/pages/Activity.tsx:224", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:QuerySql", "type": "calls", "evidence": "web/src/pages/Activity.tsx:242", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:SectionSql", "type": "depends_on", "evidence": "web/src/pages/Activity.tsx:186", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:ThroughViews", "type": "contains", "evidence": "web/src/pages/Activity.tsx:213", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Touched", "type": "calls", "evidence": "web/src/pages/Activity.tsx:227", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:Warehouse", "type": "calls", "evidence": "web/src/pages/Activity.tsx:152", "status": "verified"}
+{"from": "ui_screen:Activity tab", "to": "component:web/src/pages/Activity.tsx:WhoUsed", "type": "calls", "evidence": "web/src/pages/Activity.tsx:207", "status": "verified"}
 {"from": "ui_screen:Activity tab", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "web/src/pages/Activity.tsx:68", "status": "verified"}
 {"from": "ui_screen:Can they?", "to": "component:web/src/pages/Check.tsx:Blocked", "type": "depends_on", "evidence": "web/src/pages/Check.tsx:458", "status": "verified"}
 {"from": "ui_screen:Can they?", "to": "component:web/src/pages/Check.tsx:InsideCard", "type": "depends_on", "evidence": "web/src/pages/Check.tsx:96", "status": "verified"}
@@ -9177,7 +9190,7 @@
 {"from": "ui_screen:Compare", "to": "function:server.py:compare_page", "type": "calls", "evidence": "web/src/pages/Compare.tsx:18", "status": "verified"}
 {"from": "ui_screen:Granted vs used", "to": "endpoint:GET /api/usage", "type": "calls", "evidence": "web/src/pages/Usage.tsx:28", "status": "verified"}
 {"from": "ui_screen:Granted vs used", "to": "function:server.py:usage_page", "type": "calls", "evidence": "web/src/pages/Usage.tsx:28", "status": "verified"}
-{"from": "ui_screen:Home", "to": "component:web/src/pages/Home.tsx:Attention", "type": "depends_on", "evidence": "web/src/pages/Home.tsx:289", "status": "verified"}
+{"from": "ui_screen:Home", "to": "component:web/src/pages/Home.tsx:Attention", "type": "depends_on", "evidence": "web/src/pages/Home.tsx:288", "status": "verified"}
 {"from": "ui_screen:Home", "to": "endpoint:GET /api/find", "type": "calls", "evidence": "web/src/pages/Home.tsx:91", "status": "verified"}
 {"from": "ui_screen:Home", "to": "endpoint:GET /api/home", "type": "calls", "evidence": "web/src/pages/Home.tsx:77", "status": "verified"}
 {"from": "ui_screen:Home", "to": "function:server.py:find_page", "type": "calls", "evidence": "web/src/pages/Home.tsx:91", "status": "verified"}
@@ -9236,17 +9249,18 @@
 {"from": "ui_screen:What they see", "to": "function:server.py:see_page", "type": "calls", "evidence": "web/src/pages/See.tsx:21", "status": "verified"}
 {"from": "ui_screen:WhatChanged", "to": "endpoint:GET /api/changes", "type": "calls", "evidence": "web/src/pages/Changes.tsx:35", "status": "verified"}
 {"from": "ui_screen:WhatChanged", "to": "flow:what_changed", "type": "part_of", "evidence": "web/src/pages/Changes.tsx:35", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "component:web/src/pages/common.tsx:Risks", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:133", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/Object.tsx:39", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "web/src/pages/Object.tsx:756", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Object.tsx:734", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/who", "type": "calls", "evidence": "web/src/pages/Object.tsx:36", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/who.csv", "type": "calls", "evidence": "web/src/pages/Object.tsx:74", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "function:server.py:list_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:39", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "function:server.py:object_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:756", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "function:server.py:rules_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:734", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "function:server.py:who_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:36", "status": "verified"}
-{"from": "ui_screen:Who has access to an object", "to": "ui_screen:What changed", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:13", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "component:web/src/pages/Object.tsx:LineageOverview", "type": "contains", "evidence": "web/src/pages/Object.tsx:134", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "component:web/src/pages/common.tsx:Risks", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:110", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/list", "type": "calls", "evidence": "web/src/pages/Object.tsx:40", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "web/src/pages/Object.tsx:814", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/rules", "type": "calls", "evidence": "web/src/pages/Object.tsx:792", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/who", "type": "calls", "evidence": "web/src/pages/Object.tsx:37", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "endpoint:GET /api/who.csv", "type": "calls", "evidence": "web/src/pages/Object.tsx:75", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "function:server.py:list_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:40", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "function:server.py:object_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:814", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "function:server.py:rules_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:792", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "function:server.py:who_page", "type": "calls", "evidence": "web/src/pages/Object.tsx:37", "status": "verified"}
+{"from": "ui_screen:Who has access to an object", "to": "ui_screen:What changed", "type": "depends_on", "evidence": "web/src/pages/Object.tsx:12", "status": "verified"}
 {"from": "ui_screen:access", "to": "endpoint:GET /api/access", "type": "calls", "evidence": "server.py:38", "status": "inferred"}
 {"from": "ui_screen:access", "to": "ui_screen:Activity tab", "type": "contains", "evidence": "web/src/pages/Access.tsx:168-177", "status": "verified"}
 {"from": "ui_screen:activity", "to": "endpoint:GET /api/activity", "type": "calls", "evidence": "server.py:41", "status": "inferred"}
@@ -9259,7 +9273,7 @@
 {"from": "ui_screen:graph", "to": "endpoint:GET /api/graph", "type": "calls", "evidence": "server.py:39", "status": "inferred"}
 {"from": "ui_screen:home", "to": "endpoint:GET /api/home", "type": "calls", "evidence": "server.py:38", "status": "inferred"}
 {"from": "ui_screen:object", "to": "endpoint:GET /api/object", "type": "calls", "evidence": "server.py:38", "status": "inferred"}
-{"from": "ui_screen:object", "to": "ui_screen:Activity tab", "type": "contains", "evidence": "web/src/pages/Object.tsx:147-160", "status": "verified"}
+{"from": "ui_screen:object", "to": "ui_screen:Activity tab", "type": "contains", "evidence": "web/src/pages/Object.tsx:151-164", "status": "verified"}
 {"from": "ui_screen:objuse", "to": "endpoint:GET /api/objuse", "type": "calls", "evidence": "server.py:41", "status": "inferred"}
 {"from": "ui_screen:request", "to": "endpoint:GET /api/request", "type": "calls", "evidence": "server.py:39", "status": "inferred"}
 {"from": "ui_screen:review", "to": "endpoint:GET /api/review", "type": "calls", "evidence": "server.py:40", "status": "inferred"}

@@ -80,7 +80,7 @@ sequenceDiagram
     end
 ```
 
-14. Buttons: "Rebuild snapshot" (not in fake mode) — web/src/App.tsx:479 -> `refresh("rebuild")` posts `reload {what:"rebuild"}` — web/src/App.tsx:391-395; side "Read Snowflake again" -> `refresh("page")` — web/src/App.tsx:324, web/src/App.tsx:396. After any action `clearCache()` — web/src/App.tsx:379.
+14. Buttons: "Rebuild snapshot" (not in fake mode) — web/src/App.tsx:483 -> `refresh("rebuild")` posts `reload {what:"rebuild"}` — web/src/App.tsx:395-399; side "Read Snowflake again" -> `refresh("page")` — web/src/App.tsx:327, web/src/App.tsx:400. After any action `clearCache()` — web/src/App.tsx:382.
 15. `reload("rebuild")`: fake -> "Demo: the CALL runs only on Snowflake"; Snowflake mode -> `refresh("rebuild")`: in a thread `renew()` CALLs `{WHERE}.SP_ACCESS_SNAPSHOT('AUTO')` through `with_query` (objects mode); a non-OK status ends the job with `ok=False` and keeps the copy; OK -> every part read again under `KEY.new`, built, swapped in, compared — server.py:5016-5030, server.py:5033-5088 ([background-refresh.md](background-refresh.md)).
 16. `reload("page")`: fake mode -> `cache.drop(KEY)` ("Reloaded."); Snowflake mode -> `refresh("page")`, the same read again without the CALL — server.py:5025-5030.
 17. `cache.drop`: out of memory, local file set aside as `.old.pkl` so it becomes `.prev.pkl` on the next read — cache.py:190-200, cache.py:90-99.
