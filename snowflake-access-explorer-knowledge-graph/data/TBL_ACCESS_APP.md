@@ -7,19 +7,19 @@ flowchart LR
   T --> B[access.build: app_runs] --> R[app_run: missing warehouse / pool]
 ```
 
-DDL: `sql/1_setup.sql:135-143`. Grain: run x Streamlit app. Retention 0 days (`sql/1_setup.sql:205`).
+DDL: `sql/1_setup.sql:150-158`. Grain: run x Streamlit app. Retention 0 days (`sql/1_setup.sql:238`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
-| RUN_ID | VARCHAR(36) | run | 136 |
-| APP_NAME | VARCHAR(2000) | `DB.SCHEMA.APP` | 137 |
-| QUERY_WAREHOUSE | VARCHAR(255) | runs the app's queries (and the app itself without a compute pool) | 138 |
-| COMPUTE_POOL | VARCHAR(255) | container runtime: runs the app; empty = warehouse runtime | 139 |
-| RUNTIME_NAME | VARCHAR(255) | runtime | 140 |
-| SOURCE_LOCATION | VARCHAR(2000) | stage, repository or snow:// version the files come from | 141 |
-| MAIN_FILE | VARCHAR(500) | main file | 142 |
+| RUN_ID | VARCHAR(36) | run | 151 |
+| APP_NAME | VARCHAR(2000) | `DB.SCHEMA.APP` | 152 |
+| QUERY_WAREHOUSE | VARCHAR(255) | runs the app's queries (and the app itself without a compute pool) | 153 |
+| COMPUTE_POOL | VARCHAR(255) | container runtime: runs the app; empty = warehouse runtime | 154 |
+| RUNTIME_NAME | VARCHAR(255) | runtime | 155 |
+| SOURCE_LOCATION | VARCHAR(2000) | stage, repository or snow:// version the files come from | 156 |
+| MAIN_FILE | VARCHAR(500) | main file | 157 |
 
-- Written: procedure step `apps()` after `app_grants_step()` (`sql/1_setup.sql:1150-1160`, called `sql/1_setup.sql:1481`), apps = distinct non-future STREAMLIT objects of the run's grants; `app_info()` per app (`sql/1_setup.sql:964-986`); a refused app is a note, all refused or an error -> UNAVAILABLE, the run stays OK. Direct mode: `access.py:1858-1861` (same `app_info`).
-- Read: `snapshot()` as an OPTIONAL table (`access.py:84`, `access.py:643-669`): a setup without it reads None, and a held run without it is still held; `build()` -> `app_runs` (`access.py:2197`); `app_run()` (`access.py:7100-7111`).
-- SQL copy: `cache.sql_copy` like every `COLUMNS` table (`access.py:106-107`). Verify: `sql/2_snapshot_verify.sql` step APPS. Cleanup: `sql/3_cleanup.sql:68-69`. Grant to the app role: `sql/1_setup.sql:1843-1844`.
-- Unclear: the source columns of an app created FROM a stage or repository are marked "to verify" in `app_info` (`sql/1_setup.sql:969`).
+- Written: procedure step `apps()` after `app_grants_step()` (`sql/1_setup.sql:1513-1523`, called `sql/1_setup.sql:1965`), apps = distinct non-future STREAMLIT objects of the run's grants; `app_info()` per app (`sql/1_setup.sql:1327-1349`); a refused app is a note, all refused or an error -> UNAVAILABLE, the run stays OK. Direct mode: `access.py:1997-2000` (same `app_info`).
+- Read: `snapshot()` as an OPTIONAL table (`access.py:84`, `access.py:730-756`): a setup without it reads None, and a held run without it is still held; `build()` -> `app_runs` (`access.py:2677`); `app_run()` (`access.py:7754-7765`).
+- SQL copy: `cache.sql_copy` like every `COLUMNS` table (`access.py:108-109`). Verify: `sql/2_snapshot_verify.sql` step APPS. Cleanup: `sql/3_cleanup.sql:68-69`. Grant to the app role: `sql/1_setup.sql:2333-2334`.
+- Unclear: the source columns of an app created FROM a stage or repository are marked "to verify" in `app_info` (`sql/1_setup.sql:1332`).

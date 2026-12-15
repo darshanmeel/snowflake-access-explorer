@@ -12,40 +12,42 @@ flowchart LR
 ```
 
 ## Commands (from CLAUDE.md "Verify before saying done")
-- Rule check: `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` must list all 30 rules — CLAUDE.md:109-118.
-- `python test_access.py` and `python test_sql.py` green — CLAUDE.md:118-119.
-- Spot-check paths: user via group role, role reached through 2 paths, an admin holder — CLAUDE.md:120.
-- `python access_queries/test_queries.py` green: query files and `functions.sql` equal to `access.py`, notebook current — CLAUDE.md:121 (modules/access-queries.md > Test).
-- `test_pages` (app.py hands every page to the component) and `test_server.py` (what each page answers) — CLAUDE.md:122-123.
-- Test packages: `requirements-dev.txt` — CLAUDE.md:119, requirements-dev.txt:1-4.
-- README version incl. `python test_server.py` and `cd web; npm test` and `python access_queries/test_queries.py` — README.md:482.
+- Rule check: `.venv\Scripts\python -c "import access as a; a.build(a.fake()); print(sorted({c[0] for c in a.checks()}, key=int))"` must list all 30 rules — CLAUDE.md:116-125.
+- `python test_access.py` and `python test_sql.py` green — CLAUDE.md:126-127.
+- Spot-check paths: user via group role, role reached through 2 paths, an admin holder — CLAUDE.md:128.
+- `python access_queries/test_queries.py` green: query files and `functions.sql` equal to `access.py`, notebook current — CLAUDE.md:129 (modules/access-queries.md > Test).
+- `test_pages` (app.py hands every page to the component) and `test_server.py` (what each page answers) — CLAUDE.md:130-131.
+- Test packages: `requirements-dev.txt` — CLAUDE.md:127, requirements-dev.txt:1-4.
+- README version incl. `python test_server.py` and `cd web; npm test` and `python access_queries/test_queries.py` — README.md:503.
 
 ## test_access.py
-- Forces `FAKE=1` — test_access.py:14.
-- Runs every `test_` function, reports all failures, then reruns itself with `ROLE_PREFIXES=ZF_,ZT_` (drops `BUILD_ROLES`) — test_access.py:2876-2895.
-- `test_perf`: budgets × `PERF_SCALE` (default 1), best of runs; `PERF=0` skips — test_access.py:1797-1871.
-- Named tests: `test_live` (live() in step with SP_ACCESS_SNAPSHOT) — test_access.py:728, CLAUDE.md:22; `test_pages` — test_access.py:1214; `test_sis_upload` — test_access.py:1247; `test_counted` — test_access.py:1510; `test_readme_rules` (README.html generated parts up to date) — test_access.py:2777-2787.
-- Missing data never fails: `test_missing_names`, `test_empty_reads`, `test_none_fuzz` (test_access.py:1089-1211); the DuckDB walk equals the Python walk: `test_duck_reach` (test_access.py:1453-1479).
-- What changed made at refresh time from the replaced set still built equals a fresh diff, its rules not checked again: `test_diff_kept` (test_access.py:2579-2596).
+- Forces `FAKE=1` — test_access.py:15.
+- Runs every `test_` function, reports all failures, then reruns itself with `ROLE_PREFIXES=ZF_,ZT_` (drops `BUILD_ROLES`) — test_access.py:3117-3136.
+- `test_perf`: budgets × `PERF_SCALE` (default 1), best of runs; `PERF=0` skips — test_access.py:2002-2076.
+- Named tests: `test_live` (live() in step with SP_ACCESS_SNAPSHOT) — test_access.py:766, CLAUDE.md:26; `test_pages` — test_access.py:1419; `test_sis_upload` — test_access.py:1452; `test_counted` — test_access.py:1715; `test_readme_rules` (README.html generated parts up to date) — test_access.py:3018-3028.
+- Missing data never fails: `test_missing_names`, `test_empty_reads`, `test_none_fuzz` (test_access.py:1294-1416); the DuckDB walk equals the Python walk: `test_duck_reach` (test_access.py:1658-1684).
+- Files, head fill, kept lineage and reads through a view: `test_live_files` (test_access.py:876), `test_live_lineage_kept` (test_access.py:955), `test_window_head` (test_access.py:978), `test_through` (test_access.py:2963).
+- What changed made at refresh time from the replaced set still built equals a fresh diff, its rules not checked again: `test_diff_kept` (test_access.py:2784-2801).
 
 ## test_sql.py
-- Forces `FAKE=1`, imports `duckdb` (so requirements-web.txt / dev needed) — test_sql.py:13-15, requirements-dev.txt:3.
-- Loads a data set into DuckDB as the `TBL_ACCESS_` tables — test_sql.py:37, test_sql.py:86.
-- Main runs `test_demo`, `test_cap_and_admin`, `test_edges`, `test_blocked`, `test_findings`, `test_streams`, `test_objects`, `test_apps`, `test_object_use`, `test_activity`, `test_show_fallback`, `test_run_overlap`, `test_usage_extra`, `test_object_use_weeks`, `test_same_queries`, `test_proc_settings`, `test_history_shared` — test_sql.py:930-934.
-- Keeps `TF_*` / `SP_ACCESS_FINDINGS` equal to access.py — CLAUDE.md:86-87; runs the exact setup SQL text on DuckDB — sql/1_setup.sql:1524.
+- Forces `FAKE=1`, imports `duckdb` (so requirements-web.txt / dev needed) — test_sql.py:14-16, requirements-dev.txt:3.
+- Loads a data set into DuckDB as the `TBL_ACCESS_` tables — test_sql.py:41, test_sql.py:92.
+- Main runs `test_demo`, `test_cap_and_admin`, `test_edges`, `test_blocked`, `test_findings`, `test_streams`, `test_objects`, `test_apps`, `test_object_use`, `test_activity`, `test_show_fallback`, `test_run_overlap`, `test_usage_extra`, `test_object_use_weeks`, `test_same_queries`, `test_proc_settings`, `test_history_shared`, plus `test_dependencies`, `test_columns`, `test_column_lineage`, `test_files` — test_sql.py:1098-1102. `test_window_head` (test_sql.py:891) is not in that list (not verified whether intended).
+- Keeps `TF_*` / `SP_ACCESS_FINDINGS` equal to access.py — CLAUDE.md:90-91; runs the exact setup SQL text on DuckDB — sql/1_setup.sql:2014.
 
 ## test_server.py
-- Forces `FAKE=1` — test_server.py:10; runs every `test_` in globals, prints "test_server green" — test_server.py:2241-2246.
-- Examples: `test_read_only` (only reads + SP_ACCESS_SNAPSHOT CALL) — test_server.py:756, CLAUDE.md:49-50; `test_streamlit_bridge` — test_server.py:622; `test_same_site` — test_server.py:938; `test_bundles_fresh` — test_server.py:978.
-- Load stages and refresh: `test_parts` (parts, `--build`, `--export --fresh`), `test_background` (refresh in a thread), `test_kept_rules` (rule results across restarts), `test_changes_kept` (What changed compared at refresh, `.diff.pkl` after a restart, paged feed), `test_pages_empty` (every page on empty / NULL data) — test_server.py:1516-1853; `test_lost_session` (a Direct load that loses its session or has no warehouse stops with the message, nothing kept) — test_server.py:869-887.
-- Big accounts: `test_paged` (privileges and Access entries a page at a time, lazy graph boxes through `graph?group=`), `test_big_lanes` (folded people lanes, grantees / held by / role privileges paged, map node detail), `test_rules_paged` (Risks & fixes findings paged, `/api/finding`) — test_server.py:103-245, test_server.py:301-343, test_server.py:1225-1254 ([flows/paged-tables.md](../flows/paged-tables.md), [flows/lazy-graph-box.md](../flows/lazy-graph-box.md)).
-- Changes since the last map: snapshot reads and inventory `test_inventory`, `test_type_spelling` (test_access.py:885, test_access.py:870), procedure copy `test_objects` (test_sql.py:478); Object activity `test_object_activity` (test_access.py:2532), `test_objuse` (test_server.py:1433); Can they? `test_check_inside`, `test_check_narrow` (test_server.py:409, test_server.py:372); graph focus `test_graph_focus`, `test_focus_keeps_way_in`, `test_crowded_lane` (test_server.py:1128, test_server.py:346, test_server.py:356); risk strip `test_risks` (test_server.py:2162); Access type filter `test_access_type` (test_server.py:364).
-- Changes since the previous map: Streamlit app grants and runtime `test_app_grants` (test_access.py:917), `test_apps` (test_sql.py:561); built-ins and the learning role `test_builtin_on`, `test_learning_role` (test_access.py:1674, test_access.py:1657), `test_builtin_hidden` (test_server.py:2211); lean first graph `test_lean` (test_access.py:1487); admin path tie `test_admin_tie` (test_access.py:1482); use without a grant `test_used_anyway` (test_access.py:2599, test_server.py:380); change plan `test_remove_everything`, `test_plan_graph_rows`, `test_one_more` (test_server.py:1008, test_server.py:1015, test_server.py:1022); Who groups `test_who_groups` (test_server.py:1030); answers while busy `test_kept_while_busy` (test_server.py:2229).
+- Forces `FAKE=1` — test_server.py:10; runs every `test_` in globals, prints "test_server green" — test_server.py:2387-2392.
+- Examples: `test_read_only` (only reads + SP_ACCESS_SNAPSHOT CALL) — test_server.py:822, CLAUDE.md:53-54; `test_streamlit_bridge` — test_server.py:688; `test_same_site` — test_server.py:1004; `test_bundles_fresh` — test_server.py:1044.
+- Load stages and refresh: `test_parts` (parts, `--build`, `--export --fresh`), `test_background` (refresh in a thread), `test_kept_rules` (rule results across restarts), `test_changes_kept` (What changed compared at refresh, `.diff.pkl` after a restart, paged feed), `test_pages_empty` (every page on empty / NULL data) — test_server.py:1602-1939; `test_lost_session` (a Direct load that loses its session or has no warehouse stops with the message, nothing kept) — test_server.py:935-953.
+- Big accounts: `test_paged` (privileges and Access entries a page at a time, lazy graph boxes through `graph?group=`), `test_big_lanes` (folded people lanes, grantees / held by / role privileges paged, map node detail), `test_rules_paged` (Risks & fixes findings paged, `/api/finding`) — test_server.py:103-245, test_server.py:367-409, test_server.py:1291-1320 ([flows/paged-tables.md](../flows/paged-tables.md), [flows/lazy-graph-box.md](../flows/lazy-graph-box.md)).
+- Changes since the last map: snapshot reads and inventory `test_inventory`, `test_type_spelling` (test_access.py:1090, test_access.py:1075), procedure copy `test_objects` (test_sql.py:486); Object activity `test_object_activity` (test_access.py:2737), `test_objuse` (test_server.py:1519); Can they? `test_check_inside`, `test_check_narrow` (test_server.py:475, test_server.py:438); graph focus `test_graph_focus`, `test_focus_keeps_way_in`, `test_crowded_lane` (test_server.py:1194, test_server.py:412, test_server.py:422); risk strip `test_risks` (test_server.py:2248); Access type filter `test_access_type` (test_server.py:430).
+- Changes since the previous map: Streamlit app grants and runtime `test_app_grants` (test_access.py:1122), `test_apps` (test_sql.py:569); built-ins and the learning role `test_builtin_on`, `test_learning_role` (test_access.py:1879, test_access.py:1862), `test_builtin_hidden` (test_server.py:2297); lean first graph `test_lean` (test_access.py:1692); admin path tie `test_admin_tie` (test_access.py:1687); use without a grant `test_used_anyway` (test_access.py:2804, test_server.py:446); change plan `test_remove_everything`, `test_plan_graph_rows`, `test_one_more` (test_server.py:1074, test_server.py:1081, test_server.py:1088); Who groups `test_who_groups` (test_server.py:1096); answers while busy `test_kept_while_busy` (test_server.py:2315).
+- External tables, stages and run-by: `test_files_runs` (test_server.py:266); lineage speed on a big lineage with loops: `test_lineage_perf` (test_server.py:2357, `PERF=0` skips).
 - Uses FastAPI TestClient via httpx — requirements-dev.txt:4.
 
 ## Web (vitest)
 - `npm test` = `vitest run` — web/package.json:11; jsdom, `pool: "threads"` (forks pool times out on Windows) — web/vite.config.ts:43-44.
-- Test files: `web/src/components/*.test.ts(x)` (codegen, combo, graphfocus, helpers, lineagefold, loadlog, namelist, nulls, paged, pager, render, review1110, risks, visuals), `web/src/pages/*.test.ts(x)` (adminrows, answerfirst, blocked, builtin, changeplan, fixes, history, homedata, homeview, keepasked, oldmap, rules, screens, signoff, verdict, whatif, who), `web/src/api/client.test.tsx` and `web/src/app.test.tsx` (the App shell during a load) — repo file list.
+- Test files: `web/src/components/*.test.ts(x)` (codegen, combo, graphfocus, helpers, lineagefold, loadlog, namelist, nulls, paged, pager, render, review1110, risks, visuals), `web/src/pages/*.test.ts(x)` (adminrows, answerfirst, blocked, builtin, changeplan, files, fixes, history, homedata, homeview, keepasked, oldmap, rules, screens, signoff, verdict, whatif, who), `web/src/api/client.test.tsx` and `web/src/app.test.tsx` (the App shell during a load) — repo file list.
 - `npm run typecheck` = `tsc --noEmit` — web/package.json:10.
 
 ## Unclear

@@ -19,7 +19,7 @@ Markdown pages plus a JSON-lines graph of the access explorer repo; every fact c
 
 Stats and counts per type: `meta.json` (`counts`).
 
-Last update: 2026-12-14, commit eb46a2f (2761 nodes, 8775 edges, 26 flows, 216 file nodes, 179 test cases; counts in `meta.json`, recomputed by every merge). Files whose sha256 in `meta.json` `file_hashes` differs from the repo are stale: update the pages that cite them.
+Last update: 2026-12-15, commit 3d9b01e (2946 nodes, 9273 edges, 27 flows, 218 file nodes, 188 test cases; counts in `meta.json`, recomputed by every merge). Files whose sha256 in `meta.json` `file_hashes` differs from the repo are stale: update the pages that cite them.
 
 ## Notes
 

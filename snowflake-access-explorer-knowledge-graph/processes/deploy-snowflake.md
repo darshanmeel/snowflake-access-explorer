@@ -24,28 +24,29 @@ flowchart TD
 - Stops on quotes, `$` or backslash in `STREAMLIT_APP` / `QUERY_TAG` — run_sql.py:26-28; on unfilled `<placeholders>` — run_sql.py:32-34; on unknown `&NAME` — run_sql.py:37-42; on missing PUT files (hint for `sis/.env`) before any statement — run_sql.py:45-47, run_sql.py:59-62.
 - Session setup: `USE ROLE &DEV_ROLE`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE &WH`, `USE DATABASE &DB` — run_sql.py:65-66.
 - `(expect N)` row-count check — run_sql.py:69, run_sql.py:82.
-- Login of `run_sql.py`: the same `.env` login as the app (`sf.connect()`), so PrivateLink needs only `SNOWFLAKE_HOST` (plain account kept) and private DNS — README.md:206, processes/privatelink-login.md. Streamlit in Snowflake uses its own session: no PrivateLink setup — README.md:207.
-- SnowSQL alternative: `!source sql/<file>` from the repo folder; each file starts with `!source settings.local.sql` — sql/1_setup.sql:5-6, README.md:302. SnowSQL needs `HERE` filled by hand — settings.sql:14-15 — and every name in settings.local.sql, `STREAMLIT_APP` and `QUERY_TAG` included (no template fallback) — settings.sql:2-3.
+- Login of `run_sql.py`: the same `.env` login as the app (`sf.connect()`), so PrivateLink needs only `SNOWFLAKE_HOST` (plain account kept) and private DNS — README.md:208, processes/privatelink-login.md. Streamlit in Snowflake uses its own session: no PrivateLink setup — README.md:209.
+- SnowSQL alternative: `!source sql/<file>` from the repo folder; each file starts with `!source settings.local.sql` — sql/1_setup.sql:5-6, README.md:304. SnowSQL needs `HERE` filled by hand — settings.sql:14-15 — and every name in settings.local.sql, `STREAMLIT_APP` and `QUERY_TAG` included (no template fallback) — settings.sql:2-3.
 
 ## Step 1: sql/1_setup.sql (SOURCE=objects only)
 - Purpose: the 13 snapshot tables and the run log (TBL_ACCESS_ACTIVITY, APP, LINEAGE, COLUMN and DEPENDENCY included) + findings table, snapshot procedure, findings stage/procedure, table functions, app-role read access; safe to rerun — sql/1_setup.sql:1-5.
-- Tables `TBL_ACCESS_RUN|GRANT|USER_ROLE|USER|USAGE|TAG|POLICY|STREAM|OBJECT_USE|ACTIVITY|FINDING` — sql/1_setup.sql:12-228.
-- Data tables get `DATA_RETENTION_TIME_IN_DAYS = 0` (no Time Travel copies of rows each run deletes), also on existing tables via `RETENTION_*` `(may fail)` — sql/1_setup.sql:177-202.
-- Procedure settings from settings.local.sql: `STATEMENT_TIMEOUT` (300 s per statement), `WORKERS` (3 heavy INSERTs at once), `ACTIVITY` (0 = no ACCESS_HISTORY reads); whole numbers, checked by run_sql.py — settings.sql:20-25, sql/1_setup.sql:276-278, run_sql.py:29-31. Changing one means running sql/1_setup.sql again (the values are pasted into the procedure).
-- `SP_ACCESS_SNAPSHOT(P_SOURCE DEFAULT 'AUTO')`, Python 3.11, `EXECUTE AS OWNER` — sql/1_setup.sql:229-239; its `QUERY_TAG` / `APP_ST` come from `&QUERY_TAG` / `&STREAMLIT_APP` (defaults access-explorer / ST_ACCESS_EXPLORER), so the activity read leaves the app's own queries out — sql/1_setup.sql:274-275.
-- `TF_ACCESS_OF` / `TF_WHO_CAN` / `TF_CAN` `(may fail)` — sql/1_setup.sql:1537-1730.
-- `STG_ACCESS_CODE` + `PUT access.py` + `SP_ACCESS_FINDINGS` importing it — sql/1_setup.sql:1731-1748.
-- Grants to `APP_ROLE` (all `may fail`) — sql/1_setup.sql:1803-1870.
-- Verify: `python run_sql.py sql/1_setup_verify.sql` — TABLES expect 11, procedures, functions, stage, function calls, ACCOUNT_USAGE readability probes, SHOW STREAMS, DEV_ROLE grants — sql/1_setup_verify.sql:4-69.
+- Tables `TBL_ACCESS_RUN|GRANT|USER_ROLE|USER|USAGE|TAG|POLICY|STREAM|OBJECT_USE|ACTIVITY|FINDING` — sql/1_setup.sql:12-264.
+- Data tables get `DATA_RETENTION_TIME_IN_DAYS = 0` (no Time Travel copies of rows each run deletes), also on existing tables via `RETENTION_*` `(may fail)` — sql/1_setup.sql:210-235.
+- Procedure settings from settings.local.sql: `STATEMENT_TIMEOUT` (300 s per statement), `WORKERS` (3 heavy INSERTs at once), `ACTIVITY` (0 = no ACCESS_HISTORY reads); whole numbers, checked by run_sql.py — settings.sql:20-25, sql/1_setup.sql:325-327, run_sql.py:29-31. Changing one means running sql/1_setup.sql again (the values are pasted into the procedure).
+- `SP_ACCESS_SNAPSHOT(P_SOURCE DEFAULT 'AUTO')`, Python 3.11, `EXECUTE AS OWNER` — sql/1_setup.sql:265-275; its `QUERY_TAG` / `APP_ST` come from `&QUERY_TAG` / `&STREAMLIT_APP` (defaults access-explorer / ST_ACCESS_EXPLORER), so the activity read leaves the app's own queries out — sql/1_setup.sql:323-324.
+- `TF_ACCESS_OF` / `TF_WHO_CAN` / `TF_CAN` `(may fail)` — sql/1_setup.sql:2027-2220.
+- `STG_ACCESS_CODE` + `PUT access.py` + `SP_ACCESS_FINDINGS` importing it — sql/1_setup.sql:2221-2238.
+- Grants to `APP_ROLE` (all `may fail`) — sql/1_setup.sql:2293-2363.
+- Verify: `python run_sql.py sql/1_setup_verify.sql` — TABLES expect 11, procedures, functions, stage, function calls, ACCOUNT_USAGE readability probes, SHOW STREAMS, DEV_ROLE grants — sql/1_setup_verify.sql:4-88.
 
 ## Step 2: sql/2_snapshot.sql
 - `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')`; `AUTO` / `ACCOUNT_USAGE` / `SHOW`; ACCOUNT_USAGE lags ~2 h — sql/2_snapshot.sql:1-12.
+- `P_SOURCE 'DEEP'` = AUTO plus a deep read: `SHOW EXTERNAL TABLES / STAGES IN ACCOUNT` (minutes on a big account) and the per-object Files reads (registration history, `DIRECTORY(@stage)`); other runs keep the last deep read's stage links (SOURCES `deep_at`) — sql/1_setup.sql:276-278. Run it by hand (`CALL ...SP_ACCESS_SNAPSHOT('DEEP')`) or locally with `python run.py --deep`; sql/2_snapshot.sql calls `'AUTO'`.
 - Verify: last run OK, one run in data, counts per table, OBJECT_USE and ACTIVITY (may fail) — sql/2_snapshot_verify.sql:4-44.
-- Freshness: daily task `TSK_ACCESS_SNAPSHOT` (`USING CRON 0 6 * * * UTC`, then `ALTER TASK ... RESUME`) — README.html:729-731; not in any sql/ file (only dropped in sql/3_cleanup.sql:17-18). Or rerun 2_snapshot.sql / **Rebuild snapshot** button — README.md:293.
+- Freshness: daily task `TSK_ACCESS_SNAPSHOT` (`USING CRON 0 6 * * * UTC`, then `ALTER TASK ... RESUME`) — README.html:748-750; not in any sql/ file (only dropped in sql/3_cleanup.sql:17-18). Or rerun 2_snapshot.sql / **Rebuild snapshot** button — README.md:295.
 
 ## Step 3 (numbered 4): sql/4_streamlit.sql
 - Two options: `SOURCE=objects` (run 1 + 2 first) or `SOURCE=direct` (this file only; owner role needs IMPORTED PRIVILEGES) — sql/4_streamlit.sql:2-7.
-- Prereq `sis/.env` (required, git-ignored, template `sis.env.example`): `mkdir sis; copy sis.env.example sis\.env` — README.md:353-362, sql/4_streamlit.sql:9-10, .gitignore:8.
+- Prereq `sis/.env` (required, git-ignored, template `sis.env.example`): `mkdir sis; copy sis.env.example sis\.env` — README.md:355-364, sql/4_streamlit.sql:9-10, .gitignore:8.
 - Stage `STG_ACCESS_APP` — sql/4_streamlit.sql:19-20.
 - PUT `app.py`, `access.py`, `cache.py`, `server.py`, `sf.py`, `st_react.py`, `ui.py` — sql/4_streamlit.sql:22-44.
 - PUT `environment.yml` — sql/4_streamlit.sql:51-52; `.streamlit/config.toml` not uploaded — sql/4_streamlit.sql:47.
@@ -53,26 +54,26 @@ flowchart TD
 - PUT `sis/.env` as the app's `.env` — sql/4_streamlit.sql:64-65.
 - `CREATE OR REPLACE STREAMLIT &DB.&SCHEMA.&STREAMLIT_APP ... MAIN_FILE='app.py' QUERY_WAREHOUSE=&WH`; `STREAMLIT_APP` is a setting, default `ST_ACCESS_EXPLORER` (settings.sql:16-17) — sql/4_streamlit.sql:67-75. Set the same name as `STREAMLIT_APP` in `sis/.env` and `.env` (sis.env.example:16-18, .env.example:33-35).
 - Grants to `APP_ROLE`: USAGE on DB/schema/WH `(may fail)`, USAGE on the Streamlit — sql/4_streamlit.sql:75-86.
-- Safe to rerun; rerun after every `git pull` — sql/4_streamlit.sql:11, README.md:371.
+- Safe to rerun; rerun after every `git pull` — sql/4_streamlit.sql:11, README.md:373.
 - Verify: Streamlit exists (expect 1), stage files, exactly 4 assets, grants on the app — sql/4_streamlit_verify.sql:3-15.
-- Upload list checked against `app.py` imports by `test_sis_upload` — test_access.py:1247-1254, web/ST.md:54-55.
+- Upload list checked against `app.py` imports by `test_sis_upload` — test_access.py:1452-1459, web/ST.md:54-55.
 - Manual check in Snowsight: hint disappears, Home shows data, no CSP errors — web/ST.md:45-50.
 
 ## Roles and grants needed
 | Role | Needs | Evidence |
 |---|---|---|
-| `DEV_ROLE` (owner) | USAGE on DB, schema, WH; CREATE TABLE / PROCEDURE / FUNCTION / STAGE on schema; CREATE STREAMLIT (SiS); CREATE TASK + account EXECUTE TASK (task) | README.md:293, README.html:733 |
-| `DEV_ROLE`, read whole account | `IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE`, or DB roles `SECURITY_VIEWER` + `GOVERNANCE_VIEWER`, or `MANAGE GRANTS` for SHOW | sql/1_setup.sql:1872-1876 |
-| `DEV_ROLE`, SiS direct | must hold IMPORTED PRIVILEGES itself (USE SECONDARY ROLES refused inside) | README.md:361-362, sql/4_streamlit.sql:5-7 |
-| `APP_ROLE` | USAGE DB/schema/WH; SELECT on 15 `TBL_ACCESS_` tables (`TBL_ACCESS_FINDING` included, sql/1_setup.sql:1855-1856); USAGE on `TF_*`; USAGE on `SP_ACCESS_SNAPSHOT` (rebuild button, sql/1_setup.sql:1868-1869) | sql/1_setup.sql:1803-1869, README.html:733 |
+| `DEV_ROLE` (owner) | USAGE on DB, schema, WH; CREATE TABLE / PROCEDURE / FUNCTION / STAGE on schema; CREATE STREAMLIT (SiS); CREATE TASK + account EXECUTE TASK (task) | README.md:295, README.html:752 |
+| `DEV_ROLE`, read whole account | `IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE`, or DB roles `SECURITY_VIEWER` + `GOVERNANCE_VIEWER`, or `MANAGE GRANTS` for SHOW | sql/1_setup.sql:2365-2369 |
+| `DEV_ROLE`, SiS direct | must hold IMPORTED PRIVILEGES itself (USE SECONDARY ROLES refused inside) | README.md:363-364, sql/4_streamlit.sql:5-7 |
+| `APP_ROLE` | USAGE DB/schema/WH; SELECT on 15 `TBL_ACCESS_` tables (`TBL_ACCESS_FINDING` included, sql/1_setup.sql:2348-2349); USAGE on `TF_*`; USAGE on `SP_ACCESS_SNAPSHOT` (rebuild button, sql/1_setup.sql:2361-2362) | sql/1_setup.sql:2293-2362, README.html:752 |
 | `APP_ROLE`, SiS | USAGE on the Streamlit `&STREAMLIT_APP` (default `ST_ACCESS_EXPLORER`) (+ DB/schema/WH) | sql/4_streamlit.sql:75-86 |
 - How these grants are given in practice: see access-requests.md.
 
 ## Rollback / removal
-- No step-wise rollback is defined. Only full removal: `python run_sql.py sql/3_cleanup.sql` drops the Streamlit `&STREAMLIT_APP` (sql/3_cleanup.sql:12), app stage, task, both procedures, 3 functions, code stage and the `TBL_ACCESS_` tables with data; schema stays; "Cannot be undone" — sql/3_cleanup.sql:1-81.
+- No step-wise rollback is defined. Only full removal: `python run_sql.py sql/3_cleanup.sql` drops the Streamlit `&STREAMLIT_APP` (sql/3_cleanup.sql:12), app stage, task, both procedures, 3 functions, code stage and the `TBL_ACCESS_` tables with data; schema stays; "Cannot be undone" — sql/3_cleanup.sql:1-84.
 - Verify removal: `sql/3_cleanup_verify.sql` (every check expect 0) — sql/3_cleanup_verify.sql:3-25.
 - Redeploy of the app = rerun 4_streamlit.sql (replaces app) — sql/4_streamlit.sql:11. Previous app version is not kept (inferred from `CREATE OR REPLACE`, sql/4_streamlit.sql:68).
 
 ## Unclear / inconsistent
-- Grants created by 1_setup.sql / 4_streamlit.sql are not revoked by 3_cleanup.sql (inferred: dropping the objects removes their grants; DB/schema/WH USAGE grants remain) — sql/3_cleanup.sql:11-81.
+- Grants created by 1_setup.sql / 4_streamlit.sql are not revoked by 3_cleanup.sql (inferred: dropping the objects removes their grants; DB/schema/WH USAGE grants remain) — sql/3_cleanup.sql:11-84.
 - Grants are applied by these scripts as `(may fail)` statements, while the project rule says real roles and grants go through IaC — sql/1_setup.sql:4, CLAUDE.md:6-7. Which wins in a given account is unclear.

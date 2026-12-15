@@ -20,8 +20,8 @@ DDL: `sql/1_setup.sql:67-75`. Grain: run x object x domain x column x tag (infer
 | TAG_VALUE | VARCHAR(500) | value | 73 |
 | APPLY_METHOD | VARCHAR(50) | MANUAL, CLASSIFIED, PROPAGATED, INHERITED, ... | 74 |
 
-- ACCOUNT_USAGE: `sql/1_setup.sql:668-675` (`OBJECT_DELETED IS NULL`; Enterprise edition, `sql/1_setup.sql:660`).
-- Fallback per table/view of the grant data: `sql/1_setup.sql:677-703` (objects from `data_objects` `sql/1_setup.sql:635-644`; cap `TAG_FALLBACK_MAX=300` `sql/1_setup.sql:269`).
-- Error -> UNAVAILABLE, this run's rows deleted, run stays OK: `sql/1_setup.sql:704-706`.
-- Read: `access.py:2194`; inheritance DB > schema > table > column `access.py:3742-3758`; sensitive set `access.py:2238-2242`; `SENSITIVE_TAGS` default `access.py:134-135`.
-- Unclear: OBJECT_NAME / APPLY_METHOD semantics marked "to verify" `sql/1_setup.sql:666-667,615-616`.
+- ACCOUNT_USAGE: `sql/1_setup.sql:739-746` (`OBJECT_DELETED IS NULL`; Enterprise edition, `sql/1_setup.sql:731`).
+- Fallback per table/view of the grant data: `sql/1_setup.sql:748-774` (objects from `data_objects` `sql/1_setup.sql:706-715`; cap `TAG_FALLBACK_MAX=300` `sql/1_setup.sql:314`).
+- Error -> UNAVAILABLE, this run's rows deleted, run stays OK: `sql/1_setup.sql:775-777`.
+- Read: `access.py:2674`; inheritance DB > schema > table > column `access.py:4240-4256`; sensitive set `access.py:2732-2736`; `SENSITIVE_TAGS` default `access.py:145-146`.
+- Unclear: OBJECT_NAME / APPLY_METHOD semantics marked "to verify" `sql/1_setup.sql:737-738,615-616`.

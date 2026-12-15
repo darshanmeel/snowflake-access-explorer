@@ -5,106 +5,106 @@ FastAPI JSON API over access.py, plus `serve()` / `serve_csv()` that st_react.py
 
 ```mermaid
 flowchart LR
-  B[Browser / React] -->|GET /api/name| MW[same_site middleware<br/>server.py:5094-5120]
-  MW --> R[route h<br/>server.py:5188-5216]
-  R --> SV[serve<br/>server.py:5015-5041]
-  SV --> SE[session<br/>server.py:328-354]
+  B[Browser / React] -->|GET /api/name| MW[same_site middleware<br/>server.py:5267-5293]
+  MW --> R[route h<br/>server.py:5361-5389]
+  R --> SV[serve<br/>server.py:5188-5214]
+  SV --> SE[session<br/>server.py:330-356]
   SE --> LS[load_shared / MINE]
   LS --> C[cache.get]
   SE --> AB[a.build]
-  SV --> H[ROUTES handler<br/>server.py:4979-4983]
+  SV --> H[ROUTES handler<br/>server.py:5152-5156]
   H --> A[access.py]
-  SV --> MK[mkrefs<br/>server.py:4949-4976]
+  SV --> MK[mkrefs<br/>server.py:5122-5149]
   ST[st_react.answer] --> SV
 ```
 
 ## Module state
 
-- `DATA_ID` hash of the cache name (and folder in Snowflake mode): the browser keeps plan, recent and watched per account and source (server.py:31-32, sent in the status server.py:4770).
+- `DATA_ID` hash of the cache name (and folder in Snowflake mode): the browser keeps plan, recent and watched per account and source (server.py:31-32, sent in the status server.py:4943).
 - `MODE, SOURCE, WHERE = cache.config()` (server.py:27); `DIRECT` (server.py:28); `KEY` cache name (server.py:30); `DEMO_USER` (server.py:34).
 - `PAGES` page key -> label (server.py:38-41); `GROUP` side-nav group (server.py:43-46); `SHARED_ONLY` = review, flow, changes, objuse, activity (server.py:47).
-- `LOCK` RLock: access.py keeps lookups in globals, build + answer under one lock (server.py:67); `ANSWERS`: `serve()` keeps each answer per (data set `data_key`, endpoint, params), up to `MAX_ANSWERS` (200, oldest out), so a repeat skips the lock (server.py:78-79, server.py:4990-5041); `LOAD` one Snowflake read at a time (server.py:68).
+- `LOCK` RLock: access.py keeps lookups in globals, build + answer under one lock (server.py:67); `ANSWERS`: `serve()` keeps each answer per (data set `data_key`, endpoint, params), up to `MAX_ANSWERS` (200, oldest out), so a repeat skips the lock (server.py:78-79, server.py:5163-5214); `LOAD` one Snowflake read at a time (server.py:68).
 - `PROGRESS` cache key -> its last Snowflake read (view, running, start, lines), `PLOCK`, `MAX_LINES` 200 (server.py:71-77).
 - `ApiError(status, detail, message)` (server.py:83-86).
-- `OFFLINE` = `BUILD_ONLY=1` (run.py --build): built from the parts kept, never a Snowflake read (server.py:33); `LOG_LINES` progress lines also on the terminal, `JOB` the last refresh (id, what, state, ok, message), `BACKGROUND` refresh in a thread, off inside Snowflake (server.py:73-76); `KEPT` rule results kept across restarts, `SERVER_STAMP` hash of this file (server.py:357-358).
+- `OFFLINE` = `BUILD_ONLY=1` (run.py --build): built from the parts kept, never a Snowflake read (server.py:33); `LOG_LINES` progress lines also on the terminal, `JOB` the last refresh (id, what, state, ok, message), `BACKGROUND` refresh in a thread, off inside Snowflake (server.py:73-76); `KEPT` rule results kept across restarts, `SERVER_STAMP` hash of this file (server.py:359-360).
 - Paging and graph limits: `PAGE` 50 rows per server-paged table (server.py:80), `MAX_MULTI` (server.py:63), `MAX_LANE` 24 role or people boxes per lane before a lane folds (server.py:64), `LAZY` 300 members over which combined boxes go out empty (server.py:61), `GSRC` the graph params a page sends back (server.py:65).
 
 ## Endpoints
 
 | Method | Path | Handler | path:line |
 |---|---|---|---|
-| GET | /api/meta | `meta` | server.py:5133-5135 -> server.py:4768-4800 |
-| POST | /api/reload | `reload` (`what` = page / load / rebuild): load reads now; page / rebuild start `refresh()` in the background (`{started, job}`), in a thread pool | server.py:5137-5143 -> server.py:4843-4857 |
-| GET | /api/progress | `progress` (`view=` optional): lines of the read running now, plus `job` (the background refresh) | server.py:5145-5147 -> server.py:157-164 |
-| POST | /api/mine/load | `load_mine`, sets `ae_sid` cookie (httponly, samesite strict, path /api) | server.py:5149-5157 -> server.py:295-324 |
-| GET | /api/mine | `mine_state` | server.py:5159-5161 -> server.py:264-268 |
-| GET | /api/home | `home_page`: shared view from `home_summary` (findings per severity and rule, act-first rules) and `home_cards` (area cards, Object activity card, What changed counts) | server.py:1917-1930 |
-| GET | /api/access | `access_page`: one page of the Access list (`access_list` filters incl. otype= one object type, offset= / limit=), `types` for the Type filter, `risks` (risk strip) | server.py:1695-1745 |
-| GET | /api/user | `user_page` | server.py:1359-1420 |
-| GET | /api/privs | `privs_page`: one Privileges tab of the User page (of=role: the Role page), paged | server.py:1476-1480 |
-| GET | /api/role | `role_page` | server.py:2206-2282 |
-| GET | /api/held | `held_page`: the Role page's held by rows of one tab, paged | server.py:2191-2195 |
-| GET | /api/object | `object_page` | server.py:2463-2526 |
-| GET | /api/grantees | `grantees_page`: the Object page's grantees of one tab, paged; by=groups pages `grantee_groups` | server.py:2423-2433 |
-| GET | /api/who | `who_page`; `by_role`: the Columns tab has By role | server.py:3072-3102 |
-| GET | /api/check | `check_page` -> `check_object`: verdict, `privileges` (`ask_privs`), `usage` chips, `inside` (a database or schema: `inside_page`), `narrow` (the narrowest grant), `nearest_own` apart, `risks`, focus= on its graph; priv=USAGE on an object without USAGE of its own -> `container_usage` (its database and schema) | server.py:3162-3352 |
-| GET | /api/request | `request_page` | server.py:3372-3404 |
-| GET | /api/map | `map_page` (node=: one box's detail) | server.py:3515-3537 |
-| GET | /api/see | `see_page`: cards, can_read, sensitive, usage, `risks` (shared data: the Access risk strip) | server.py:3553-3570 |
-| GET | /api/usage | `usage_page` | server.py:3650-3678 |
-| GET | /api/objuse | `objuse_page`: Object activity, every object by last use (`objuse_rows`: days=, scope=, tab=, type=, q=, sort=, dir=, each=), one table page, plus `places` (last use per database and schema) and `rolled` | server.py:3774-3790 |
-| GET | /api/changes | `changes_page` (f=, subject=, offset= / limit=) | server.py:3810-3849 |
-| GET | /api/activity | `activity_page` (`name` [+ `as`] / `user` / `role`) | server.py:3583-3642 |
-| GET | /api/collineage | `collineage_page` (`names` / `name`, `cols`, `between`, `tables=1` for Table lineage): lineage of up to 5 tables, up to 10 ticked columns, `check_sql`, `log_sql`, `relations`, `objects`, `loops`, `shared`; shared data only ([../logic/lineage.md](../logic/lineage.md)) | server.py:2663-2725 |
-| GET | /api/sql | `sql_page` (`page` + that page's own params: `user` / `a`, `role`, `name` / `obj` / `table`, `show`) | server.py:3645-3647 |
-| GET | /api/compare | `compare_page`: rows, counts, `match`, `extras`, `equal_match`, `trim` (equal_match + trim make B equal to A) | server.py:3886-3913 |
-| GET | /api/sensitive | `sensitive_page` | server.py:3937-4018 |
-| GET | /api/rules | `rules_page` (filters from `rules_pool` server.py:4134-4159) | server.py:4162-4203 |
-| GET | /api/finding | `finding_page`: one finding in full by id= | server.py:4234-4238 |
-| GET | /api/whatif | `whatif_page` (-> `what_if` server.py:4265-4278; `loss_groups` server.py:4286-4305, `object_impact` server.py:4311-4320) | server.py:4339-4362 |
-| GET | /api/review | `review_page` | server.py:4417-4469 |
-| GET | /api/grid | `grid_page` | server.py:4512-4533 |
-| GET | /api/flow | `flow_page` | server.py:4536-4550 |
-| GET | /api/find | `find_page` | server.py:4620-4630 |
-| GET | /api/list | `list_page` (`q`, `limit`, `what`; `lineage=1` adds `note` = `lineage_note(o)` per item) | server.py:4644-4663 |
-| GET | /api/graph | `graph_page` (of= user / role / object / map / check / user-tab / role-tab; group=: one combined box) | server.py:4723-4749 |
-| GET | /api/rules.csv | `rules_csv` | server.py:4241-4254 |
-| GET | /api/review.csv | `review_csv` | server.py:4571-4587 |
-| GET | /api/whatif.csv | `whatif_csv` | server.py:4365-4372 |
-| GET | /api/privs.csv | `privs_csv` | server.py:1483-1489 |
-| GET | /api/access.csv | `access_csv` | server.py:1748-1757 |
-| GET | /api/held.csv | `held_csv` | server.py:2198-2203 |
-| GET | /api/grantees.csv | `grantees_csv` | server.py:2436-2441 |
-| GET | /api/who.csv | `who_csv` | server.py:3108-3113 |
-| GET | /api/flow.csv | `flow_csv`: every person of the selected Flow box | server.py:4554-4568 |
-| GET | /api/objuse.csv | `objuse_csv`: every row of the Object activity tab | server.py:3793-3804 |
-| GET | /{path:path} | `spa`: web/dist file, else index.html; unknown /api/ -> 404 JSON | server.py:5229-5239 |
+| GET | /api/meta | `meta` | server.py:5306-5308 -> server.py:4941-4973 |
+| POST | /api/reload | `reload` (`what` = page / load / rebuild): load reads now; page / rebuild start `refresh()` in the background (`{started, job}`), in a thread pool | server.py:5310-5316 -> server.py:5016-5030 |
+| GET | /api/progress | `progress` (`view=` optional): lines of the read running now, plus `job` (the background refresh) | server.py:5318-5320 -> server.py:157-164 |
+| POST | /api/mine/load | `load_mine`, sets `ae_sid` cookie (httponly, samesite strict, path /api) | server.py:5322-5330 -> server.py:297-326 |
+| GET | /api/mine | `mine_state` | server.py:5332-5334 -> server.py:266-270 |
+| GET | /api/home | `home_page`: shared view from `home_summary` (findings per severity and rule, act-first rules) and `home_cards` (area cards, Object activity card, What changed counts) | server.py:1919-1932 |
+| GET | /api/access | `access_page`: one page of the Access list (`access_list` filters incl. otype= one object type, offset= / limit=), `types` for the Type filter, `risks` (risk strip) | server.py:1697-1747 |
+| GET | /api/user | `user_page` | server.py:1361-1422 |
+| GET | /api/privs | `privs_page`: one Privileges tab of the User page (of=role: the Role page), paged | server.py:1478-1482 |
+| GET | /api/role | `role_page` | server.py:2208-2284 |
+| GET | /api/held | `held_page`: the Role page's held by rows of one tab, paged | server.py:2193-2197 |
+| GET | /api/object | `object_page` | server.py:2465-2528 |
+| GET | /api/grantees | `grantees_page`: the Object page's grantees of one tab, paged; by=groups pages `grantee_groups` | server.py:2425-2435 |
+| GET | /api/who | `who_page`; `by_role`: the Columns tab has By role; `act=` / `runs=` shape `lineage` (`lin_view`); `active`, `files`, `links`, `runs`, `changed_by`, `deep` from `object_extra` (shared view) | server.py:3192-3225 |
+| GET | /api/check | `check_page` -> `check_object`: verdict, `privileges` (`ask_privs`), `usage` chips, `inside` (a database or schema: `inside_page`), `narrow` (the narrowest grant), `nearest_own` apart, `risks`, focus= on its graph; priv=USAGE on an object without USAGE of its own -> `container_usage` (its database and schema) | server.py:3326-3516 |
+| GET | /api/request | `request_page` | server.py:3536-3568 |
+| GET | /api/map | `map_page` (node=: one box's detail) | server.py:3679-3701 |
+| GET | /api/see | `see_page`: cards, can_read, sensitive, usage, `risks` (shared data: the Access risk strip) | server.py:3717-3734 |
+| GET | /api/usage | `usage_page` | server.py:3823-3851 |
+| GET | /api/objuse | `objuse_page`: Object activity, every object by last use (`objuse_rows`: days=, scope=, tab=, type=, q=, sort=, dir=, each=), one table page, plus `places` (last use per database and schema) and `rolled` | server.py:3947-3963 |
+| GET | /api/changes | `changes_page` (f=, subject=, offset= / limit=) | server.py:3983-4022 |
+| GET | /api/activity | `activity_page` (`name` [+ `as`] / `user` / `role`): adds `through`, `inferred`, `readers` (object), `files`, `changed_by`, `file_cmds` (stage), `runs` (procedure or task) | server.py:3747-3815 |
+| GET | /api/collineage | `collineage_page` (`names` / `name`, `cols`, `between`, `tables=1` for Table lineage, `act=active|inactive`, `runs=1`; `lin_view` over `collineage_answer`): lineage of up to 5 tables, up to 10 ticked columns, `check_sql`, `log_sql`, `relations`, `objects`, `loops`, `shared`; shared data only ([../logic/lineage.md](../logic/lineage.md)) | server.py:2774-2840 |
+| GET | /api/sql | `sql_page` (`page` + that page's own params: `user` / `a`, `role`, `name` / `obj` / `table`, `show`) | server.py:3818-3820 |
+| GET | /api/compare | `compare_page`: rows, counts, `match`, `extras`, `equal_match`, `trim` (equal_match + trim make B equal to A) | server.py:4059-4086 |
+| GET | /api/sensitive | `sensitive_page` | server.py:4110-4191 |
+| GET | /api/rules | `rules_page` (filters from `rules_pool` server.py:4307-4332) | server.py:4335-4376 |
+| GET | /api/finding | `finding_page`: one finding in full by id= | server.py:4407-4411 |
+| GET | /api/whatif | `whatif_page` (-> `what_if` server.py:4438-4451; `loss_groups` server.py:4459-4478, `object_impact` server.py:4484-4493) | server.py:4512-4535 |
+| GET | /api/review | `review_page` | server.py:4590-4642 |
+| GET | /api/grid | `grid_page` | server.py:4685-4706 |
+| GET | /api/flow | `flow_page` | server.py:4709-4723 |
+| GET | /api/find | `find_page` | server.py:4793-4803 |
+| GET | /api/list | `list_page` (`q`, `limit`, `what`; `lineage=1` adds `note` = `lineage_note(o)` per item) | server.py:4817-4836 |
+| GET | /api/graph | `graph_page` (of= user / role / object / map / check / user-tab / role-tab; group=: one combined box) | server.py:4896-4922 |
+| GET | /api/rules.csv | `rules_csv` | server.py:4414-4427 |
+| GET | /api/review.csv | `review_csv` | server.py:4744-4760 |
+| GET | /api/whatif.csv | `whatif_csv` | server.py:4538-4545 |
+| GET | /api/privs.csv | `privs_csv` | server.py:1485-1491 |
+| GET | /api/access.csv | `access_csv` | server.py:1750-1759 |
+| GET | /api/held.csv | `held_csv` | server.py:2200-2205 |
+| GET | /api/grantees.csv | `grantees_csv` | server.py:2438-2443 |
+| GET | /api/who.csv | `who_csv` | server.py:3272-3277 |
+| GET | /api/flow.csv | `flow_csv`: every person of the selected Flow box | server.py:4727-4741 |
+| GET | /api/objuse.csv | `objuse_csv`: every row of the Object activity tab | server.py:3966-3977 |
+| GET | /{path:path} | `spa`: web/dist file, else index.html; unknown /api/ -> 404 JSON | server.py:5402-5412 |
 
-- The 29 page routes are registered in a loop, each as GET and as POST (`post_route`: a query too long for a URL comes as a JSON body, `body_of`) (server.py:5193-5217); the 10 CSV routes from `CSV`, GET and POST (server.py:4986-4987, server.py:5225-5227).
-- CSV export setting: `csv_on()` reads env `CSV` (unset = on, `0` = off) (server.py:5044-5045); `serve_csv` raises `ApiError(403, "csv_off")` before any session work when it is off (server.py:5048-5053). Both versions go through it: the FastAPI `*.csv` routes (server.py:5219-5226) and `st_react.answer` (st_react.py:45-46). `meta()` sends `csv` so the React app hides every CSV button (server.py:4772).
-- `WITH_REFS` answers get `refs` (kinds, types, sensitive, disabled) from `mkrefs` (server.py:4984-4985, server.py:5034-5035).
+- The 29 page routes are registered in a loop, each as GET and as POST (`post_route`: a query too long for a URL comes as a JSON body, `body_of`) (server.py:5366-5390); the 10 CSV routes from `CSV`, GET and POST (server.py:5159-5160, server.py:5398-5400).
+- CSV export setting: `csv_on()` reads env `CSV` (unset = on, `0` = off) (server.py:5217-5218); `serve_csv` raises `ApiError(403, "csv_off")` before any session work when it is off (server.py:5221-5226). Both versions go through it: the FastAPI `*.csv` routes (server.py:5392-5399) and `st_react.answer` (st_react.py:45-46). `meta()` sends `csv` so the React app hides every CSV button (server.py:4945).
+- `WITH_REFS` answers get `refs` (kinds, types, sensitive, disabled) from `mkrefs` (server.py:5157-5158, server.py:5207-5208).
 
 ### Handler -> access.py (verified by text match)
 
 | Handler | access.py calls |
 |---|---|
-| home_page | access_objects, grants, ladder_counts (My access); `home_summary` -> governance_kpis (server.py:1933-1969); `home_cards` -> object_activity, act_state, use_state, depth_counts, event_counts (server.py:1980-2029) |
-| access_page | via `access_all` / `access_entries` (server.py:1574-1643): grants, access_objects, data_views, future_label, ladder_counts |
-| user_page | `user_ctx` / `user_rows`, `grant_count` for the default-role banner (server.py:1369), `user_graph` -> graph_input, down_graph |
-| role_page | `role_ctx` / `role_rows`, `role_up` -> readonly_writes, `role_graph`, `held_rows` -> loses, fix_text, role_edge (server.py:2130-2159) |
-| check_page (`check_object`, server.py:3228-3352; `container_usage`, server.py:3203-3225) | ask_privs, can, admin_can, cut_points, nearest, narrowest, lanes, best_paths, data_view, approver, containers, usage_gaps; `inside_page` -> inside_access (server.py:3358-3369) |
-| object_page | `object_ctx` / `object_rows` -> matrix, grantees, object_stats (server.py:2330-2360), `object_graph` |
-| who_page | `by_role` (server.py:3099), `who_all` / `who_data` -> who_has, admin_access, column_view, same_paths, app_exposure for a Streamlit app (server.py:2552-2601) |
-| map_page | `map_graph` -> access_graph, builtin_info; `map_filters` / `map_cut` (schema=, otype=, access=) (server.py:3417-3477) |
-| objuse_page | `objuse_rows` -> object_activity, pattern, writable, use_state (server.py:3694-3730) |
-| objuse_places / schema_of | Last use per database and schema, unused ones marked, never used first; DB.SCHEMA of a row via `a.split_name` (server.py:3733-3763) |
+| home_page | access_objects, grants, ladder_counts (My access); `home_summary` -> governance_kpis (server.py:1935-1971); `home_cards` -> object_activity, act_state, use_state, depth_counts, event_counts (server.py:1982-2031) |
+| access_page | via `access_all` / `access_entries` (server.py:1576-1645): grants, access_objects, data_views, future_label, ladder_counts |
+| user_page | `user_ctx` / `user_rows`, `grant_count` for the default-role banner (server.py:1371), `user_graph` -> graph_input, down_graph |
+| role_page | `role_ctx` / `role_rows`, `role_up` -> readonly_writes, `role_graph`, `held_rows` -> loses, fix_text, role_edge (server.py:2132-2161) |
+| check_page (`check_object`, server.py:3392-3516; `container_usage`, server.py:3367-3389) | ask_privs, can, admin_can, cut_points, nearest, narrowest, lanes, best_paths, data_view, approver, containers, usage_gaps; `inside_page` -> inside_access (server.py:3522-3533) |
+| object_page | `object_ctx` / `object_rows` -> matrix, grantees, object_stats (server.py:2332-2362), `object_graph` |
+| who_page | `by_role` (server.py:3219), `object_extra` (server.py:3256-3269: active, files_card, file_link / link_tip, run_objects, changed_by, SOURCES deep_at), `lin_view`, `who_all` / `who_data` -> who_has, admin_access, column_view, same_paths, app_exposure for a Streamlit app (server.py:2554-2603) |
+| map_page | `map_graph` -> access_graph, builtin_info; `map_filters` / `map_cut` (schema=, otype=, access=) (server.py:3581-3641) |
+| objuse_page | `objuse_rows` -> object_activity, pattern, writable, use_state (server.py:3867-3903) |
+| objuse_places / schema_of | Last use per database and schema, unused ones marked, never used first; DB.SCHEMA of a row via `a.split_name` (server.py:3906-3936) |
 | compare_page | compare, sensitive_rank |
 | grid_page / flow_page | review_grid / sens_flow, flow_follow |
-| usage_page / changes_page | granted_used (its `sql`: the trim as What if writes it; `sql=""` when usage is off, server.py:3663) / `diff_of` -> diff, fake_previous |
-| request_page | suggest, approver, need_privs; each suggestion and the asked role get `change` = `a.with_sql(grant ...)` (server.py:3398-3402), so the page shows the server's SQL |
-| rules_page / finding_page | `rule_index` over `S["rows"]` = `a.rule_rows` set in `session` (server.py:349, server.py:4046-4058) |
-| activity_page | kind -> app / scope / warehouse (warehouse_use); act_state, activity, activity_graph (-> used_path, object / user / role only), activity_sensitive, query_sql, activity_section_sql per section (server.py:3635), app_use, mark_sensitive; rule >= 24 rows of `S["rows"]` on that name (server.py:3583-3642) |
-| sql_page | page_sql (-> query_file, plain, activity_section_sql, query_sql) (server.py:3645-3647) |
+| usage_page / changes_page | granted_used (its `sql`: the trim as What if writes it; `sql=""` when usage is off, server.py:3836) / `diff_of` -> diff, fake_previous |
+| request_page | suggest, approver, need_privs; each suggestion and the asked role get `change` = `a.with_sql(grant ...)` (server.py:3562-3566), so the page shows the server's SQL |
+| rules_page / finding_page | `rule_index` over `S["rows"]` = `a.rule_rows` set in `session` (server.py:351, server.py:4219-4231) |
+| activity_page | kind -> app / scope / warehouse (warehouse_use); act_state, activity, through, used_through, readers_of, changed_by, file_commands (stage), run_objects (procedure / task), `files_card`, activity_graph (-> used_path, object / user / role only), activity_sensitive, query_sql, activity_section_sql per section (server.py:3805), app_use, mark_sensitive; rule >= 24 rows of `S["rows"]` on that name (server.py:3747-3815) |
+| sql_page | page_sql (-> query_file, plain, activity_section_sql, query_sql) (server.py:3818-3820) |
 
 ## Paged tables and CSV
 
@@ -112,130 +112,145 @@ Big accounts send one page of a table, never every row; the full table only goes
 
 | Table | Rows | Page | CSV |
 |---|---|---|---|
-| User / Role Privileges tab | `privs_rows` (tab=, q=, sort=, dir=; of=role reads the role's effective rows) server.py:1450-1466 | `privs_page` server.py:1476-1480 | `privs_csv` server.py:1483-1489 |
-| Role held by | `held_rows` (one row per holder, what revoking cut= takes away) server.py:2130-2159; `held_tab_rows` (tab=users / roles / all) server.py:2175-2188 | `held_page` server.py:2191-2195 | `held_csv` server.py:2198-2203 |
-| Object grantees | `grantee_tab_rows` server.py:2380-2393; `grantee_groups` (same chain and privileges as one group, `MAX_CHIPS` people listed) server.py:2396-2420 | `grantees_page` server.py:2423-2433 | `grantees_csv` server.py:2436-2441 |
-| Access list | `access_all` / `access_entries` (riskiest first) server.py:1574-1643; `access_list` filters server.py:1655-1682 | `access_page` server.py:1695-1743 | `access_csv` server.py:1748-1757 |
-| Who has access | `who_all` (once per data set) server.py:2540-2549; first `MAX_WHO` / `MAX_WHO_GROUPS` sent (server.py:2529-2530) | `who_page` server.py:3072-3102 | `who_csv` server.py:3108-3113 |
-| Risks & fixes | `rule_index` server.py:4046-4058, `rule_groups` (by rule / person / object / grid) server.py:4079-4112, `finding_row` (no fix texts) server.py:4061-4071 | `rules_page` (`FINDINGS_PAGE` 100, `MAX_GROUPS` 200, server.py:4041-4042) server.py:4115-4203; `finding_page` server.py:4234-4238 | `rules_csv` server.py:4241-4254 |
-| Review | `review_ctx` server.py:4386-4407, `review_slice` (sorted by a web table column) server.py:4472-4506 | `review_page` server.py:4417-4469 | `review_csv` server.py:4571-4587 |
-| What changed events | `diff_of(prev)` server.py:3852-3871 | `changes_page` (`window`, `NAMES` 20 names per event) server.py:3810-3849 | none |
+| User / Role Privileges tab | `privs_rows` (tab=, q=, sort=, dir=; of=role reads the role's effective rows) server.py:1452-1468 | `privs_page` server.py:1478-1482 | `privs_csv` server.py:1485-1491 |
+| Role held by | `held_rows` (one row per holder, what revoking cut= takes away) server.py:2132-2161; `held_tab_rows` (tab=users / roles / all) server.py:2177-2190 | `held_page` server.py:2193-2197 | `held_csv` server.py:2200-2205 |
+| Object grantees | `grantee_tab_rows` server.py:2382-2395; `grantee_groups` (same chain and privileges as one group, `MAX_CHIPS` people listed) server.py:2398-2422 | `grantees_page` server.py:2425-2435 | `grantees_csv` server.py:2438-2443 |
+| Access list | `access_all` / `access_entries` (riskiest first) server.py:1576-1645; `access_list` filters server.py:1657-1684 | `access_page` server.py:1697-1745 | `access_csv` server.py:1750-1759 |
+| Who has access | `who_all` (once per data set) server.py:2542-2551; first `MAX_WHO` / `MAX_WHO_GROUPS` sent (server.py:2531-2532) | `who_page` server.py:3192-3222 | `who_csv` server.py:3272-3277 |
+| Risks & fixes | `rule_index` server.py:4219-4231, `rule_groups` (by rule / person / object / grid) server.py:4252-4285, `finding_row` (no fix texts) server.py:4234-4244 | `rules_page` (`FINDINGS_PAGE` 100, `MAX_GROUPS` 200, server.py:4214-4215) server.py:4288-4376; `finding_page` server.py:4407-4411 | `rules_csv` server.py:4414-4427 |
+| Review | `review_ctx` server.py:4559-4580, `review_slice` (sorted by a web table column) server.py:4645-4679 | `review_page` server.py:4590-4642 | `review_csv` server.py:4744-4760 |
+| What changed events | `diff_of(prev)` server.py:4025-4044 | `changes_page` (`window`, `NAMES` 20 names per event) server.py:3983-4022 | none |
 
-- `paged(p, rows)`: offset= and limit= (default `PAGE`, at most 1000) (server.py:1469-1473); `window(p, key, n)` the same for the other long tables (server.py:3928-3934); `num_param` caps one integer parameter (server.py:4074-4076).
+- `paged(p, rows)`: offset= and limit= (default `PAGE`, at most 1000) (server.py:1471-1475); `window(p, key, n)` the same for the other long tables (server.py:4101-4107); `num_param` caps one integer parameter (server.py:4247-4249).
 
 ## Graphs: lazy boxes
 
-- `build_graph(...)` turns access.py's lanes and edges into graph JSON; `src` = the graph endpoint's params, so over `LAZY` members the combined boxes go out empty and `only=<box>` answers that box alone, members included (server.py:878-1007).
-- `fold_lanes(...)`: a lane with more than `MAX_LANE` roles or people becomes one box, `lane:<i>` for roles and `lane:<i>:people` for people; lines to its members point at the box with their count (server.py:754-785).
-- `drawn_input(...)`: `a.graph_input` plus member groups; too big -> `a.summary` with fold groups (server.py:1067-1086).
-- Page diagrams: `user_graph` (server.py:1339-1351), `role_graph` (server.py:2101-2124), `object_graph` (server.py:2363-2369), `map_graph` (objects over `MAX_BOX` rolled up per database, people and role lanes folded) (server.py:3438-3477), with `dress` for stacks, every-object and built-in boxes (server.py:3480-3494) and `map_detail` per box (server.py:3497-3512).
-- `graph_page` redraws any of them alone (`of=`) or one combined box (`group=`) (server.py:4723-4749); `gsrc` builds the `src` params (server.py:1354-1356).
+- `build_graph(...)` turns access.py's lanes and edges into graph JSON; `src` = the graph endpoint's params, so over `LAZY` members the combined boxes go out empty and `only=<box>` answers that box alone, members included (server.py:880-1009).
+- `fold_lanes(...)`: a lane with more than `MAX_LANE` roles or people becomes one box, `lane:<i>` for roles and `lane:<i>:people` for people; lines to its members point at the box with their count (server.py:756-787).
+- `drawn_input(...)`: `a.graph_input` plus member groups; too big -> `a.summary` with fold groups (server.py:1069-1088).
+- Page diagrams: `user_graph` (server.py:1341-1353), `role_graph` (server.py:2103-2126), `object_graph` (server.py:2365-2371), `map_graph` (objects over `MAX_BOX` rolled up per database, people and role lanes folded) (server.py:3602-3641), with `dress` for stacks, every-object and built-in boxes (server.py:3644-3658) and `map_detail` per box (server.py:3661-3676).
+- `graph_page` redraws any of them alone (`of=`) or one combined box (`group=`) (server.py:4896-4922); `gsrc` builds the `src` params (server.py:1356-1358).
 
 ## Graph focus (Show only this)
 
-Every graph answer takes `focus=<box id>`: `build_graph` narrows before anything is folded, so a big account sends only the lines through that box (server.py:878-900).
+Every graph answer takes `focus=<box id>`: `build_graph` narrows before anything is folded, so a big account sends only the lines through that box (server.py:880-902).
 
 | Item | What | path:line |
 |---|---|---|
-| `narrow` | only the lines through one box; a combined box opens into its members (objects over `MAX_BOX` box again per schema), a member picked inside an opened box opens it with only that member; a box not drawn returns the whole graph and a note; a holder fed only through a summary fold keeps its way in (upstream walk) | server.py:818-875 |
-| `through` / `cut` | every node on a line through the ids (upstream and downstream walk); the lanes and edges of the kept nodes, empty lanes dropped | server.py:788-809 |
-| `scope_key` | DB.SCHEMA (or the database) a focused box's objects box again by | server.py:812-815 |
-| `focus_access` | the answer's `focus.access`: people per level and roles on the way for a focused database, schema or object (`a.who_has`, as the Object page's Who tab counts) | server.py:743-751 |
-| `fold_lanes` | a crowded lane (over `MAX_LANE` roles or people) folds into one box in any graph, not only over `LAZY` members | server.py:754-785, server.py:899-900 |
-| graph answer | `focus = {id, label, access}` when narrowed | server.py:1000 |
+| `narrow` | only the lines through one box; a combined box opens into its members (objects over `MAX_BOX` box again per schema), a member picked inside an opened box opens it with only that member; a box not drawn returns the whole graph and a note; a holder fed only through a summary fold keeps its way in (upstream walk) | server.py:820-877 |
+| `through` / `cut` | every node on a line through the ids (upstream and downstream walk); the lanes and edges of the kept nodes, empty lanes dropped | server.py:790-811 |
+| `scope_key` | DB.SCHEMA (or the database) a focused box's objects box again by | server.py:814-817 |
+| `focus_access` | the answer's `focus.access`: people per level and roles on the way for a focused database, schema or object (`a.who_has`, as the Object page's Who tab counts) | server.py:745-753 |
+| `fold_lanes` | a crowded lane (over `MAX_LANE` roles or people) folds into one box in any graph, not only over `LAZY` members | server.py:756-787, server.py:901-902 |
+| graph answer | `focus = {id, label, access}` when narrowed | server.py:1002 |
 
-- Every page graph passes `focus=` on: `user_graph` (server.py:1346, server.py:1351), `role_graph` (server.py:2124), `object_graph` (server.py:2369), `check_page` (server.py:3351), `map_graph` (server.py:3473), the Activity graph (server.py:3633), the user-tab / role-tab diagrams (server.py:4742, server.py:4748).
+- Every page graph passes `focus=` on: `user_graph` (server.py:1348, server.py:1353), `role_graph` (server.py:2126), `object_graph` (server.py:2371), `check_page` (server.py:3515), `map_graph` (server.py:3637), the Activity graph (server.py:3803), the user-tab / role-tab diagrams (server.py:4915, server.py:4921).
 
 ## Risk strip
 
-What needs attention at the top of Access Overview, Role paths, Who has access, What they see and Can they?: `[{severity bad | warn, text, n, link, table}]` (`table` `{cols, rows, total}`, the first `RISK_ROWS` 10 rows, or null; `risk()`, server.py:1769-1775), worst first (`ranked`), [] when nothing needs attention (server.py:1760-1914).
+What needs attention at the top of Access Overview, Role paths, Who has access, What they see and Can they?: `[{severity bad | warn, text, n, link, table}]` (`table` `{cols, rows, total}`, the first `RISK_ROWS` 10 rows, or null; `risk()`, server.py:1771-1777), worst first (`ranked`), [] when nothing needs attention (server.py:1762-1916).
 
 | Item | What | path:line |
 |---|---|---|
-| `subject_risks` / `risks_of` | a person or role: is or holds an admin role, account privileges not from PUBLIC, sensitive objects read unmasked (`seen_counts`), rule findings (`findings_risk`), admin default role, stale and still holding roles, very broad access (`BROAD` 25% and `BROAD_MIN` 20 data objects), secondary roles ALL | server.py:1816-1867 |
-| `object_risks` / `object_risks_of` | an object from its grants (no Who has access walk): sensitive columns without masking, PUBLIC grants, people who can change a sensitive object, stale readers, findings naming it, only admin roles reach it, unused for `UNUSED` (90) days yet read by `WIDE` (3)+ users; readers without USAGE on the database or schema left out | server.py:1874-1914 |
-| `findings_risk` | one line: findings per severity and the first `RISK_TOP` (3) short rule names, table Severity / Finding / On | server.py:1782-1791 |
-| sent by | `access_page` (server.py:1745), `role_page` (server.py:2272), `who_page` (server.py:3100), `see_page` (server.py:3570), `check_page` (both, each line prefixed with its name, server.py:3352) | |
+| `subject_risks` / `risks_of` | a person or role: is or holds an admin role, account privileges not from PUBLIC, sensitive objects read unmasked (`seen_counts`), rule findings (`findings_risk`), admin default role, stale and still holding roles, very broad access (`BROAD` 25% and `BROAD_MIN` 20 data objects), secondary roles ALL | server.py:1818-1869 |
+| `object_risks` / `object_risks_of` | an object from its grants (no Who has access walk): sensitive columns without masking, PUBLIC grants, people who can change a sensitive object, stale readers, findings naming it, only admin roles reach it, unused for `UNUSED` (90) days yet read by `WIDE` (3)+ users; readers without USAGE on the database or schema left out | server.py:1876-1916 |
+| `findings_risk` | one line: findings per severity and the first `RISK_TOP` (3) short rule names, table Severity / Finding / On | server.py:1784-1793 |
+| sent by | `access_page` (server.py:1747), `role_page` (server.py:2274), `who_page` (server.py:3220), `see_page` (server.py:3734), `check_page` (both, each line prefixed with its name, server.py:3516) | |
 
 ## Data loading
 
 ```mermaid
 flowchart TD
-  LSH[load_shared server.py:223-244] -->|memory / .pkl| CG[cache.get KEY]
+  LSH[load_shared server.py:225-246] -->|memory / .pkl| CG[cache.get KEY]
   LSH -->|busy: 409 shared_loading| W[page asks again]
   LSH --> TR[tracked KEY, shared, stages<br/>server.py:136-154]
-  TR --> STG[stages server.py:189-202]
+  TR --> STG[stages server.py:190-203]
   STG --> CG
-  CG --> RS[read_shared key<br/>server.py:167-181]
+  CG --> RS[read_shared key<br/>server.py:167-182]
   RS -->|FAKE| FK[a.fake]
   RS -->|direct| LV[with_query a.live q, cache.old]
   RS -->|objects| SN[with_query a.snapshot q, WHERE]
   LV & SN --> PQ[cache.parted: parts in .cache/reads]
-  STG --> BT[built: a.build, rule checks or kept_rules<br/>server.py:205-214]
-  RL[reload -> refresh -> renew<br/>server.py:4843-4915] -->|KEY.new, then cache.swap, compared| RS
+  STG --> BT[built: a.build, rule checks or kept_rules<br/>server.py:206-215]
+  RL[reload -> refresh -> renew<br/>server.py:5016-5088] -->|KEY.new, then cache.swap, compared| RS
   PG[GET /api/progress -> progress server.py:157-164] -.reads.-> TR
 ```
 
-- `load_shared(ask=True)` answers from memory / `.pkl` at once; SOURCE=direct with no copy and no parts -> 409 `shared_not_loaded` (direct reads only on a click); a load already running -> 409 `shared_loading`, so a page never waits behind it; else `tracked(KEY, "shared", stages)`; an error -> 503 `shared_unreadable` with `load_error()` (server.py:223-250).
-- `load_error(x)`: Snowflake's message, plus what to change when the session has no warehouse (server.py:247-250).
-- `stages()`: stage 1 `cache.get(KEY, read_shared)`, stage 2 `built(d)`, then "Ready in N s" (server.py:189-202). `built(d)` does the first page's work inside the load, each an `a.step` in the load log: "Building the role graph", "Checking the rules", with findings "Working out what each fix changes" (rule 17 `ro` when `HIERARCHY_ON`, `breaks`), "Saving the rule results" (`kept_rules(save=True)`), "Preparing the pages" (`a.sensitive` as `sens`) (server.py:205-220); flow in [flows/two-stage-load.md](../flows/two-stage-load.md).
+- `load_shared(ask=True)` answers from memory / `.pkl` at once; SOURCE=direct with no copy and no parts -> 409 `shared_not_loaded` (direct reads only on a click); a load already running -> 409 `shared_loading`, so a page never waits behind it; else `tracked(KEY, "shared", stages)`; an error -> 503 `shared_unreadable` with `load_error()` (server.py:225-252).
+- `load_error(x)`: Snowflake's message, plus what to change when the session has no warehouse (server.py:249-252).
+- `stages()`: stage 1 `cache.get(KEY, read_shared)`, stage 2 `built(d)`, then "Ready in N s" (server.py:190-203). `built(d)` does the first page's work inside the load, each an `a.step` in the load log: "Building the role graph", "Checking the rules", with findings "Working out what each fix changes" (rule 17 `ro` when `HIERARCHY_ON`, `breaks`), "Saving the rule results" (`kept_rules(save=True)`), "Preparing the pages" (`a.sensitive` as `sens`) (server.py:206-221); flow in [flows/two-stage-load.md](../flows/two-stage-load.md).
 - `with_query(fn, key)` logs in at the first statement that goes to Snowflake and wraps `query` with `cache.parted` (every read kept as a part; `OFFLINE`: parts only); a lost session seen during the load is raised after it; `q.prune()` drops the parts this load did not ask for; the connection is closed only if `sf.owned()` (server.py:96-133).
-- `read_shared(key)`: Direct mode reads activity and object use incrementally from `cache.old(key, KEY)` (server.py:175-177; [flows/activity-read.md](../flows/activity-read.md)); objects mode passes `old=cache.last(KEY)` (server.py:179); `_read` stamps every read, so `shared_key` changes on a re-read of the same run; `a.tidy(d)` runs before the copy is kept (server.py:180-186).
-- `fetched()`: "Data from" = the oldest part, else the read time (server.py:253-257).
-- `session(view, sid, builtin)` builds the view's data under `LOCK`, fills `S` (sens, rows, breaks); the rule results come from `kept_rules()` when kept (`.cache/<key>.rules.pkl`, stamp `(key, builtin, a.rules_stamp(), SERVER_STAMP)`), else are checked and saved; after a load `built()` has them all in `a.memo` already (server.py:328-380); `prev_findings(d)` gives the findings kept for the previous snapshot (server.py:412-419).
-- Loads run inside `tracked(key, view, fn)`: `a.progress` lines kept for `GET /api/progress` (`progress(view)`, never starts a load) and printed when `LOG_LINES`; `POST /api/reload` runs in a thread pool so the poll answers meanwhile (server.py:136-164, server.py:5143-5147; [flows/load-progress.md](../flows/load-progress.md)).
-- Refresh: `reload` -> `refresh(what)` (one `JOB`, a thread when `BACKGROUND`) -> `renew(what)`: rebuild CALLs `SP_ACCESS_SNAPSHOT('AUTO')` via `call_snapshot()` (the only non-read statement allowed, CLAUDE.md, test_read_only), then reads under `KEY + ".new"` (parts kept for an hour after a failed refresh, so the next resumes); any part that timed out keeps the old data; else `built()`, `cache.swap`, `compared()` (server.py:4843-4944); flow in [flows/background-refresh.md](../flows/background-refresh.md).
-- `HIERARCHY=0`: `session()` skips rule 17's read-only writes for What-if breaks (server.py:350); `rules_page` / `home_page` send `skipped` (server.py:4146, server.py:4185-4186, server.py:1929); `note_info` explains a `SKIPPED` source and the notes of missing or unreadable data (server.py:596-656).
-- `export(fresh)` (run.py --export): stage 1 only, the progress lines on the terminal; every part ok -> `cache.drop(KEY)` (the next start builds from the new parts), exit 0, else 1 (server.py:5266-5289).
+- `read_shared(key)`: Direct mode reads activity, object use, lineage and Files incrementally from `cache.old(key, KEY)` (rows, AT, FROM = SOURCES with `<step>_from`, LINKS = a deep read's stage links; server.py:175-178; [flows/activity-read.md](../flows/activity-read.md)); objects mode passes `old=cache.last(KEY)` (server.py:180); `_read` stamps every read, so `shared_key` changes on a re-read of the same run; `a.tidy(d)` runs before the copy is kept (server.py:181-187).
+- `fetched()`: "Data from" = the oldest part, else the read time (server.py:255-259).
+- `session(view, sid, builtin)` builds the view's data under `LOCK`, fills `S` (sens, rows, breaks); the rule results come from `kept_rules()` when kept (`.cache/<key>.rules.pkl`, stamp `(key, builtin, a.rules_stamp(), SERVER_STAMP)`), else are checked and saved; after a load `built()` has them all in `a.memo` already (server.py:330-382); `prev_findings(d)` gives the findings kept for the previous snapshot (server.py:414-421).
+- Loads run inside `tracked(key, view, fn)`: `a.progress` lines kept for `GET /api/progress` (`progress(view)`, never starts a load) and printed when `LOG_LINES`; `POST /api/reload` runs in a thread pool so the poll answers meanwhile (server.py:136-164, server.py:5316-5320; [flows/load-progress.md](../flows/load-progress.md)).
+- Refresh: `reload` -> `refresh(what)` (one `JOB`, a thread when `BACKGROUND`) -> `renew(what)`: rebuild CALLs `SP_ACCESS_SNAPSHOT('AUTO')` (`'DEEP'` when `a.DEEP`, server.py:5107) via `call_snapshot()` (the only non-read statement allowed, CLAUDE.md, test_read_only), then reads under `KEY + ".new"` (parts kept for an hour after a failed refresh, so the next resumes); any part that timed out keeps the old data; else `built()`, `cache.swap`, `compared()` (server.py:5016-5117); flow in [flows/background-refresh.md](../flows/background-refresh.md).
+- `HIERARCHY=0`: `session()` skips rule 17's read-only writes for What-if breaks (server.py:352); `rules_page` / `home_page` send `skipped` (server.py:4319, server.py:4358-4359, server.py:1931); `note_info` explains a `SKIPPED` source and the notes of missing or unreadable data (server.py:598-658).
+- `export(fresh)` (run.py --export): stage 1 only, the progress lines on the terminal; every part ok -> `cache.drop(KEY)` (the next start builds from the new parts), exit 0, else 1 (server.py:5439-5462).
 
 ## What changed at refresh time
 
-- `diff_of(prev)`: `a.diff(prev, prev_findings(prev), shared_key(prev), pairs=False)` once per pair of data sets (`a.cached(("diff", run))`), kept in `.cache/<key>.diff.pkl` while both build keys, builtin, `a.rules_stamp()` and `SERVER_STAMP` match (server.py:3852-3871).
-- `compared(d)`: after a refresh swaps in `d`, builds it and runs `diff_of(prev)` while the replaced data set is still kept built (`a.built`), so the first open of What changed answers at once; a failure only says so in the load log (server.py:4918-4929).
-- `changes_page` filters the events by subject= and f= (gain / lose / risk / sensitive), pages them (`window`), cuts people / objects / subjects to `NAMES` per event and says when a big change names only its first `a.EVENT_NAMES` people (server.py:3810-3849).
+- `diff_of(prev)`: `a.diff(prev, prev_findings(prev), shared_key(prev), pairs=False)` once per pair of data sets (`a.cached(("diff", run))`), kept in `.cache/<key>.diff.pkl` while both build keys, builtin, `a.rules_stamp()` and `SERVER_STAMP` match (server.py:4025-4044).
+- `compared(d)`: after a refresh swaps in `d`, builds it and runs `diff_of(prev)` while the replaced data set is still kept built (`a.built`), so the first open of What changed answers at once; a failure only says so in the load log (server.py:5091-5102).
+- `changes_page` filters the events by subject= and f= (gain / lose / risk / sensitive), pages them (`window`), cuts people / objects / subjects to `NAMES` per event and says when a big change names only its first `a.EVENT_NAMES` people (server.py:3983-4022).
 
 ## One answer at a time (request queue)
-- `make_app` routes call `answer(request, name, p)` (server.py:5166-5191): `find` and answers already kept (`kept`, by `answer_key`, server.py:5005-5012) run at once in the thread pool; a new answer waits on `gate = anyio.Semaphore(1)` without holding a thread, watching for `http.disconnect`; a page the browser left meanwhile is skipped with 499 (server.py:5163-5186).
-- Test: `test_kept_while_busy` (test_server.py:2229).
+- `make_app` routes call `answer(request, name, p)` (server.py:5339-5364): `find` and answers already kept (`kept`, by `answer_key`, server.py:5178-5185) run at once in the thread pool; a new answer waits on `gate = anyio.Semaphore(1)` without holding a thread, watching for `http.disconnect`; a page the browser left meanwhile is skipped with 499 (server.py:5336-5359).
+- Test: `test_kept_while_busy` (test_server.py:2315).
 
 ## Handlers added for the redesigned pages
-- `check_page` (server.py:3162-3188): `not_applicable` privileges (`a.priv_types`) and `not_applicable()` answer verdict `na` (server.py:3191-3200); `access` = `a.access_words`, `a.can_share`, `a.app_rights`, hidden sensitive objects of an app; `used_anyway` beside a No (shared view with activity). `does(pv)` words a privilege as a verb (server.py:3157-3159).
-- `who_data(o, view)` (server.py:2552-2601): `lineage` = `lineage_of(o)` on the shared view only (server.py:2595); `lineage_of` (server.py:2604-2608) adds `lineage_graph` (lanes by level, server.py:3005-3069) `a.lineage_sql` and `check_sql` = `a.drop_check_sql([o])` ([../flows/object-lineage.md](../flows/object-lineage.md)); `lineage_graph` boxes carry `fresh` and copies whose source was loaded later are `late` edges (server.py:3046, server.py:3055-3059); `used` = `a.used_by` on the shared view; per object `builtin` = `a.builtin_on` (server.py:3105); `need_object` 404 `builtin_hidden` (server.py:2533-2537).
-- Table and Column lineage pages (server.py:2604-3002): `collineage_page` -> `tables_graph` (no column ticked) or `columns_graph` (ticked columns, `dots` and `ks`; `with_columns` puts them on the whole lineage as `whole`), both laid out by `place` (each object at its fewest steps) and drawn by `multi_graph` (objects between far-apart picks folded into one box, `fold_edge`, `between_of`); `split` gives one graph per picked table plus `common` when the picks are not on one chain; `shared` marks what 2+ picks have on the same side; `relations` says which pick feeds which; `lineage_objects` lists each object once (up to `a.LINEAGE_MAX` each way per pick); `loops` / `mark_loops` name and mark the lines that close a cycle; `hop_cls`: late / joined / copied / defined; `lineage_note` feeds the picker, which lists data objects only (`lineage_kind`, server.py:4666-4669) ([../flows/column-lineage.md](../flows/column-lineage.md)).
-- `[timing]`: an `/api/` answer slower than `SLOW_API` (0.5 s) prints `<time> [timing] <path> <s> s` on the terminal, the path only (server.py:74, server.py:5115).
-- `meta()` / `meta_part()` no longer send page badges, severity, titles or `rule_counts`; pages carry key, label and group, and `rule_sev` stays for the print header, Rules and Risks (server.py:4768-4818).
-- `meta()` sends `low` per rule (`a.LOW_WHEN`, rules 17 and 23) beside `critical` (server.py:4779).
-- `whatif_page`: `one_more` (server.py:4323-4336), `critical_stay`; `what_if` returns `gone` changes not in this data (server.py:4266-4276).
-- `activity_page` without name / user / role: the whole account (`a.activity_all`, server.py:3587-3602).
-- `sens_readers_by()` (server.py:2032-2040): readers of sensitive data per group, each user once, risky apart; Home and Sensitive data.
-- `input_graph(..., lean)` / `drawn_input` pass `lean` to `a.graph_input` (server.py:1060-1086).
+- `check_page` (server.py:3326-3352): `not_applicable` privileges (`a.priv_types`) and `not_applicable()` answer verdict `na` (server.py:3355-3364); `access` = `a.access_words`, `a.can_share`, `a.app_rights`, hidden sensitive objects of an app; `used_anyway` beside a No (shared view with activity). `does(pv)` words a privilege as a verb (server.py:3321-3323).
+- `who_data(o, view)` (server.py:2554-2603): `lineage` = `lineage_of(o)` on the shared view only (server.py:2597); `lineage_of` (server.py:2606-2610) adds `lineage_graph` (lanes by level, server.py:3124-3189) `a.lineage_sql` and `check_sql` = `a.drop_check_sql([o])` ([../flows/object-lineage.md](../flows/object-lineage.md)); `lineage_graph` boxes carry `fresh` and copies whose source was loaded later are `late` edges (server.py:3165, server.py:3174-3179); `used` = `a.used_by` on the shared view; per object `builtin` = `a.builtin_on` (server.py:3225); `need_object` 404 `builtin_hidden` (server.py:2535-2539).
+- Table and Column lineage pages (server.py:2606-3121): `collineage_page` -> `tables_graph` (no column ticked) or `columns_graph` (ticked columns, `dots` and `ks`; `with_columns` puts them on the whole lineage as `whole`), both laid out by `place` (each object at its fewest steps) and drawn by `multi_graph` (objects between far-apart picks folded into one box, `fold_edge`, `between_of`); `split` gives one graph per picked table plus `common` when the picks are not on one chain; `shared` marks what 2+ picks have on the same side; `relations` says which pick feeds which; `lineage_objects` lists each object once (up to `a.LINEAGE_MAX` each way per pick); `loops` / `mark_loops` name and mark the lines that close a cycle; `hop_cls`: late / joined / copied / defined; `lineage_note` feeds the picker, which lists data objects only (`lineage_kind`, server.py:4839-4842) ([../flows/column-lineage.md](../flows/column-lineage.md)).
+- `[timing]`: an `/api/` answer slower than `SLOW_API` (0.5 s) prints `<time> [timing] <path> <s> s` on the terminal, the path only (server.py:74, server.py:5288).
+- `meta()` / `meta_part()` no longer send page badges, severity, titles or `rule_counts`; pages carry key, label and group, and `rule_sev` stays for the print header, Rules and Risks (server.py:4941-4991).
+- `meta()` sends `low` per rule (`a.LOW_WHEN`, rules 17 and 23) beside `critical` (server.py:4952).
+- `whatif_page`: `one_more` (server.py:4496-4509), `critical_stay`; `what_if` returns `gone` changes not in this data (server.py:4439-4449).
+- `activity_page` without name / user / role: the whole account (`a.activity_all`, server.py:3753-3768).
+- `sens_readers_by()` (server.py:2034-2042): readers of sensitive data per group, each user once, risky apart; Home and Sensitive data.
+- `input_graph(..., lean)` / `drawn_input` pass `lean` to `a.graph_input` (server.py:1062-1088).
+
+## Lineage extras, Files and run-by (object page)
+
+| Item | What | path:line |
+|---|---|---|
+| `lin_extra(n)` | box signals: `active` (`a.active`), `pattern` (`a.pattern_pill`); added to every box of `multi_graph` and `lineage_graph` | server.py:2615-2618 |
+| `lin_line(src, dst, c)` | line extras: `link` (`a.file_link`), `via` (`a.via_of`, copies only), `runs` labels; tips use `a.link_tip` for stage and pipe links | server.py:2621-2628 |
+| `with_runs(g)` | `runs=1`: each copy a procedure or task ran drawn source -> procedure / task -> target, the run boxes in a "Run by" lane between levels | server.py:2631-2669 |
+| `ACT_STATES` / `lin_view(ln, p)` | `act=active|inactive` marks other boxes `off` and filters the objects table; `runs=1` applies `with_runs`; used by `collineage_page` and `who_page` | server.py:2672-2696 |
+| `collineage_answer` | the former `collineage_page` body; one pick gives no per-pick graphs | server.py:2778-2842 |
+| `loops(names)` | meet in the middle (down from the target, up from the source, the smaller side a level at a time) then the fewest-steps walk only over objects on a shortest chain, instead of a whole-graph walk per loop | server.py:2699-2756 |
+| `relations(names)` | per pick a BFS that stops once every other pick is found; skipped for one pick | server.py:2918-2933 |
+| `files_card` / `files_make` | an object's Files card cached per object: rows (up to `MAX_ACTIVITY`), totals, patterns, pill, `FILES_DAYS`, the run's files note and source | server.py:3228-3250 |
+| `RUNNERS` / `object_extra(o, view)` | shared view only: active, files, links, runs (procedure / task), changed_by, deep (at / ask) | server.py:3253-3269 |
+| `built(d)` | also builds `a.files_index()`, `a.writes_index()`, `a.last_reads()` once in the load | server.py:222 |
 
 ## Security checks
 
 | Check | What | path:line |
 |---|---|---|
-| `allowed_hosts()` | loopback + HOST + `ALLOWED_HOSTS`; HOST=0.0.0.0 adds machine names and IPs | server.py:5058-5072 |
-| `served(host)` | Host header must be served (`*` = any) | server.py:5089-5092 |
-| `same_site` middleware | bad Host -> 400 `bad_host`; non-GET with foreign Origin, or `/api/` with `Sec-Fetch-Site` not same-origin/none -> 403 `cross_site`; a page reloaded or closed mid-answer (Starlette RuntimeError, request disconnected) -> 204, the work is kept | server.py:5094-5120 |
-| `mine_off()` | My access off inside Snowflake, `MY_ACCESS=0`, HOST not loopback or `ALLOWED_HOSTS` naming another host (server.py:286-287), key-pair login; `MY_ACCESS=1` forces on | server.py:274-292 |
-| `csv_text()` | a cell starting with `= + - @` tab or CR (not a plain number) gets a leading `'`, so a CSV opened in Excel never runs an object name as a formula | server.py:501-509 |
-| `csv_on()` / `serve_csv` | `CSV=0`: every server CSV download answers 403 `csv_off`, in both versions; the app hides its CSV buttons from `meta.csv`. Whoever can open the app still sees the screen, so app access stays the real control (README.md:230) | server.py:5044-5053 |
-| JSON errors | `ApiError` -> `{detail, message}` with its status; any other exception -> 500 `{detail: "error", message: "Type: text"}` | server.py:5122-5128 |
+| `allowed_hosts()` | loopback + HOST + `ALLOWED_HOSTS`; HOST=0.0.0.0 adds machine names and IPs | server.py:5231-5245 |
+| `served(host)` | Host header must be served (`*` = any) | server.py:5262-5265 |
+| `same_site` middleware | bad Host -> 400 `bad_host`; non-GET with foreign Origin, or `/api/` with `Sec-Fetch-Site` not same-origin/none -> 403 `cross_site`; a page reloaded or closed mid-answer (Starlette RuntimeError, request disconnected) -> 204, the work is kept | server.py:5267-5293 |
+| `mine_off()` | My access off inside Snowflake, `MY_ACCESS=0`, HOST not loopback or `ALLOWED_HOSTS` naming another host (server.py:288-289), key-pair login; `MY_ACCESS=1` forces on | server.py:276-294 |
+| `csv_text()` | a cell starting with `= + - @` tab or CR (not a plain number) gets a leading `'`, so a CSV opened in Excel never runs an object name as a formula | server.py:503-511 |
+| `csv_on()` / `serve_csv` | `CSV=0`: every server CSV download answers 403 `csv_off`, in both versions; the app hides its CSV buttons from `meta.csv`. Whoever can open the app still sees the screen, so app access stays the real control (README.md:232) | server.py:5217-5226 |
+| JSON errors | `ApiError` -> `{detail, message}` with its status; any other exception -> 500 `{detail: "error", message: "Type: text"}` | server.py:5295-5301 |
 
 - Same error shape in Streamlit: `st_react.answer` (st_react.py:50-53); there a `.csv` name is served only when it is a key of `server.CSV`, else 404 (st_react.py:45-46).
-- GZip for answers over 2000 bytes (server.py:5086).
-- `__getattr__("app")` builds the app lazily for `uvicorn server:app` (server.py:5244-5249); `__main__`: `--export` runs `export()`, else `LOG_LINES = True` and uvicorn on HOST / WEB_PORT with `quiet_log()` (its access log leaves out GET /api/progress via `NoProgress`) (server.py:5292-5298, server.py:5252-5263).
+- GZip for answers over 2000 bytes (server.py:5259).
+- `__getattr__("app")` builds the app lazily for `uvicorn server:app` (server.py:5417-5422); `__main__`: `--export` runs `export()`, else `LOG_LINES = True` and uvicorn on HOST / WEB_PORT with `quiet_log()` (its access log leaves out GET /api/progress via `NoProgress`) (server.py:5465-5471, server.py:5425-5436).
 
 ## Activity (rules 24-28, rule 29, Activity tab)
 
 | Item | What | path:line |
 |---|---|---|
-| `RULE_INFO` 24-29 | area "Activity" (24-28) or "Sensitive data" (29), plain-word text and fix hint per rule | server.py:527-591 |
-| `SHORT` 24-29 | short rule labels (29: "app opens owner's data") | server.py:1504-1512 |
-| `note_info("activity")` | health note: "No client in Activity" (SESSIONS not readable) or "No table activity" (ACCESS_HISTORY not readable) | server.py:640-643 |
-| `MAX_ACTIVITY` | Activity rows sent (2000) | server.py:3580 |
-| `work` | default business hours from `access.WORK_HOURS` | server.py:3622 |
-| `activity_page` | GET /api/activity; flow in [flows/activity-tab.md](../flows/activity-tab.md) | server.py:3583-3642 |
-| `section_sql` | per Activity section key of `a.ACT_SECTIONS`, the SQL of `a.activity_section_sql(name, what, first, last, key)` | server.py:3635 |
-| `sql_page` | GET /api/sql: `{page, queries}` from `a.page_sql(page, p)`, empty entries dropped; not in WITH_REFS; flow in [flows/show-sql.md](../flows/show-sql.md) | server.py:3645-3647, server.py:4983 |
+| `RULE_INFO` 24-29 | area "Activity" (24-28) or "Sensitive data" (29), plain-word text and fix hint per rule | server.py:529-593 |
+| `SHORT` 24-29 | short rule labels (29: "app opens owner's data") | server.py:1506-1514 |
+| `note_info("activity")` | health note: "No client in Activity" (SESSIONS not readable) or "No table activity" (ACCESS_HISTORY not readable) | server.py:642-645 |
+| `MAX_ACTIVITY` | Activity rows sent (2000) | server.py:3744 |
+| `work` | default business hours from `access.WORK_HOURS` | server.py:3789 |
+| `activity_page` | GET /api/activity; flow in [flows/activity-tab.md](../flows/activity-tab.md) | server.py:3747-3815 |
+| `section_sql` | per Activity section key of `a.ACT_SECTIONS`, the SQL of `a.activity_section_sql(name, what, first, last, key)` | server.py:3805 |
+| `sql_page` | GET /api/sql: `{page, queries}` from `a.page_sql(page, p)`, empty entries dropped; not in WITH_REFS; flow in [flows/show-sql.md](../flows/show-sql.md) | server.py:3818-3820, server.py:5156 |
 

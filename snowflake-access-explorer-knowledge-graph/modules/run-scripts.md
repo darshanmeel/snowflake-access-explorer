@@ -18,15 +18,15 @@ flowchart LR
 
 | Step | path:line |
 |---|---|
-| Usage: web / `--fake` / `--fake twin --scale N` / `streamlit` / `--port` / `--direct` / `--objects` / `--export` / `--build` / `--cache-dir`; `APP` env sets the default | run.py:1-17 |
-| `import access` loads `.env` (so ports can live there) | run.py:23 |
-| Args: `app` (web / streamlit, default `APP` or web), `--fake` (`1`, or `twin`: the synthetic twin of a big account, twin.py), `--scale`, `--cache-dir`, `--port`, `--direct`, `--objects`; `--export` / `--build` (one of them) and `--fresh` | run.py:29-39 |
-| `--fake` -> `FAKE=1` or `FAKE=twin`; `--scale` -> `FAKE_SCALE`; `--cache-dir` -> `CACHE_DIR` (absolute, from where run.py started); source -> `SOURCE` | run.py:42-49 |
-| `--fresh` without `--export` is an error; `--export [--fresh]` -> `python server.py --export [--fresh]` (stage 1 only, then exit, `server.export`); `--build` -> `BUILD_ONLY=1` (built from the parts kept, never Snowflake) — [flows/two-stage-load.md](../flows/two-stage-load.md) | run.py:50-55 |
-| `command(argv, env)` builds `(cmd, env)` (testable; `test_run_address`, `test_parts`) | run.py:26-65 |
-| streamlit: `python -m streamlit run app.py --server.port N --server.address $HOST --server.headless true` (HOST default 127.0.0.1) | run.py:56-61 |
-| web: `WEB_PORT` then `python server.py` | run.py:62-64 |
-| `__main__`: runs the command as a subprocess in the repo folder | run.py:68-70 |
+| Usage: web / `--fake` / `--fake twin --scale N` / `streamlit` / `--port` / `--direct` / `--objects` / `--deep` / `--export` / `--build` / `--cache-dir`; `APP` env sets the default | run.py:1-19 |
+| `import access` loads `.env` (so ports can live there) | run.py:25 |
+| Args: `app` (web / streamlit, default `APP` or web), `--fake` (`1`, or `twin`: the synthetic twin of a big account, twin.py), `--scale`, `--cache-dir`, `--port`, `--direct`, `--objects`, `--deep` (run.py:37); `--export` / `--build` (one of them) and `--fresh` | run.py:31-42 |
+| `--fake` -> `FAKE=1` or `FAKE=twin`; `--scale` -> `FAKE_SCALE`; `--cache-dir` -> `CACHE_DIR` (absolute, from where run.py started); source -> `SOURCE`; `--deep` -> `DEEP=1` (a deep read: SHOW EXTERNAL TABLES / STAGES and the per-object file reads; a refresh CALLs `SP_ACCESS_SNAPSHOT('DEEP')`, server.py:5107) | run.py:45-54 |
+| `--fresh` without `--export` is an error; `--export [--fresh]` -> `python server.py --export [--fresh]` (stage 1 only, then exit, `server.export`); `--build` -> `BUILD_ONLY=1` (built from the parts kept, never Snowflake) — [flows/two-stage-load.md](../flows/two-stage-load.md) | run.py:55-60 |
+| `command(argv, env)` builds `(cmd, env)` (testable; `test_run_address`, `test_parts`) | run.py:28-70 |
+| streamlit: `python -m streamlit run app.py --server.port N --server.address $HOST --server.headless true` (HOST default 127.0.0.1) | run.py:61-66 |
+| web: `WEB_PORT` then `python server.py` | run.py:67-69 |
+| `__main__`: runs the command as a subprocess in the repo folder | run.py:73-75 |
 
 ## run_sql.py
 
@@ -47,11 +47,11 @@ flowchart LR
 ## twin.py (synthetic twin of a big account)
 
 - `twin(scale, seed)` returns the same dict as `access.fake()`, shaped like one big account's profile from counts, histograms and ratios only (every name made up), with findings for all 30 rules (twin.py:1-5, twin.py:144-514); rule 30 from a view on the pipeline schema's sensitive table and its one DEPENDENCY row (twin.py:338-345, twin.py:512-513).
-- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:653-655) is what `server.read_shared` returns in fake mode (server.py:170); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:638-646, twin.py:658-659; server.py:3820). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:649-650).
+- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:653-655) is what `server.read_shared` returns in fake mode (server.py:170); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:638-646, twin.py:658-659; server.py:3993). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:649-650).
 - With `FAKE=twin` the role prefixes are `R_F_` / `R_T_` unless `ROLE_PREFIXES` is set (access.py:77); the cache key carries `twin<scale>` (cache.py:64-66).
 - Shape (twin.py:17-110 constants): group roles (`GROUPS`, one staff group nearly everybody is in), users without a TYPE (only `TYPED` persons have one) and Snowflake's own service users, masking and row policies reached through tags, 19 Streamlit apps; object names of 1-4 words, or 10 words once in 100 names (`long_name`, twin.py:117-119; its docstring says 1 to 5), one in a thousand made in quotes (`spell`, twin.py:112-114).
 - Helpers: `spread` / `draw` (values from a histogram, twin.py:122-137), `fill` (rows per user, twin.py:516-522), `activity` (ACTIVITY and OBJECT_USE rows: builders load their schemas, others read what their roles reach, plus person changes, spikes and admin-role use, twin.py:525-635).
-- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:2863-2873).
+- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:3104-3114).
 
 ## sf.py CLI
 
@@ -61,7 +61,7 @@ flowchart LR
 
 - Fills README.html between `<!--map:NAME-->` markers: overview, flow, rules (docs/make_readme.py:1-4).
 - Imports access.py for rule titles and severities (docs/make_readme.py:12); areas from `server.RULE_INFO` (docs/make_readme.py:4).
-- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:2777).
+- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:3018).
 
 ## Other root files (not scripts)
 

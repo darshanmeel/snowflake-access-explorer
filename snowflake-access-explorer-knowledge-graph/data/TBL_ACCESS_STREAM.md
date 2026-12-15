@@ -16,6 +16,6 @@ DDL: `sql/1_setup.sql:90-95`. Grain: run x stream.
 | SOURCE_NAME | VARCHAR(2000) | `DB.SCHEMA.TABLE` it reads | 93 |
 | SOURCE_TYPE | VARCHAR(50) | Table, View, ... | 94 |
 
-- Written: `sql/1_setup.sql:766-781` (no ACCOUNT_USAGE view; only streams the owner role sees; error -> UNAVAILABLE).
-- Read: `access.py:2196` (`streams[STREAM_NAME] = SOURCE_NAME`); rule 22 `access.py:8758-8770` (source in `sensitive()`, stream readers via `on`).
-- Unclear: SHOW STREAMS column names marked "to verify" `sql/1_setup.sql:768`.
+- Written: `sql/1_setup.sql:837-852` (no ACCOUNT_USAGE view; only streams the owner role sees; error -> UNAVAILABLE).
+- Read: `access.py:2676` (`streams[STREAM_NAME] = SOURCE_NAME`); rule 22 `access.py:9795-9807` (source in `sensitive()`, stream readers via `on`).
+- Unclear: SHOW STREAMS column names marked "to verify" `sql/1_setup.sql:839`.

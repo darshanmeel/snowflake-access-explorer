@@ -8,7 +8,7 @@ flowchart LR
   T --> U[access.build: used] --> R[used_roles]
 ```
 
-DDL: `sql/1_setup.sql:57-64`. Grain: run x user x kind x name (`GROUP BY 2, 4`, `sql/1_setup.sql:607-616`).
+DDL: `sql/1_setup.sql:57-64`. Grain: run x user x kind x name (`GROUP BY 2, 4`, `sql/1_setup.sql:678-687`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
@@ -19,8 +19,8 @@ DDL: `sql/1_setup.sql:57-64`. Grain: run x user x kind x name (`GROUP BY 2, 4`, 
 | QUERIES | NUMBER | query count | 62 |
 | LAST_USED | TIMESTAMP_LTZ | last query | 63 |
 
-- Aggregation SQL: `sql/1_setup.sql:604-617`; SECONDARY ROLE from `SECONDARY_ROLE_STATS:roleNames`, ACCOUNT_USAGE only (`sql/1_setup.sql:612-616`).
-- Window: 30 days (`DAYS`, `sql/1_setup.sql:268`, `sql/1_setup.sql:621-622`); fallback INFORMATION_SCHEMA.QUERY_HISTORY in 7 time windows over the last 167 h (hour marks 167, 144, ..., 24, now), each call at most 10000 queries, the owner's view only (`sql/1_setup.sql:624-630`, as `access.week`); else UNAVAILABLE (`sql/1_setup.sql:631-632`).
-- Read: `access.py:2188-2189` -> `used_roles` `access.py:3709-3712`.
+- Aggregation SQL: `sql/1_setup.sql:675-688`; SECONDARY ROLE from `SECONDARY_ROLE_STATS:roleNames`, ACCOUNT_USAGE only (`sql/1_setup.sql:683-687`).
+- Window: 30 days (`DAYS`, `sql/1_setup.sql:313`, `sql/1_setup.sql:692-693`); fallback INFORMATION_SCHEMA.QUERY_HISTORY in 7 time windows over the last 167 h (hour marks 167, 144, ..., 24, now), each call at most 10000 queries, the owner's view only (`sql/1_setup.sql:695-701`, as `access.week`); else UNAVAILABLE (`sql/1_setup.sql:702-703`).
+- Read: `access.py:2668-2669` -> `used_roles` `access.py:4207-4210`.
 - NAME -> role when KIND is ROLE / SECONDARY ROLE: inferred link to `TBL_ACCESS_GRANT.GRANTEE_ROLE`.
-- My access: per-user aggregation, 30 days ACCOUNT_USAGE else `QUERY_HISTORY_BY_USER` 7 days (`access.py:1051-1062`).
+- My access: per-user aggregation, 30 days ACCOUNT_USAGE else `QUERY_HISTORY_BY_USER` 7 days (`access.py:1138-1149`).

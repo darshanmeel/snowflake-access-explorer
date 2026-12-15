@@ -37,6 +37,6 @@ sequenceDiagram
 
 - `mine/load` makes a new sid and drops the old MINE entry, as the local server does (st_react.py:38-42).
 - Unknown endpoint -> 404 `not_found` (st_react.py:49).
-- Inside Snowflake: deployed by sql/4_streamlit.sql (`MAIN_FILE = 'app.py'`, sql/4_streamlit.sql:68-73); My access hidden there (server.py:279-281, `mine_off` server.py:274-292).
+- Inside Snowflake: deployed by sql/4_streamlit.sql (`MAIN_FILE = 'app.py'`, sql/4_streamlit.sql:68-73); My access hidden there (server.py:281-283, `mine_off` server.py:276-294).
 - Progress inside Snowflake: Python is busy during a load, so the frame cannot poll `/api/progress`; `shown()` writes the lines itself ([flows/load-progress.md](../flows/load-progress.md)).
-- Tests: `test_pages` hands every page to the component (test_access.py:1214), `test_streamlit_bridge` (test_server.py:622), `test_progress` (`shown` from a thread, test_server.py:1950-1998).
+- Tests: `test_pages` hands every page to the component (test_access.py:1419), `test_streamlit_bridge` (test_server.py:688), `test_progress` (`shown` from a thread, test_server.py:2036-2084).

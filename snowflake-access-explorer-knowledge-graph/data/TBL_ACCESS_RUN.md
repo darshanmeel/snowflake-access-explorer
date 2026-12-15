@@ -13,7 +13,7 @@ DDL: `sql/1_setup.sql:13-21`.
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
-| RUN_ID | VARCHAR(36) | uuid4 (`sql/1_setup.sql:1430`) | 14 |
+| RUN_ID | VARCHAR(36) | uuid4 (`sql/1_setup.sql:1911`) | 14 |
 | STARTED_AT | TIMESTAMP_LTZ | CALL start | 15 |
 | FINISHED_AT | TIMESTAMP_LTZ | end; ordering key for "last run" | 16 |
 | STATUS | VARCHAR(10) | RUNNING, OK, FAILED | 17 |
@@ -21,8 +21,11 @@ DDL: `sql/1_setup.sql:13-21`.
 | ROW_COUNTS | VARIANT | dataset -> rows | 19 |
 | NOTES | VARIANT | dataset -> fallback reason, skipped roles, error | 20 |
 
-- Written: INSERT `sql/1_setup.sql:1433`; UPDATE `sql/1_setup.sql:1510-1513`; row counts `sql/1_setup.sql:1502-1506`.
-- Busy guard (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1431-1439`; test `test_run_overlap` (`test_sql.py:658`).
-- Read: `access.py:624-652` (RUN_ID, FINISHED_AT, SOURCES, NOTES; VARIANT parsed from JSON text); `sql/1_setup.sql:1546` (TF LAST_RUN); `sql/2_snapshot_verify.sql:5-6`.
-- Dataset keys in SOURCES: grants, user_roles, future_grants, users, usage, tags, policies, streams, object_use (`sql/1_setup.sql:1461-1485`).
-- Triggered from the app: Rebuild snapshot -> `CALL SP_ACCESS_SNAPSHOT('AUTO')` (`server.py:4843-4900`).
+- Written: INSERT `sql/1_setup.sql:1914`; UPDATE `sql/1_setup.sql:2000-2003`; row counts `sql/1_setup.sql:1992-1996`.
+- Busy guard (insert first, then look: the run's RUNNING row goes in, then the earliest RUNNING run of the last hour (ORDER BY STARTED_AT, RUN_ID) goes on and any other deletes its own row and returns SKIPPED, so two CALLs a moment apart can no longer both start): `sql/1_setup.sql:1912-1920`; test `test_run_overlap` (`test_sql.py:743`).
+- Read: `access.py:711-739` (RUN_ID, FINISHED_AT, SOURCES, NOTES; VARIANT parsed from JSON text); `sql/1_setup.sql:2036` (TF LAST_RUN); `sql/2_snapshot_verify.sql:5-6`.
+- Dataset keys in SOURCES: grants, user_roles, future_grants, users, usage, tags, policies, streams, objects, app_grants, apps, dependencies, columns, stage_links, files, object_use, activity, lineage (`sql/1_setup.sql:1940-1983`).
+- `<step>_from` keys (activity_from, object_use_from, lineage_from, files_from): the first day that step's read covered, written when the step was read (lineage also after a failed read that kept the last run's rows) (`sql/1_setup.sql:1929-1934`); the next run reads only the head a widened window lacks (`head_end`, `covered`, `sql/1_setup.sql:393-411`). Direct mode keeps the same keys in its `run` dict (`access.py:1979`, `cache.old` FROM, `cache.py:357`).
+- `deep_at`: the day of the last deep read (`P_SOURCE 'DEEP'`), carried forward by runs that are not deep, so their stage -> external table links come from it (`sql/1_setup.sql:1970-1972`, `deep_links` `sql/1_setup.sql:958-968`).
+- `P_SOURCE` accepts AUTO, ACCOUNT_USAGE, SHOW or DEEP (= AUTO plus a deep read) (`sql/1_setup.sql:1908-1910`).
+- Triggered from the app: Rebuild snapshot -> `CALL SP_ACCESS_SNAPSHOT('AUTO')` (`server.py:5016-5073`).

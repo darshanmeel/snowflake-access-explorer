@@ -9,17 +9,17 @@ flowchart LR
   B --> CP[server.collineage_page: Columns to follow]
 ```
 
-DDL: `sql/1_setup.sql:157-162`. Grain: run x table or view (`COLS_SQL` groups by object, `sql/1_setup.sql:791-793`). No PK declared; RUN_ID + OBJECT_NAME is the logical key (inferred from the GROUP BY). Retention 0 days (`sql/1_setup.sql:162`, `sql/1_setup.sql:211`).
+DDL: `sql/1_setup.sql:172-177`. Grain: run x table or view (`COLS_SQL` groups by object, `sql/1_setup.sql:862-864`). No PK declared; RUN_ID + OBJECT_NAME is the logical key (inferred from the GROUP BY). Retention 0 days (`sql/1_setup.sql:177`, `sql/1_setup.sql:244`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
-| RUN_ID | VARCHAR(36) | run (logical FK -> TBL_ACCESS_RUN) | `sql/1_setup.sql:159` |
-| OBJECT_NAME | VARCHAR(2000) | `DB.SCHEMA.OBJECT` | `sql/1_setup.sql:160` |
-| COLUMN_LIST | VARCHAR | the object's column names in ORDINAL_POSITION order, joined by CHR(31) (no column name holds it) | `sql/1_setup.sql:161` |
+| RUN_ID | VARCHAR(36) | run (logical FK -> TBL_ACCESS_RUN) | `sql/1_setup.sql:174` |
+| OBJECT_NAME | VARCHAR(2000) | `DB.SCHEMA.OBJECT` | `sql/1_setup.sql:175` |
+| COLUMN_LIST | VARCHAR | the object's column names in ORDINAL_POSITION order, joined by CHR(31) (no column name holds it) | `sql/1_setup.sql:176` |
 
-- Written: procedure step `columns()` (`sql/1_setup.sql:801-813`, called `sql/1_setup.sql:1484`): one `INSERT ... SELECT` of `COLS_SQL` (`sql/1_setup.sql:791-793`, same text as `access.py:1090-1092`, checked by `test_columns`, `test_sql.py:613-622`). `LISTAGG` takes only a constant separator, so the SQL holds the CHR(31) character itself (`sql/1_setup.sql:789-790`). No SHOW gives it: `P_SOURCE=SHOW` or an error deletes this run's rows and returns UNAVAILABLE; the run stays OK (`sql/1_setup.sql:805-813`).
-- Direct mode: `live()` reads `COLS_SQL` into the same `COLUMN` key only when the grants came from ACCOUNT_USAGE, else `[]` with the note "columns UNAVAILABLE" (`access.py:1833-1839`).
+- Written: procedure step `columns()` (`sql/1_setup.sql:872-884`, called `sql/1_setup.sql:1968`): one `INSERT ... SELECT` of `COLS_SQL` (`sql/1_setup.sql:862-864`, same text as `access.py:1180-1182`, checked by `test_columns`, `test_sql.py:621-630`). `LISTAGG` takes only a constant separator, so the SQL holds the CHR(31) character itself (`sql/1_setup.sql:860-861`). No SHOW gives it: `P_SOURCE=SHOW` or an error deletes this run's rows and returns UNAVAILABLE; the run stays OK (`sql/1_setup.sql:876-884`).
+- Direct mode: `live()` reads `COLS_SQL` into the same `COLUMN` key only when the grants came from ACCOUNT_USAGE, else `[]` with the note "columns UNAVAILABLE" (`access.py:1941-1947`).
 - Read: `snapshot()` as an OPTIONAL table (`access.py:84`); a setup without it reads None.
-- `build()` -> `cols_of` (object -> its column names in order, `access.py:2101`, `access.py:2198-2199`).
-- Used by `lineage_columns()` (every column of `cols_of` with no hop as `(0, 0)`, `access.py:7241-7243`) and `collineage_page` (each picked table lists every column it has, hop columns first, `server.py:2694-2695`). The Table lineage page asks with `tables=1` and reads no columns (`server.py:2682-2685`).
-- Setup header counts the snapshot tables (`sql/1_setup.sql:1`); verify: `sql/2_snapshot_verify.sql:15`, `sql/2_snapshot_verify.sql:55`; `sql/1_setup_verify.sql:4` expects 15 `TBL_ACCESS_%` tables. Cleanup: `sql/3_cleanup.sql:75`. Grant to the app role: `sql/1_setup.sql:1850`. SQL copy: `cache.sql_copy` like every `COLUMNS` table (`access.py:110`). Fake data: `fake_columns()` (`access.py:468-474`).
+- `build()` -> `cols_of` (object -> its column names in order, `access.py:2576`, `access.py:2678-2679`).
+- Used by `lineage_columns()` (every column of `cols_of` with no hop as `(0, 0)`, `access.py:7895-7897`) and `collineage_page` (each picked table lists every column it has, hop columns first, `server.py:2809-2810`). The Table lineage page asks with `tables=1` and reads no columns (`server.py:2797-2800`).
+- Setup header counts the snapshot tables (`sql/1_setup.sql:1`); verify: `sql/2_snapshot_verify.sql:15`, `sql/2_snapshot_verify.sql:55`; `sql/1_setup_verify.sql:4` expects 15 `TBL_ACCESS_%` tables. Cleanup: `sql/3_cleanup.sql:75`. Grant to the app role: `sql/1_setup.sql:2340`. SQL copy: `cache.sql_copy` like every `COLUMNS` table (`access.py:112`). Fake data: `fake_columns()` (`access.py:480-486`).

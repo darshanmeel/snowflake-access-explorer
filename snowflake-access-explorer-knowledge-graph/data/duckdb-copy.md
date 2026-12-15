@@ -5,7 +5,7 @@ DuckDB copy: after each read from Snowflake, `cache.sql_copy` writes the snapsho
 flowchart LR
   G[cache.store: fresh read with an OK run] -->|sql_wanted, COPYING thread| C[cache.sql_copy]
   D{{snapshot dict}} --> C
-  C -->|SQL_LOCK, one INSERT per table: Arrow table or UNNEST of text lists| S[(schema per cache key<br/>TBL_ACCESS_RUN .. ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE)]
+  C -->|SQL_LOCK, one INSERT per table: Arrow table or UNNEST of text lists| S[(schema per cache key<br/>TBL_ACCESS_RUN .. ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE, FILES)]
   S -->|other run id: RENAME| P[(TBL_ACCESS_*_PREV)]
   C --> K[(main.COPIES)]
 ```
@@ -14,17 +14,19 @@ flowchart LR
 
 - File: `.cache/access.duckdb` (`cache.py:210-211`); git-ignored `.cache/` (`.gitignore:7`).
 - One schema per cache key: `schema(key)` = key with non-word chars -> `_`, lower case (`cache.py:214-216`); key from `cache.name` (`cache.py:59-65`).
-- Tables: the 14 `TBL_ACCESS_` data + run tables (RUN, GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE), columns from `COLUMNS` (`access.py:86-113`, `cache.py:205`); `TBL_ACCESS_FINDING` is not copied.
+- Tables: the 15 `TBL_ACCESS_` data + run tables (RUN, GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE, FILES), columns from `COLUMNS` (`access.py:86-117`, `cache.py:205`); `TBL_ACCESS_FINDING` is not copied.
 - `COPIES` in main: SCHEMA_NAME, CACHE_KEY, RUN_ID, READ_AT, PREV_RUN_ID (`cache.py:273-274`), one row per schema (delete + insert `cache.py:299-301`).
 
 ## Type mapping (Snowflake -> DuckDB)
 
-| Snowflake (`sql/1_setup.sql`) | DuckDB (`access.py:86-113`) |
+| Snowflake (`sql/1_setup.sql`) | DuckDB (`access.py:86-117`) |
 |---|---|
 | VARCHAR(n) | VARCHAR |
 | TIMESTAMP_LTZ | TIMESTAMPTZ |
 | VARIANT (RUN.SOURCES / ROW_COUNTS / NOTES) | JSON |
-| NUMBER (QUERIES) | BIGINT |
+| NUMBER (QUERIES, FILES, BYTES, ROWS_*) | BIGINT |
+| FLOAT (ACTIVITY.SECONDS) | DOUBLE |
+| VARIANT (ACTIVITY.HOURS, FILES.HOURS) | JSON |
 | BOOLEAN, DATE | BOOLEAN, DATE |
 
 - Values loaded as text then `TRY_CAST` to the column type (`cache.py:288-298`): bad values become NULL.
@@ -42,8 +44,8 @@ flowchart LR
 
 - `sql_wanted`: never inside Snowflake; fake data only with `DUCKDB=1`; Snowflake reads when a local copy may be kept (`CACHE_HOURS > 0`); there is no off switch (`cache.py:219-224`).
 - Started by `cache.store` in a daemon thread (`COPYING[key]`, `cache.py:152-155`) after a fresh read that has an OK run (a no-run read is never copied, `cache.py:150`); the app never waits for it; `sql_info` says "Being written now" while the thread runs (`cache.py:316-318`).
-- UI info: `sql_info` (`cache.py:310-319`), sent by `server.py:4772,4131`.
-- Example queries (EXCEPT against `_PREV`): `README.md:253-268`.
+- UI info: `sql_info` (`cache.py:310-319`), sent by `server.py:4945,4131`.
+- Example queries (EXCEPT against `_PREV`): `README.md:255-270`.
 
 ## Unclear
 

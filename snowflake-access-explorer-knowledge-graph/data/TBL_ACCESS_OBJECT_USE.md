@@ -8,7 +8,7 @@ flowchart LR
   T --> O[access.build: obj_use] --> U[used_on]
 ```
 
-DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROUP BY 1, 2, 3, 4`, `sql/1_setup.sql:1186`).
+DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROUP BY 1, 2, 3, 4`, `sql/1_setup.sql:1551`).
 
 | Column | Type | Meaning | Line |
 |---|---|---|---|
@@ -16,12 +16,13 @@ DDL: `sql/1_setup.sql:98-106`. Grain: run x user x object x week x action (`GROU
 | USER_NAME | VARCHAR(255) | user | 100 |
 | OBJECT_NAME | VARCHAR(2000) | as ACCESS_HISTORY names it | 101 |
 | WEEK | DATE | Monday of the ISO week | 102 |
-| ACTION | VARCHAR(10) | READ (DIRECT_OBJECTS_ACCESSED) / WRITE (OBJECTS_MODIFIED) | 103 |
+| ACTION | VARCHAR(10) | READ (DIRECT_OBJECTS_ACCESSED) / WRITE (OBJECTS_MODIFIED) / BASE (`BASE_OBJECTS_ACCESSED` read only through a view, or by an owner's-rights procedure or task; one the query also read directly stays READ, `sql/1_setup.sql:1535-1548`; the DDL comment still says READ or WRITE) | 103 |
 | QUERIES | NUMBER | distinct queries | 104 |
 | LAST_USED | TIMESTAMP_LTZ | last query | 105 |
 
-- SQL: `sql/1_setup.sql:1163-1186`, same text as `access.py:1868-1891`; window `USE_DAYS=180` (`sql/1_setup.sql:270`, `access.py:114`).
-- Written: `sql/1_setup.sql:1189-1213`: the last OK run's weeks are copied but its last two, then ACCESS_HISTORY is read from that Monday, normally inside the one `INSERT ALL` of `history()` shared with TBL_ACCESS_ACTIVITY (`sql/1_setup.sql:1393-1423`); not readable -> UNAVAILABLE, `ACTIVITY=0` -> SKIPPED, no fallback, run stays OK.
-- `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:106`, `sql/1_setup.sql:198-199`).
-- Read as optional table (None if missing): `access.py:83` (`OPTIONAL`), `access.py:643`, `access.py:658-666` (a failed read of an OPTIONAL table becomes None); lookups `access.py:2205-2206`; `used_on` `access.py:7762-7774`.
-- `mine()` returns no OBJECT_USE key (`access.py:1067-1069`); `build` tolerates it (`access.py:2205`).
+- SQL: `sql/1_setup.sql:1526-1551`, same text as `access.py:2007-2032`; window `USE_DAYS=180` (`sql/1_setup.sql:315`, `access.py:118`).
+- Written: `sql/1_setup.sql:1554-1585`: the last OK run's weeks are copied but its last two, then ACCESS_HISTORY is read from that Monday, normally inside the one `INSERT ALL` of `history()` shared with TBL_ACCESS_ACTIVITY (`sql/1_setup.sql:1873-1903`); not readable -> UNAVAILABLE, `ACTIVITY=0` -> SKIPPED, no fallback, run stays OK.
+- Head fill: the weeks before the first one the last OK run covered (SOURCES `object_use_from`) are read once when USE_DAYS widened (`head_end`, `sql/1_setup.sql:1575-1579`).
+- `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:106`, `sql/1_setup.sql:231-232`).
+- Read as optional table (None if missing): `access.py:83` (`OPTIONAL`), `access.py:730`, `access.py:745-753` (a failed read of an OPTIONAL table becomes None); lookups `access.py:2687-2688`; `used_on` `access.py:8799-8811`.
+- `mine()` returns no OBJECT_USE key (`access.py:1154-1156`); `build` tolerates it (`access.py:2687`).

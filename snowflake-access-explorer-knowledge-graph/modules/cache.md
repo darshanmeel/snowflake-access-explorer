@@ -8,7 +8,7 @@ flowchart TD
   G[get key, fn, disk<br/>cache.py:125-144] -->|in MEM| M[(MEM)]
   G -->|file kept, CACHE_HOURS > 0| P[(.cache/key.pkl)]
   G -->|else| FN[fn = read Snowflake / fake]
-  FN -->|query wrapped by parted<br/>cache.py:446-590| RD[(.cache/reads/key/*.parquet<br/>parts.json)]
+  FN -->|query wrapped by parted<br/>cache.py:448-592| RD[(.cache/reads/key/*.parquet<br/>parts.json)]
   FN --> ST[store<br/>cache.py:147-164]
   ST --> KP[keep_prev -> key.prev.pkl<br/>cache.py:90-99]
   KP --> P
@@ -42,22 +42,22 @@ flowchart TD
 | `parts_dir(key)` / `parts_of(key)` | `.cache/reads/<safe key>`; its `parts.json` (name -> file, rows, read_at, statements, colsets, errors, status) | cache.py:328-337 |
 | `clear_parts(key)` | Every part read again next time, under `lock(key)` | cache.py:340-343 |
 | `parts_read_at(key)` | Time of the oldest part: "Data from" | cache.py:346-348 |
-| `old(key, base)` | ACTIVITY / OBJECT_USE rows a Direct load starts from, kept as `old.pkl` with the parts so a resumed load asks for the same days | cache.py:351-366 |
-| `engine()` | pyarrow (its `pyarrow.parquet` importable), else duckdb, else None (no parts); once per process (`functools.cache`) | cache.py:369-378 |
-| `duck_type(vals)` | DuckDB type of a column's Python values (ints in 64 bits as BIGINT: Parquet has no HUGEINT); mixed types raise (part not kept) | cache.py:381-394 |
-| `write_part(f, rows)` / `read_part(f)` | Parquet via pyarrow (every column any row of the wave has), else DuckDB (a dict or list as its JSON text, as Snowflake answers a VARIANT; a column whose name differs from another only in case, such as SHOW's `name` next to ACCOUNT_USAGE's `NAME`, is written as `<name>#dup<n>` and read back under its own name, `DUP`); written as `.tmp` and renamed | cache.py:400-437, cache.py:397 |
-| `part_name(label, sqls)` | Label + sha1 (10 hex) of the statements | cache.py:440-443 |
-| `parted(query, key, offline)` | `query(sql)` that keeps every read as a part and answers from the kept ones (`take` / `put`, `parts.json` written by `save`; a one-statement part keeps its rows without an index column); `q.keep()` takes a whole `each()` wave (a wave with timed-out statements reads only those again); `q.fresh` always asks Snowflake and keeps the answer for an offline build (the last OK run); `q.prune()` after a whole load drops the parts it did not ask for (an older run's tables, older activity days); a lost session is never kept; flow in [flows/two-stage-load.md](../flows/two-stage-load.md) | cache.py:446-590 |
+| `old(key, base)` | What a Direct load starts from: ACTIVITY / OBJECT_USE / LINEAGE / FILES rows, `AT` (finished), `FROM` (the run's SOURCES with `<step>_from`, for the head of a widened window) and `LINKS` (a deep read's STAGE_LOCATION rows), kept as `old.pkl` with the parts so a resumed load asks for the same days | cache.py:351-368 |
+| `engine()` | pyarrow (its `pyarrow.parquet` importable), else duckdb, else None (no parts); once per process (`functools.cache`) | cache.py:371-380 |
+| `duck_type(vals)` | DuckDB type of a column's Python values (ints in 64 bits as BIGINT: Parquet has no HUGEINT); mixed types raise (part not kept) | cache.py:383-396 |
+| `write_part(f, rows)` / `read_part(f)` | Parquet via pyarrow (every column any row of the wave has), else DuckDB (a dict or list as its JSON text, as Snowflake answers a VARIANT; a column whose name differs from another only in case, such as SHOW's `name` next to ACCOUNT_USAGE's `NAME`, is written as `<name>#dup<n>` and read back under its own name, `DUP`); written as `.tmp` and renamed | cache.py:402-439, cache.py:399 |
+| `part_name(label, sqls)` | Label + sha1 (10 hex) of the statements | cache.py:442-445 |
+| `parted(query, key, offline)` | `query(sql)` that keeps every read as a part and answers from the kept ones (`take` / `put`, `parts.json` written by `save`; a one-statement part keeps its rows without an index column); `q.keep()` takes a whole `each()` wave (a wave with timed-out statements reads only those again); `q.fresh` always asks Snowflake and keeps the answer for an offline build (the last OK run); `q.prune()` after a whole load drops the parts it did not ask for (an older run's tables, older activity days); a lost session is never kept; flow in [flows/two-stage-load.md](../flows/two-stage-load.md) | cache.py:448-592 |
 
 ## Settings
 
 - `CACHE_HOURS` (default 24; 0 = memory only, > 0 local files allowed; files have no age check) (cache.py:29); `TTL` 24 h is the My access session cookie only (cache.py:30). `CACHE_DIR` (absolute or relative to the repo, default `.cache`): its files are used, missing ones written there (`DIR`, cache.py:26-27).
-- `DUCKDB` unset / 1 (cache.py:204): the copy follows every Snowflake read; `1` also copies fake data; there is no off switch. `COLUMNS = access.COLUMNS` (cache.py:205; defined at access.py:86-113), checked by `test_duckdb`.
+- `DUCKDB` unset / 1 (cache.py:204): the copy follows every Snowflake read; `1` also copies fake data; there is no off switch. `COLUMNS = access.COLUMNS` (cache.py:205; defined at access.py:86-117), checked by `test_duckdb`.
 - `OLD`, `LOCK` (guards `LOCKS`), `LOCKS` per-key RLocks, `SQL_LOCK` one DuckDB writer (cache.py:32-35); `SQL` last copy per key, `COPYING` key -> writer thread (cache.py:206-207).
 
 ## Notes
 
-- Without duckdb installed, a note and no copy (cache.py:245-249); without pyarrow and duckdb no parts are kept and every load reads everything (cache.py:484-488).
+- Without duckdb installed, a note and no copy (cache.py:245-249); without pyarrow and duckdb no parts are kept and every load reads everything (cache.py:486-490).
 - Bulk load: with pyarrow one `INSERT ... SELECT TRY_CAST("<col>" AS <type>) FROM src` over a registered Arrow table of text columns; else `TRY_CAST(UNNEST(?::VARCHAR[]) AS <type>)` per column (cache.py:286-298).
 - Parts have no age: they are read again only on Rebuild snapshot / Read Snowflake again (`clear_parts`, `swap`), a fresh My access load or `run.py --export --fresh` (cache.py:321-326).
 - Example key: `local_fake` in fake mode (inferred from `name()` defaults: account "local" when SNOWFLAKE_ACCOUNT is unset, cache.py:64).

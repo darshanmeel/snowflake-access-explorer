@@ -30,22 +30,22 @@ sequenceDiagram
 
 ## Steps
 
-1. Server start: `uvicorn.run(make_app(), host=HOST or 127.0.0.1, port=WEB_PORT or 8000)` — server.py:5292-5298; `uvicorn server:app` builds lazily — server.py:5244-5249.
-2. `make_app()` adds gzip (`minimum_size=2000`) and computes `hosts = allowed_hosts()` once — server.py:5078-5087.
-3. `allowed_hosts()`: loopback + `ALLOWED_HOSTS` (comma list, `*` = any); `HOST=0.0.0.0`/`::` adds hostname, FQDN and IPs; other HOST adds itself — server.py:5058-5072, `LOOPBACK` — server.py:271.
-4. `served(host)` strips the port / IPv6 brackets — server.py:5089-5092.
-5. Middleware `same_site`: Host not served -> 400 `bad_host` (DNS rebinding) — server.py:5094-5102.
-6. Cross-site refusal -> 403 `cross_site`: a non-GET/HEAD whose `Origin` host is not served, or any `/api/` call with `Sec-Fetch-Site` not `same-origin`/`none` (default same-origin when absent) — server.py:5103-5109.
-   Then `call_next`; a page reloaded or closed while a long answer is made (Starlette `RuntimeError` "No response returned", `request.is_disconnected()`) answers 204 instead of a traceback, and the work is kept — server.py:5111-5120.
-7. Exception handlers: `ApiError` -> its status + `{detail, message}`; anything else -> 500 `{detail:"error", message:"Type: text"}` — server.py:5122-5128, `ApiError` — server.py:83-86.
-8. Session id from cookie `ae_sid` — server.py:5130-5131.
-9. Routes: `/api/meta`, `POST /api/reload`, `POST /api/mine/load`, `/api/mine`, every page name as GET and POST (`post_route` / `body_of`: a query too long for a URL comes as a JSON body, server.py:5193-5217), `/api/<name>.csv` as GET and POST for every `CSV` entry (rules, review, whatif, privs, access, held, grantees, who, flow, objuse; server.py:4986-4987, server.py:5225-5227), SPA fallback serving `web/dist` (path kept inside DIST) — server.py:5133-5239. A `.csv` route answers 403 `csv_off` when `CSV=0` (`serve_csv`, server.py:5048-5053). `GET /api/progress` answers the lines of the running read and never starts one; `POST /api/reload` runs in a thread pool so it can answer meanwhile — server.py:5143-5147 ([flows/load-progress.md](load-progress.md)).
-10. `route(name)` -> `answer(request, name, p)`: `find` and answers already kept (`kept`) run at once; a new answer waits its turn on `anyio.Semaphore(1)` without holding a thread, and a page the browser left while waiting is skipped with 499; then `JSONResponse(serve(...))` in the thread pool (FastAPI encoder skipped for speed) — server.py:5163-5191.
-11. `serve()`: params to str; an answer already in `ANSWERS` for the same data set (`data_key`) and params comes back without the lock; else `session()`, `ROUTES[name](p, view)`, `refs` for `WITH_REFS`, `clean()`, kept in `ANSWERS` (oldest dropped past `MAX_ANSWERS` 200) — server.py:5015-5041, server.py:78-79; tables — server.py:4979-4988. The page routes include the paged tables `privs`, `held`, `grantees` and `finding` ([paged-tables.md](paged-tables.md)) and `graph` (a lazy box with `group=`, [lazy-graph-box.md](lazy-graph-box.md)) — server.py:5214-5216.
-12. `session()`: view must be `shared|mine` (else 400 `bad_param`); shared -> `load_shared(ask=True)`; mine -> `mine_entry(sid)` or 409 `mine_not_loaded`; then under `LOCK` `a.build`, clears `a.capped`, caches `sens`, `rows` (rule rows), `breaks` — server.py:328-354.
+1. Server start: `uvicorn.run(make_app(), host=HOST or 127.0.0.1, port=WEB_PORT or 8000)` — server.py:5465-5471; `uvicorn server:app` builds lazily — server.py:5417-5422.
+2. `make_app()` adds gzip (`minimum_size=2000`) and computes `hosts = allowed_hosts()` once — server.py:5251-5260.
+3. `allowed_hosts()`: loopback + `ALLOWED_HOSTS` (comma list, `*` = any); `HOST=0.0.0.0`/`::` adds hostname, FQDN and IPs; other HOST adds itself — server.py:5231-5245, `LOOPBACK` — server.py:273.
+4. `served(host)` strips the port / IPv6 brackets — server.py:5262-5265.
+5. Middleware `same_site`: Host not served -> 400 `bad_host` (DNS rebinding) — server.py:5267-5275.
+6. Cross-site refusal -> 403 `cross_site`: a non-GET/HEAD whose `Origin` host is not served, or any `/api/` call with `Sec-Fetch-Site` not `same-origin`/`none` (default same-origin when absent) — server.py:5276-5282.
+   Then `call_next`; a page reloaded or closed while a long answer is made (Starlette `RuntimeError` "No response returned", `request.is_disconnected()`) answers 204 instead of a traceback, and the work is kept — server.py:5284-5293.
+7. Exception handlers: `ApiError` -> its status + `{detail, message}`; anything else -> 500 `{detail:"error", message:"Type: text"}` — server.py:5295-5301, `ApiError` — server.py:83-86.
+8. Session id from cookie `ae_sid` — server.py:5303-5304.
+9. Routes: `/api/meta`, `POST /api/reload`, `POST /api/mine/load`, `/api/mine`, every page name as GET and POST (`post_route` / `body_of`: a query too long for a URL comes as a JSON body, server.py:5366-5390), `/api/<name>.csv` as GET and POST for every `CSV` entry (rules, review, whatif, privs, access, held, grantees, who, flow, objuse; server.py:5159-5160, server.py:5398-5400), SPA fallback serving `web/dist` (path kept inside DIST) — server.py:5306-5412. A `.csv` route answers 403 `csv_off` when `CSV=0` (`serve_csv`, server.py:5221-5226). `GET /api/progress` answers the lines of the running read and never starts one; `POST /api/reload` runs in a thread pool so it can answer meanwhile — server.py:5316-5320 ([flows/load-progress.md](load-progress.md)).
+10. `route(name)` -> `answer(request, name, p)`: `find` and answers already kept (`kept`) run at once; a new answer waits its turn on `anyio.Semaphore(1)` without holding a thread, and a page the browser left while waiting is skipped with 499; then `JSONResponse(serve(...))` in the thread pool (FastAPI encoder skipped for speed) — server.py:5336-5364.
+11. `serve()`: params to str; an answer already in `ANSWERS` for the same data set (`data_key`) and params comes back without the lock; else `session()`, `ROUTES[name](p, view)`, `refs` for `WITH_REFS`, `clean()`, kept in `ANSWERS` (oldest dropped past `MAX_ANSWERS` 200) — server.py:5188-5214, server.py:78-79; tables — server.py:5152-5161. The page routes include the paged tables `privs`, `held`, `grantees` and `finding` ([paged-tables.md](paged-tables.md)) and `graph` (a lazy box with `group=`, [lazy-graph-box.md](lazy-graph-box.md)) — server.py:5387-5389.
+12. `session()`: view must be `shared|mine` (else 400 `bad_param`); shared -> `load_shared(ask=True)`; mine -> `mine_entry(sid)` or 409 `mine_not_loaded`; then under `LOCK` `a.build`, clears `a.capped`, caches `sens`, `rows` (rule rows), `breaks` — server.py:330-356.
 13. Page names / labels `PAGES`, nav groups `GROUP`, shared-only `SHARED_ONLY = {review, flow, changes, objuse, activity}` — server.py:38-47.
 14. Client side: `get()` memoises per URL, `check()` turns non-2xx into `ApiFail(status, detail, message)` — web/src/api/client.ts:31-62; `post()` sends JSON with `credentials: "same-origin"` — web/src/api/client.ts:70-77.
-15. Tests: `test_same_site` — test_server.py:938; `test_server.py` checks each page's content.
+15. Tests: `test_same_site` — test_server.py:1004; `test_server.py` checks each page's content.
 
 ## Example (FAKE=1, FastAPI TestClient, base_url http://localhost)
 
