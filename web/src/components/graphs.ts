@@ -220,8 +220,10 @@ export function foldLanes(g: Graph, max = MAX_BOXES, noun = "object"): Graph {
     const dbs = by(ms, scope).size > max;
     for (const [k, xs] of by(ms, dbs ? dbOf : scope)) {
       if (xs.length < 2) continue;
+      const hit = xs.filter((n) => !n.off).length; // a filter (read or not) faded some: the box says how many match
       const box = makeNode(`lane${lane.index}:${k}`, dbs ? "database_group" : "schema_group", lane.index, {
-        label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema, sub: plural(xs.length, noun),
+        label: k, db: dbOf(xs[0]), schema: dbs ? null : xs[0].schema,
+        sub: plural(xs.length, noun) + (hit < xs.length && hit ? ` · ${hit} match` : ""), off: !hit,
         marks: xs.some((n) => n.marks.includes("sensitive")) ? ["sensitive"] : [],
         // column lineage: the ticked columns that reach any object inside, so a folded box still says which
         ...(xs.some((n) => n.dots?.length) ? { dots: [...new Set(xs.flatMap((n) => n.dots ?? []))].sort((a, b) => a - b), dots_total: xs.find((n) => n.dots_total)?.dots_total } : {}),

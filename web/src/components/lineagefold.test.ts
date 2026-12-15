@@ -25,4 +25,10 @@ describe("foldLanes", () => {
     expect(expand(f, new Set(["lane1:DB.B"])).nodes.length).toBe(4 - 1 + 10);
     expect(foldLanes({ ...g, nodes: g.nodes.slice(0, 6) }).nodes.length).toBe(6); // 12 or fewer: drawn one by one
   });
+  it("fades a box whose objects are all faded, and counts the matches of one partly faded", () => {
+    const f = foldLanes({ ...g, nodes: g.nodes.map((n) => ({ ...n, off: n.id.startsWith("DB.A.") || n.id === "DB.B.V0" })) });
+    expect(f.nodes.find((n) => n.id === "lane1:DB.A")?.off).toBe(true);
+    const b = f.nodes.find((n) => n.id === "lane1:DB.B");
+    expect([b?.off, b?.sub]).toEqual([false, "10 objects · 9 match"]);
+  });
 });
