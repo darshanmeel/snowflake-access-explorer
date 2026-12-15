@@ -1049,12 +1049,17 @@ span.ae-route-node { cursor: default; }
 .ae-answer .ae-mono { font-family: var(--ae-sans); }
 .ae-answer + .ae-figs { margin-top: 0; }
 .ae-fig-still { cursor: default; }
-/* tabs: one underlined row, no counts */
+/* tabs: folder tabs on one ruled line (the audit app's look), no counts; the open one joins the page below */
 .ae-tabs-l1 .ae-tab-count { display: none; }
 .ae-tabs-l1 .ae-tab.ae-tone-bad, .ae-tabs-l1 .ae-tab.ae-tone-warn { color: var(--ae-muted); }
-.ae-tabs-l1 .ae-tab.on { color: var(--ae-ink); border-bottom-color: var(--ae-accent); }
-.ae-tabs-l1 { gap: 14px; margin: 0 0 20px; }
-.ae-tabs-l1 .ae-tab { padding: 8px 2px; }
+.ae-tabs-l1 { gap: 4px; margin: 0 0 20px; align-items: flex-end; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+  border-bottom: 1px solid var(--ae-ink); scrollbar-width: thin; }
+.ae-tabs-l1 .ae-tab { position: relative; margin-bottom: -1px; height: 38px; padding: 0 14px; font-size: 15px; white-space: nowrap;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; flex: none; }
+.ae-tabs-l1 .ae-tab:hover { background: var(--ae-sunk); color: var(--ae-ink); }
+.ae-tabs-l1 .ae-tab.on { color: var(--ae-ink); font-weight: 600; background: var(--ae-panel); border-color: var(--ae-ink);
+  box-shadow: 0 1px 0 var(--ae-panel), inset 0 3px 0 var(--ae-ink); }
+.ae-tabs-l1 .ae-tab:focus-visible { outline-offset: -3px; }
 .ae-family { gap: 14px; border-bottom: 1px solid var(--ae-line); margin: 0 0 20px; }
 .ae-family button, .ae-family button.on { font-size: 14.5px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 2px; color: var(--ae-muted); font-weight: 400; }
 .ae-family button.on { color: var(--ae-ink); font-weight: 600; border-bottom-color: var(--ae-accent); }

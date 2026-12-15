@@ -66,9 +66,17 @@ export function Tabs({ tabs, active, onChange, nav }: { tabs: TabItem[]; active:
   const level = nav === true ? 1 : nav || 0;
   return (
     <div className={`ae-tabs${level ? ` ae-tabs-l${level}` : ""}`} role="tablist">
-      {tabs.map((t) => (
-        <button key={t.key} role="tab" aria-selected={t.key === active}
-          className={`ae-tab${t.key === active ? " on" : ""}${t.tone ? ` ae-tone-${t.tone}` : ""}`} onClick={() => onChange(t.key)}>
+      {tabs.map((t, i) => (
+        <button key={t.key} type="button" role="tab" aria-selected={t.key === active} tabIndex={t.key === active || !tabs.some((x) => x.key === active) && !i ? 0 : -1}
+          className={`ae-tab${t.key === active ? " on" : ""}${t.tone ? ` ae-tone-${t.tone}` : ""}`} onClick={() => onChange(t.key)}
+          onKeyDown={(e) => { // arrows move along the tabs (roving focus), Home / End to the ends
+            const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+            if (n === null) return;
+            e.preventDefault();
+            const j = (n + tabs.length) % tabs.length;
+            onChange(tabs[j].key);
+            (e.currentTarget.parentElement!.children[j] as HTMLElement).focus();
+          }}>
           {t.label}
           {t.count != null && <span className="ae-tab-count">{t.count}</span>}
         </button>

@@ -8,7 +8,7 @@ import { HELP } from "./help";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "../api/client";
 import type { ActivityBy, ActivityKey, ActivityPage, ActivityRow, ActivitySensitive, Inferred, Readers, Through } from "../api/types";
-import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager } from "../components";
+import { Fold, Banner, Card, CodeOutput, copyText, DataTable, DayStack, EmptyState, FilterChips, KindChips, NameList, own, Pager, Tabs, type TabItem } from "../components";
 import { useApp } from "../ctx";
 import { col, GraphCard, Load } from "./common";
 import { FileSections } from "./Files";
@@ -134,7 +134,6 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   const c = useApp();
   const [work, setWork] = useState<Work>({ ...(raw.work ?? { start: 7, end: 19 }), tz: 0 });
   const [period, setPeriod] = useState((raw.days ?? 60) > 30 ? "30" : String(raw.days ?? 60)); // days back; the whole window is the last choice
-  const [more, setMore] = useState(false);
   const all = raw.days ?? 60, from = Math.max(0, all - Number(period));
   // everything below sees the rows of the period in business time: days, hours, weekends and off-hours follow the slider
   const d = useMemo(() => {
@@ -173,6 +172,14 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   const days = Math.min(Number(period), all);
   const periods = <FilterChips label="Period" value={period} onPick={setPeriod}
     items={([["7", "Last 7 days"], ["30", "Last month"], [String(all), `Last ${all} days`]] as const).filter(([k], i) => i === 2 || Number(k) < all).map(([key, label]) => ({ key, label }))} />;
+  // the log's parts as sub-tabs (URL asub=): Overview has the main figures, each other tab one part in full
+  const nf = d.findings?.length ?? 0;
+  const subs: TabItem[] = [{ key: "overview", label: "Overview" }, { key: "who", label: "Who and how" },
+    ...((d.changed_by?.length ?? 0) > 0 || d.files || (d.file_cmds?.length ?? 0) > 0 || d.runs ? [{ key: "files", label: "Files and loads" }] : []),
+    ...(d.through?.rows.length || d.inferred ? [{ key: "through", label: "Through views" }] : []),
+    { key: "when", label: "When" }, { key: "detail", label: "Detail and SQL" },
+    { key: "checks", label: "Checks", count: nf || null, tone: nf ? "bad" : null }];
+  const sub = subs.some((t) => t.key === c.params.asub) ? c.params.asub! : "overview";
   return (
     <SectionSql.Provider value={secSql}>
     <div className="ae-log">
@@ -182,45 +189,51 @@ function Activity({ d: raw }: { d: ActivityPage }) {
         lines={["Off-hours, who touched what, hours, the matrix, clients and the object detail count only these rows, so quiet use (often the odd-hours rows) may be missing. Moving the business time recounts the days from them too. The DDL list has every change."]} />}
       {!rows.length ? <p className="ae-log-lead">No use in the last {days} days. Pick a longer period above.</p> : <>
       <p className="ae-log-lead">{lead(d, objs, total, days, from)}</p>
-      {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} thru={d.readers ? readersIn(d.readers, from).reduce((a, x) => a + x.tn, 0) : 0} />}
-      <WithWhat d={d} work={work} open={open} />
-      {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
-      <WhoUsed d={d} work={work} open={open} />
-      <FileSections d={d} open={open} />
-      {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
-      <Fold label={`Business time ${tzl(work)}`} on={work.tz !== 0}>
-      <div className="ae-log-bar-top">
-        <label className="ae-log-slide ae-log-biz"><span className="ae-log-tl">Business time</span><b>{tzl(work)}</b>
-          <input type="range" min={-12} max={14} value={work.tz} aria-label="Business time, hours from UTC" onChange={(e) => setWork({ ...work, tz: +e.target.value })} />
-          <span className="ae-muted">{hh(work.start)}–{hh(work.end)} local, Monday to Friday · moves every day, hour, weekend and off-hours count on this tab (stored in UTC)</span></label>
-      </div>
-      </Fold>
-      <details className="ae-log-more" open={more} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>When <span className="ae-muted">per day and hour, off-hours, each object, grant paths, every query{d.findings!.length > 0 && <b className="ae-bad"> · {plural(d.findings!.length, "finding")}</b>}</span></summary>
-      {more && <div className="ae-log">
-      <p className="ae-muted ae-log-src">Source SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY with QUERY_HISTORY and SESSIONS · {d.first} → {d.last} · days and hours in business time {tzl(work)} · reads, writes and DDL · no query text
-        {d.what === "app" && " · the queries this Streamlit app ran for each user; opening it without a table query leaves no row"}
-        {!!d.housekeeping && ` · ${fmt(d.housekeeping)} queries on the app itself and its version stage (the runtime describing and listing its files) left out`}
-        {!!d.likely && ` · ${fmt(d.likely)} likely: they name no app, but ran as its owner role, which the user does not hold (another app or owner's-rights code of that role looks the same)`}</p>
-      {d.what !== "app" && <Tiles d={d} work={work} open={open} from={from} />}
-      {one && d.rows?.some((r) => offOf(r, work) > 0) && <OffHours d={d} work={work} open={open} />}  {/* the tile's details */}
-      {!one && <>  {/* one table, view or app: the PDF's one-object layout, without the overview sections */}
-        <OffHours d={d} work={work} open={open} />
-        <Touched d={d} work={work} open={open} />
-        <Hours d={d} work={work} />
+      <Tabs nav={2} tabs={subs} active={sub} onChange={(k) => c.set({ asub: k === "overview" ? undefined : k }, { stay: true })} />
+      {sub === "overview" && <>
+        {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} thru={d.readers ? readersIn(d.readers, from).reduce((a, x) => a + x.tn, 0) : 0} />}
+        <WithWhat d={d} work={work} open={open} />
+        {d.readers && <ReadersCard r={d.readers} from={from} open={open} />}
+        {d.findings!.length > 0 && <p className="ae-muted"><button type="button" className="ae-link ae-bad" onClick={() => c.set({ asub: "checks" }, { stay: true })}>{plural(d.findings!.length, "finding")} on this tab</button>: see Checks.</p>}
       </>}
-      <Detail key={period} d={d} work={work} open={open} />
-      <Sensitive d={d} />
-      {(d.what === "object" || d.what === "user" || d.what === "role") && <Paths d={d} />}
-      {d.ddl!.length > 0 && (
-        <Sec title="DDL changes" sub="CREATE, REPLACE, ALTER, REFRESH and DROP, newest first." sql="ddl">
-          <Plain d={d} rows={d.ddl!} open={open} />
-        </Sec>
-      )}
-      <QuerySql d={d} />
-      <Checks d={d} />
+      {sub === "who" && <>
+        <WhoUsed d={d} work={work} open={open} />
+        <Sensitive d={d} />
+        {(d.what === "object" || d.what === "user" || d.what === "role") && <Paths d={d} />}
+      </>}
+      {sub === "files" && <FileSections d={d} open={open} />}
+      {sub === "through" && <>
+        {d.through && <ThroughCard t={d.through} what={d.what} from={from} open={open} />}
+        {d.inferred && <InferredCard x={d.inferred} open={open} />}
+      </>}
+      {sub === "when" && <div className="ae-log">
+        <div className="ae-log-bar-top">
+          <label className="ae-log-slide ae-log-biz"><span className="ae-log-tl">Business time</span><b>{tzl(work)}</b>
+            <input type="range" min={-12} max={14} value={work.tz} aria-label="Business time, hours from UTC" onChange={(e) => setWork({ ...work, tz: +e.target.value })} />
+            <span className="ae-muted">{hh(work.start)}–{hh(work.end)} local, Monday to Friday · moves every day, hour, weekend and off-hours count on this tab (stored in UTC)</span></label>
+        </div>
+        {d.what !== "app" && <Tiles d={d} work={work} open={open} from={from} />}
+        {one && d.rows?.some((r) => offOf(r, work) > 0) && <OffHours d={d} work={work} open={open} />}
+        {!one && <>
+          <OffHours d={d} work={work} open={open} />
+          <Touched d={d} work={work} open={open} />
+          <Hours d={d} work={work} />
+        </>}
       </div>}
-      </details>
+      {sub === "detail" && <div className="ae-log">
+        <p className="ae-muted ae-log-src">Source SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY with QUERY_HISTORY and SESSIONS · {d.first} → {d.last} · days and hours in business time {tzl(work)} · reads, writes and DDL · no query text
+          {d.what === "app" && " · the queries this Streamlit app ran for each user; opening it without a table query leaves no row"}
+          {!!d.housekeeping && ` · ${fmt(d.housekeeping)} queries on the app itself and its version stage (the runtime describing and listing its files) left out`}
+          {!!d.likely && ` · ${fmt(d.likely)} likely: they name no app, but ran as its owner role, which the user does not hold (another app or owner's-rights code of that role looks the same)`}</p>
+        <Detail key={period} d={d} work={work} open={open} />
+        {d.ddl!.length > 0 && (
+          <Sec title="DDL changes" sub="CREATE, REPLACE, ALTER, REFRESH and DROP, newest first." sql="ddl">
+            <Plain d={d} rows={d.ddl!} open={open} />
+          </Sec>
+        )}
+        <QuerySql d={d} />
+      </div>}
+      {sub === "checks" && <Checks d={d} />}
       </>}
     </div>
     </SectionSql.Provider>
