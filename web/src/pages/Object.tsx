@@ -227,7 +227,7 @@ function LineageOverview({ ln, links, deep }: { ln: Lineage; links: FileLink[]; 
     : ln.reason}</EmptyState><ColumnLineage ln={ln} /></>;
   const near = (p: LineageNode) => [...p.children].sort((x, y) => (y.copy?.queries ?? 0) - (x.copy?.queries ?? 0) || x.name.localeCompare(y.name));
   const how = (x: LineageNode) => [x.defined && "defined", x.copy && (x.copy.joined ? "joined" : "copied")].filter(Boolean).join(" + ")
-    + (x.copy && !x.copy.older ? ` · ${plural(x.copy.queries, "query")}, last ${x.copy.last.slice(0, 10)}` : "") + (x.cycle ? " · ↺ loops back" : "");
+    + (x.copy && !x.copy.older ? ` · ${x.copy.queries.toLocaleString("en-US")} ${x.copy.queries === 1 ? "query" : "queries"}, last ${x.copy.last.slice(0, 10)}` : "") + (x.cycle ? " · ↺ loops back" : "");
   const side = (title: string, p: LineageNode) => {
     const xs = near(p);
     return (
