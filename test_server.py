@@ -1518,7 +1518,7 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
 
 def test_objuse():  # Object activity: counts per type and age, the tabs, server paging, filters, CSV, Home's card
     d = js("/api/objuse", ["available", "days", "periods", "tab", "types", "tabs", "patterns", "new", "rows", "total", "notes", "refs"])
-    assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=31, read_only=5, write_only=1, all=51)  # with the learning warehouse and the external table
+    assert d["available"] and d["tab"] == "unused" and d["days"] == 90 and d["tabs"] == dict(unused=31, read_only=5, write_only=1, all=52)  # with the learning warehouse and the external table
     dead = [(x["name"], x["kind"], x["objects"]) for x in d["places"] if x["unused"]]
     assert ("DW", "database", 15) in dead and ("HR.PEOPLE", "schema", 1) in dead and len(d["places"]) > len(dead)
     lasts = [x["last"] for x in d["places"]]  # every place, used ones too: never first, then most days unused
@@ -1528,7 +1528,7 @@ def test_objuse():  # Object activity: counts per type and age, the tabs, server
     assert d["total"] == 31 and all(r["bucket"] in ("180", "none") for r in d["rows"]) and d["rows"][0]["days_since"] is None  # never used first
     assert d["unused_new"] == sum(r["new"] for r in d["rows"]) and all(r["history"] == 180 for r in d["rows"])
     t = {x["type"]: x["buckets"] for x in d["types"]}
-    assert t["TABLE"]["180"] == 2 and t["DYNAMIC TABLE"]["90"] == 1 and t["PROCEDURE"]["nodata"] == 3
+    assert t["TABLE"]["180"] == 2 and t["DYNAMIC TABLE"]["90"] == 1 and t["PROCEDURE"]["nodata"] == 4  # with the procedure no role owns
     ro = js("/api/objuse?tab=read_only&limit=0")
     assert ro["rows"] == [] and ro["total"] == 5  # limit=0: the counts only
     ro = js("/api/objuse?tab=read_only")["rows"]
@@ -1536,7 +1536,7 @@ def test_objuse():  # Object activity: counts per type and age, the tabs, server
     wo = js("/api/objuse?tab=write_only&days=180")["rows"]
     assert {r["object"] for r in wo} == {"SALES.CLEAN.TBL_ORDER", "SALES.PIPELINE.TBL_CUSTOMER_CHANGES"}
     one = js("/api/objuse?tab=all&limit=2&offset=2&sort=object&dir=1")
-    assert one["total"] == 51 and len(one["rows"]) == 2 and one["offset"] == 2
+    assert one["total"] == 52 and len(one["rows"]) == 2 and one["offset"] == 2
     assert [r["object"] for r in one["rows"]] == sorted(r["object"] for r in js("/api/objuse?tab=all&limit=100&sort=object")["rows"])[2:4]
     sc = js("/api/objuse?tab=all&scope=SALES.PIPELINE&type=TABLE&q=changes")
     assert [r["object"] for r in sc["rows"]] == ["SALES.PIPELINE.TBL_CUSTOMER_CHANGES"] and sc["tabs"]["all"] < 51
@@ -2322,7 +2322,7 @@ def test_risks():  # the risk strip at the top of Access Overview, Role paths, W
     assert t == ["Reads 2 sensitive objects unmasked", t[1], "Disabled, still holds 1 role"] and "1 Critical" in t[1], t
     assert js("/api/access?user=FIN_14")["counts"]["sensitive"] == 2  # the same count as the Access page
     t = ok(js("/api/access?user=SVC_DEPLOY")["risks"])
-    assert t[-1].startswith("Very broad access: reads 21 of the account's 41"), t  # BROAD: 25% and at least 20
+    assert t[-1].startswith("Very broad access: reads 22 of the account's 41"), t  # BROAD: 25% and at least 20
     t = ok(js("/api/access?user=ADMIN_01")["risks"])
     assert t[0] == "Holds 2 admin roles: SECURITYADMIN directly; SYSADMIN via F_SECURITY" and "1 account privilege: MANAGE GRANTS" in t
     assert t[-1].startswith("Secondary roles ALL"), t

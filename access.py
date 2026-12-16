@@ -235,7 +235,7 @@ SCHEMAS = {
                            "PIPE_ORDER_RAW", "DT_CUSTOMER_DAILY", "TBL_CUSTOMER_CHANGES"]},
     "SHARED": {"LOGGING": ["TBL_LOGGING"], "MONITORING": ["SP_LOG_RUN"],
                "GOVERNANCE": ["SP_APPLY_RLS"]},
-    "FINANCE": {"REPORT": ["TBL_REVENUE", "VW_REVENUE_MONTHLY"]},
+    "FINANCE": {"REPORT": ["TBL_REVENUE", "VW_REVENUE_MONTHLY", "STR_MONTH_CLOSE"]},
 }
 # demo of deep nesting: group role -> 8 nested functional roles -> WRITE -> READ, 10 role hops from the user
 CHAIN = ["GRP_EMEA_ALL", "EMEA", "EMEA_DE", "EMEA_DE_FINANCE", "EMEA_DE_FINANCE_CONTROLLING", "FINANCE",
@@ -463,8 +463,9 @@ def fake():
          "CASE WHEN EXISTS (SELECT 1 FROM SHARED.GOVERNANCE.TBL_UNMASK U WHERE U.ROLE_NAME = CURRENT_ROLE()) "
          "THEN VAL ELSE '0.0.0.0' END")]]
     run = dict(RUN_ID="fake", FINISHED_AT="2026-11-02 07:00", SOURCES={}, NOTES={})
-    streams = [dict(STREAM_NAME="SALES.PIPELINE.STR_CUSTOMER", SOURCE_NAME="SALES.CORE.TBL_CUSTOMER",
-                    SOURCE_TYPE="Table")]
+    streams = [dict(STREAM_NAME="SALES.PIPELINE.STR_CUSTOMER", SOURCE_NAME="SALES.CORE.TBL_CUSTOMER", SOURCE_TYPE="Table"),
+               dict(STREAM_NAME="FINANCE.REPORT.STR_MONTH_CLOSE", SOURCE_NAME="FINANCE.REPORT.VW_REVENUE_MONTHLY",
+                    SOURCE_TYPE="View")]
     # one app on the container runtime, one on a warehouse its owner role can't use
     apps = [dict(APP_NAME="SALES.MART.ST_CUSTOMER_LOOKUP", QUERY_WAREHOUSE="WH_SALES_XS", COMPUTE_POOL="SYSTEM_COMPUTE_POOL_CPU",
                  RUNTIME_NAME="SYSTEM$ST_CONTAINER_RUNTIME_PY3_11", MAIN_FILE="streamlit_app.py",
@@ -474,7 +475,9 @@ def fake():
     return dict(run=run, GRANT=grants, USER_ROLE=[dict(USER_NAME=u, ROLE_NAME=r, GRANTED_BY="SECURITYADMIN") for r, u in ur],
                 USER=users, USAGE=usage, TAG=tags, POLICY=policies, STREAM=streams, OBJECT_USE=fake_use(run["FINISHED_AT"]),
                 ACTIVITY=fake_activity(run["FINISHED_AT"]), APP=apps, DEPENDENCY=fake_deps(), LINEAGE=fake_lineage(),
-                COLUMN=fake_columns(), FILES=fake_files(run["FINISHED_AT"]))
+                COLUMN=fake_columns(), FILES=fake_files(run["FINISHED_AT"]),
+                UNOWNED=[dict(GRANTEE_ROLE=None, PRIVILEGE="OWNERSHIP", GRANTED_ON="PROCEDURE", OBJECT_NAME="SALES.CORE.SP_LOAD_OLD",
+                              IS_FUTURE=False, GRANT_OPTION=False, GRANTED_BY=None)])  # its owner role was dropped
 
 
 def fake_columns():
@@ -507,7 +510,8 @@ def fake_lineage():
 
 
 def fake_deps():
-    """OBJECT_DEPENDENCIES of the fake account: views on views on tables, a stream, one table this data lacks."""
+    """OBJECT_DEPENDENCIES of the fake account: views on views on tables, streams on a table and on a view, one table
+    this data lacks."""
     return [dict(OBJECT_NAME=o, OBJECT_TYPE=ot, REFERENCED_NAME=r, REFERENCED_TYPE=rt, DEPENDENCY_TYPE=dt) for o, ot, r, rt, dt in [
         ("SALES.MART.VW_CUSTOMER", "VIEW", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_NAME"),
         ("FINANCE.REPORT.VW_REVENUE_MONTHLY", "VIEW", "FINANCE.REPORT.TBL_REVENUE", "TABLE", "BY_NAME"),
@@ -515,6 +519,7 @@ def fake_deps():
         ("HR.PAYROLL.VW_PAY_YEAR", "VIEW", "HR.PAYROLL.VW_PAY_MONTH", "VIEW", "BY_NAME"),
         ("HR.PAYROLL.VW_PAY_MONTH", "VIEW", "HR.PAYROLL.TBL_PAY_00", "TABLE", "BY_NAME"),
         ("SALES.PIPELINE.STR_CUSTOMER", "STREAM", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_ID"),
+        ("FINANCE.REPORT.STR_MONTH_CLOSE", "STREAM", "FINANCE.REPORT.VW_REVENUE_MONTHLY", "VIEW", "BY_ID"),
         ("SALES.MART.VW_GONE", "VIEW", "SALES.CORE.TBL_CUSTOMER", "TABLE", "BY_NAME"),  # dropped: not in the grants
         # file_links(): the external table on the landing stage, and stage -> pipe -> raw orders
         ("SALES.RAW.EXT_ORDER_FILES", "EXTERNAL TABLE", "SALES.PIPELINE.STG_LANDING", "STAGE", "STAGE_LOCATION"),
@@ -650,7 +655,9 @@ def fake_files(end):
     """Demo of the Files reads (TBL_ACCESS_FILES), ACTIVITY_DAYS long: files land on STG_LANDING every evening at 22:00
     UTC (DIRECTORY), the external table EXT_ORDER_FILES registers them at 23:00 (REGISTRATION), the pipe PIPE_ORDER_RAW
     loads them into TBL_ORDER_RAW at 23:00 (COPY, PIPE). Nothing came 5 days ago (a missed day), the files of 4
-    days ago landed late (01:00), and some loads failed the last 2 days (file_pattern's flags)."""
+    days ago landed late (01:00), and some loads failed the last 2 days (file_pattern's flags). TBL_PAY_00 loads from
+    its own table stage (internal stage) at 05:00, 3 days ago early (the evening before, 23:00), 6 days ago only partly;
+    FIN_01 uploads TBL_REVENUE from a user stage once a week."""
     e, out = day(end), []
     stg, ext, pipe, raw = ("SALES.PIPELINE.STG_LANDING", "SALES.RAW.EXT_ORDER_FILES", "SALES.PIPELINE.PIPE_ORDER_RAW",
                            "SALES.RAW.TBL_ORDER_RAW")
@@ -666,6 +673,15 @@ def fake_files(end):
                 [(stg, "stage", "COPY", "LOAD_FAILED", raw, pipe, 23, bad, 0)] if bad else []):
             out.append(dict(DAY=d, OBJECT_NAME=o, KIND=kind, SOURCE=src, ACTION=act, TARGET_NAME=tgt, VIA=via, FILES=n,
                             BYTES=n * 1_500_000, ROWS_LOADED=rows, LAST_AT=f"{d} {h}:05", HOURS={str(h): n}))
+    pay, rev = "HR.PAYROLL.TBL_PAY_00", "FINANCE.REPORT.TBL_REVENUE"
+    for i in range(1, ACTIVITY_DAYS):  # an internal stage and a user stage: the table is the object (copy_sql)
+        d = (e - timedelta(days=i)).isoformat()
+        h = 23 if i == 3 else 5
+        loads = [(pay, "internal stage", "LOADED", 2)] + [(pay, "internal stage", "PARTIALLY_LOADED", 1)] * (i == 6)
+        loads += [(rev, "user stage", "LOADED", 1)] * (i % 7 == 3)
+        out += [dict(DAY=d, OBJECT_NAME=o, KIND=k, SOURCE="COPY", ACTION=act, TARGET_NAME=o, VIA=None, FILES=n,
+                     BYTES=n * 400_000, ROWS_LOADED=n * 900, LAST_AT=f"{d} {9 if k == 'user stage' else h:02}:10",
+                     HOURS={str(9 if k == "user stage" else h): n}) for o, k, act, n in loads]
     return out
 
 

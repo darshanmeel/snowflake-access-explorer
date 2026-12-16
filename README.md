@@ -123,7 +123,7 @@ Every mode after install ([step 1](#1-install-once-powershell-needs-python-310-a
 | DuckDB SQL copy | `duckdb` (in both requirements files) | after each Snowflake read; also for fake data: `$env:DUCKDB="1"; python run.py --fake` | `.cache\access.duckdb`, see [Query the data with SQL](#query-the-data-with-sql-duckdb) |
 | Memory only, nothing in `.cache/` | | `$env:CACHE_HOURS="0"; python run.py` | |
 | Local copies in another folder | | `python run.py --cache-dir D:\copies` (`CACHE_DIR`) | |
-| Synthetic big account | nothing | `python run.py --fake twin --scale 0.1` | http://localhost:8000 |
+| Synthetic big account (`twin.py`: 6,000 users, 4,000 roles, 400,000 grants, a million activity rows, lineage, files, view chains up to 9 deep; every name made up) | nothing | `python run.py --fake twin --scale 0.1` (scale 1 takes a few minutes and some GB of memory) | http://localhost:8000 |
 | Shared server for a team | key-pair login in `.env` | `$env:HOST="0.0.0.0"; python run.py` | `http://<server>:8000`, [details](#on-a-shared-server-local-web-app-or-streamlit) |
 | Streamlit in Snowflake, snapshot objects | objects setup, `sis/.env` with `INSIDE=1`, `SOURCE=objects`, `ACCESS_SNAPSHOT=<DB>.<SCHEMA>` | `python run_sql.py sql/4_streamlit.sql` | Snowsight > Projects > Streamlit, [details](#streamlit-in-snowflake-sis) |
 | Streamlit in Snowflake, read directly (no objects) | `sis/.env` with `INSIDE=1`, `SOURCE=direct`; owner role holds `IMPORTED PRIVILEGES` on DB `SNOWFLAKE` | `python run_sql.py sql/4_streamlit.sql` | Snowsight > Projects > Streamlit |

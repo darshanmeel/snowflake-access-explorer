@@ -1198,7 +1198,8 @@ def test_duckdb():
         con = duckdb.connect(str(cache.sql_file()), read_only=True)
         s = cache.schema("acct_direct")
         for tb in a.TABLES + a.OPTIONAL:
-            assert con.execute(f'SELECT COUNT(*) FROM "{s}".TBL_ACCESS_{tb}').fetchone()[0] == len(d[tb]), tb
+            want = len(d[tb]) + len(d["UNOWNED"]) * (tb == "GRANT")  # objects no role owns: grant rows without a grantee
+            assert con.execute(f'SELECT COUNT(*) FROM "{s}".TBL_ACCESS_{tb}').fetchone()[0] == want, tb
         assert con.execute(f'SELECT COUNT(*) FROM "{s}".TBL_ACCESS_GRANT WHERE IS_FUTURE').fetchone()[0] == sum(g["IS_FUTURE"] for g in d["GRANT"])
         rid = con.execute(f'SELECT RUN_ID FROM "{s}".TBL_ACCESS_RUN').fetchone()[0]
         assert con.execute(f'SELECT DISTINCT RUN_ID FROM "{s}".TBL_ACCESS_GRANT').fetchall() == [(rid,)]
@@ -2096,15 +2097,15 @@ def test_group_graph():
     holders = {h for r in a.grants("ANALYST_01", True) if r["database"] == "SALES" for h in r["holders"]}
     assert set(next(g for g in a.group_objects(a.grants("ANALYST_01", True), "database")
                     if g["group"] == "SALES")["holders"]) == holders  # every holder, not one per row
-    g = a.graph_input("SVC_DEPLOY", max_objects=40)
-    assert g["level"] == "object" and g["header"] == "40 objects" and g["kinds"] == {a.BUILTIN_NODE: "fold"}
+    g = a.graph_input("SVC_DEPLOY", max_objects=41)
+    assert g["level"] == "object" and g["header"] == "41 objects" and g["kinds"] == {a.BUILTIN_NODE: "fold"}
     g = a.graph_input("SVC_DEPLOY", max_objects=20)  # over the cap: grouped by schema (17 groups, under 20)
-    assert g["header"] == "40 objects, grouped by schema" and g["lanes"][-1][0] == "Schemas"
+    assert g["header"] == "41 objects, grouped by schema" and g["lanes"][-1][0] == "Schemas"
     assert g["kinds"]["SALES.PIPELINE"] == "schema" and "SALES" not in g["kinds"] and "WH_SALES_XS" not in g["kinds"]
     assert (T + "SALES_PIPELINE_OWNER", "SALES.PIPELINE", "own", "OWNERSHIP", 11) in g["edges"]
     assert g["info"]["SALES.PIPELINE"]["count"] == 11 and "count" not in g["info"].get("SALES", {})
     g = a.graph_input("SVC_DEPLOY")  # over a lane's 12, and 17 schema groups: grouped by database
-    assert g["header"] == "40 objects, grouped by database" and g["kinds"]["SALES"] == "database"
+    assert g["header"] == "41 objects, grouped by database" and g["kinds"]["SALES"] == "database"
     assert g["info"]["SALES"]["count"] == 24 and g["info"]["SALES"]["noun"] == "objects"
     d = a.graph_input("SVC_DEPLOY", "SALES")  # a database: its schemas, its own grants as objects
     assert d["level"] == "schema" and "SALES" in d["lanes"][-1][1] and "SALES" not in d["kinds"]
