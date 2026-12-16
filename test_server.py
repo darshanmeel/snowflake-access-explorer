@@ -1974,6 +1974,13 @@ def zip_round(cache):
     (cache.DIR / "elsewhere.zip").replace(many[0])
     cache.clear_parts("k")
     assert cache.unzip_parts(many[1]) == d and {f.name: f.read_bytes() for f in d.iterdir()} == want
+    hand = cache.DIR / "hand.zip"  # zipped by hand (Windows "Send to compressed folder"): the folder has its own entry
+    with zipfile.ZipFile(hand, "w") as zf:
+        zf.writestr("k/", b"")
+        for f in d.iterdir():
+            zf.write(f, f"k/{f.name}")
+    cache.clear_parts("k")
+    assert cache.unzip_parts(hand) == d and {f.name: f.read_bytes() for f in d.iterdir()} == want
     for name, data in (("k/../x.parquet", b""), ("k/run.py", b""), ("k/old.pkl", pickle.dumps(os.system))):
         bad = cache.DIR / "bad.zip"
         with zipfile.ZipFile(bad, "w") as zf:

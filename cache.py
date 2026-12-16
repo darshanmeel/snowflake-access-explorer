@@ -490,7 +490,7 @@ def unzip_parts(path):
             old = next((zf.read(x) for x in zf.namelist() if x.endswith("/old.pkl")), old)
     top = {x.split("/")[0] for x in names}
     if len(top) != 1 or not re.fullmatch(r"\w[\w.-]*", next(iter(top))) or not all(
-            re.fullmatch(re.escape(next(iter(top))) + r"/(\w[\w.-]*\.parquet|parts\.json|old\.pkl)", x) for x in names):
+            re.fullmatch(re.escape(next(iter(top))) + r"/(\w[\w.-]*\.parquet|parts\.json|old\.pkl)?", x) for x in names):  # "<top>/": a folder zipped by hand
         raise ValueError(f"{path.name} is not a parts zip (one folder of .parquet files, parts.json, old.pkl)")
     if old is not None:
         try:
