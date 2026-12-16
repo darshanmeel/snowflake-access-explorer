@@ -9,8 +9,8 @@ flowchart LR
   US["used (TBL_ACCESS_USAGE)<br/>warehouse queries"] --> OA
   AC["acts (TBL_ACCESS_ACTIVITY)<br/>DDL, APP"] --> OA
   OA --> ROWS["row per object:<br/>last read / write, days, bucket, new, use, history"]
-  ROWS --> PG["objuse_page<br/>server.py:3947-3963"]
-  ROWS --> HC["home_cards objuse<br/>server.py:2020-2025"]
+  ROWS --> PG["objuse_page<br/>server.py:3948-3964"]
+  ROWS --> HC["home_cards objuse<br/>server.py:2021-2026"]
 ```
 
 ## Which objects, which history
@@ -37,11 +37,11 @@ flowchart LR
 - Notes: one line each when object use, activity or the usage read is not readable (`access.py:9002-9003`).
 
 ## Page (`objuse`, shared data only)
-- `days=` 30 / 90 / 180 (default 90; anything else answers 400 `bad_param`); `scope=` keeps one database or schema and everything under it (`server.py:3872-3877`).
-- Tabs `unused` (history at least `days`, and no use or last use older than `days`; never used included), `read_only`, `write_only`, `all`; filter `type=` and `q=`; sort by object, type, days, read / write queries, readers, writers (`OBJUSE_TABS`, `OBJUSE_SORT`, `OBJUSE_USE`, `server.py:3857-3903`). Paged by `paged()` (`server.py:3955`).
-- Places (Not used tab): `objuse_places()` sums per DB.SCHEMA (`schema_of`) the objects with activity data, how many were used in the window and the fewest days since a use; unused schema = nothing in it used; unused database = every schema unused; order never used, then most days unused, then name. Objects of unused schemas are left out of the Not used rows unless `each=1`; `rolled` says how many (`server.py:3890-3904`, `server.py:3906-3936`).
-- My access answers "My access reads no ACCESS_HISTORY" (`server.py:3950-3952`); the page is in `SHARED_ONLY` (`server.py:47`).
-- Home card: unused tables (90 days), unused among new ones, types with data, types with no data, read-only and write-only counts (`server.py:2020-2025`).
+- `days=` 30 / 90 / 180 (default 90; anything else answers 400 `bad_param`); `scope=` keeps one database or schema and everything under it (`server.py:3873-3878`).
+- Tabs `unused` (history at least `days`, and no use or last use older than `days`; never used included), `read_only`, `write_only`, `all`; filter `type=` and `q=`; sort by object, type, days, read / write queries, readers, writers (`OBJUSE_TABS`, `OBJUSE_SORT`, `OBJUSE_USE`, `server.py:3858-3904`). Paged by `paged()` (`server.py:3956`).
+- Places (Not used tab): `objuse_places()` sums per DB.SCHEMA (`schema_of`) the objects with activity data, how many were used in the window and the fewest days since a use; unused schema = nothing in it used; unused database = every schema unused; order never used, then most days unused, then name. Objects of unused schemas are left out of the Not used rows unless `each=1`; `rolled` says how many (`server.py:3891-3905`, `server.py:3907-3937`).
+- My access answers "My access reads no ACCESS_HISTORY" (`server.py:3951-3953`); the page is in `SHARED_ONLY` (`server.py:48`).
+- Home card: unused tables (90 days), unused among new ones, types with data, types with no data, read-only and write-only counts (`server.py:2021-2026`).
 
 ## Tests
 - `test_object_activity` (`test_access.py:2737`): buckets, patterns, new, no-data types.

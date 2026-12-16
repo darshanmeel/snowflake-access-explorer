@@ -43,11 +43,11 @@ sequenceDiagram
 
 ## Steps
 
-1. Direct is the default when neither `SOURCE` nor `ACCESS_SNAPSHOT` is set — cache.py:43-56; `DIRECT = SOURCE == "direct"` — server.py:28.
-2. A page request never starts the slow read: `load_shared(ask=True)` raises `409 shared_not_loaded` unless `cache.ready(KEY)` or parts are kept (`cache.parts_read_at`), and `409 shared_loading` while a load runs — server.py:225-246, cache.py:181-187.
-3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4941-4973.
-4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:5016-5025, server.py:136-156 ([load-progress.md](load-progress.md)).
-5. `read_shared()` -> `with_query(a.live(q, ACTIVITY, OBJECT_USE, LINEAGE, AT, FROM, FILES, LINKS), KEY)` from `cache.old(key, KEY)`: the rows, run time, SOURCES (`<step>_from`, `deep_at`) and the deep read's stage links of the read before, so a resumed load asks for the same days and only the days each step lacks (and the head of a widened window) are read — server.py:176-178, cache.py:350-358.
+1. Direct is the default when neither `SOURCE` nor `ACCESS_SNAPSHOT` is set — cache.py:45-58; `DIRECT = SOURCE == "direct"` — server.py:29.
+2. A page request never starts the slow read: `load_shared(ask=True)` raises `409 shared_not_loaded` unless `cache.ready(KEY)` or parts are kept (`cache.parts_read_at`), and `409 shared_loading` while a load runs — server.py:226-247, cache.py:183-189.
+3. `meta()` catches it and sends `error` so the UI shows the load card; the React app posts `reload {what:"load"}` — server.py:4942-4974.
+4. `reload({"what":"load"})` -> `load_shared()` -> `tracked(KEY, "shared", fn)` — server.py:5017-5026, server.py:137-157 ([load-progress.md](load-progress.md)).
+5. `read_shared()` -> `with_query(a.live(q, ACTIVITY, OBJECT_USE, LINEAGE, AT, FROM, FILES, LINKS), KEY)` from `cache.old(key, KEY)`: the rows, run time, SOURCES (`<step>_from`, `deep_at`) and the deep read's stage links of the read before, so a resumed load asks for the same days and only the days each step lacks (and the head of a widened window) are read — server.py:177-179, cache.py:352-360.
 6. Setup: `USE SECONDARY ROLES ALL` (refused inside SiS, ignored), `CURRENT_TIMESTAMP`, `CURRENT_DATABASE` — access.py:1500-1508.
 7. Wave 1: every `SELECT 1 FROM ACCOUNT_USAGE.<view> LIMIT 1` probe at once through `each()`, `DATABASES` included; a lost session or no warehouse (`lost()`: error 606, an ended session) stops the load; a probe that timed out (`slow()`) counts as readable; why a fallback runs goes to the load log; `ACTIVITY=0` probes neither ACCESS_HISTORY nor SESSIONS — access.py:1534-1549, access.py:797-807.
 8. Wave 2: the SQL of every readable view (grants with `DB.ROLE` for database role grantees, user roles, users, usage grouped before the JSON of secondary roles is parsed, tags, policies) sent `WORKERS` (3) at a time — access.py:1551-1625, access.py:1631-1632, access.py:132.
@@ -65,7 +65,7 @@ sequenceDiagram
 18. Object inventory: every object the account lists, an OWNERSHIP row for each the grants lack; objects without an owner role are counted in the load log — access.py:1981-2002 ([object-inventory.md](object-inventory.md)).
 18a. Streamlit apps: `SHOW GRANTS ON STREAMLIT` per app adds the grants the grant read lacks (`app_grants`, note `app_grants`), then `DESCRIBE STREAMLIT` per app fills `APP` (`app_info`, note `apps`) — access.py:1990-2000, access.py:1294-1346.
 19. Returns `run = dict(RUN_ID="direct", FINISHED_AT=now, SOURCES, NOTES)`; says `done in N s` — access.py:2003-2004.
-20. Kept with `cache.get` -> `store()` (memory + file) under the key's own lock; SQL copy in a thread — cache.py:125-144.
+20. Kept with `cache.get` -> `store()` (memory + file) under the key's own lock; SQL copy in a thread — cache.py:127-146.
 21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1477-1480; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:766, test_access.py:1036, test_access.py:586, test_access.py:3070, test_access.py:1090; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:935-953.
 
 ## Example (mock query that answers everything empty; no Snowflake)

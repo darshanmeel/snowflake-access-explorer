@@ -29,19 +29,19 @@ sequenceDiagram
 
 ## Steps
 
-1. Usage text — run.py:1-19.
-2. `import access` loads `.env` (shell wins: `os.environ.setdefault`) — run.py:25, access.py:37-42; `INSIDE` decided at import — access.py:59.
-3. Arguments: `app` in `web|streamlit` (default env `APP` or `web`), `--fake` (`1` or `twin`), `--scale`, `--port`, `--direct` / `--objects` -> `source`, `--export` / `--build` (one of them), `--fresh`, `--cache-dir` — run.py:30-43.
-4. Child env: `--fake` -> `FAKE=1|twin`, `--scale` -> `FAKE_SCALE`, source -> `SOURCE`, `--cache-dir` -> `CACHE_DIR` as an absolute path (the child runs in the repo folder); `--fresh` without `--export` is an error; `--export` runs `python server.py --export [--fresh]` and exits; `--build` sets `BUILD_ONLY=1` — run.py:44-60, cache.py:27-28 ([two-stage-load.md](two-stage-load.md)).
-5. Streamlit: port `--port` or `STREAMLIT_PORT` (8501); `streamlit run app.py --server.address $HOST (127.0.0.1) --server.headless true --browser.gatherUsageStats false` — run.py:61-66 (steps 3-6 are `command()`, run.py:28-70, called from `__main__`, run.py:73-75). Plain `streamlit run app.py`: `[server] address = "127.0.0.1"` — .streamlit/config.toml:4-5.
-6. Web: `WEB_PORT` = `--port` or env (8000); `python server.py` — run.py:67-69; runs in the repo folder, exit code passed on — run.py:75.
-7. `server.py` import: `MODE, SOURCE, WHERE = cache.config()`, `DIRECT`, `KEY`, `DEMO_USER`, `TTL`, `DIST` — server.py:27-36.
-8. `cache.config(env)`: `FAKE=1` -> `('fake','fake','')`; source = `SOURCE` or `objects` if `ACCESS_SNAPSHOT` else `direct`; bad value -> ValueError; objects location from `ACCESS_SNAPSHOT` or `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, must be `DB.SCHEMA` — cache.py:43-56.
-9. Cache settings: `CACHE_HOURS` (24, 0 = memory only) and memory `TTL` 24 h — cache.py:27-32; `DUCKDB` (0 off, 1 also fake) — cache.py:204.
-10. Web server: `uvicorn.run(make_app(), host=HOST (127.0.0.1), port=WEB_PORT (8000))` — server.py:5465-5471.
+1. Usage text — run.py:1-22.
+2. `import access` loads `.env` (shell wins: `os.environ.setdefault`) — run.py:28, access.py:37-42; `INSIDE` decided at import — access.py:59.
+3. Arguments: `app` in `web|streamlit` (default env `APP` or `web`), `--fake` (`1` or `twin`), `--scale`, `--port`, `--direct` / `--objects` -> `source`, `--export` / `--build` / `--unzip F` (one of them), `--fresh`, `--zip`, `--max-mb`, `--cache-dir` — run.py:33-49.
+4. Child env: `--fake` -> `FAKE=1|twin`, `--scale` -> `FAKE_SCALE`, source -> `SOURCE`, `--cache-dir` -> `CACHE_DIR` as an absolute path (the child runs in the repo folder); `--fresh` without `--export` is an error; `--export` runs `python server.py --export [--fresh]` and exits; `--zip` (with `--export` or alone, `--max-mb N`, 25 by default) adds `--zip N` to the server command, `--unzip F` runs `python server.py --unzip <abs F>` and exits ([two-stage-load.md](two-stage-load.md) step 13); `--build` sets `BUILD_ONLY=1` — run.py:50-73, cache.py:29-30 ([two-stage-load.md](two-stage-load.md)).
+5. Streamlit: port `--port` or `STREAMLIT_PORT` (8501); `streamlit run app.py --server.address $HOST (127.0.0.1) --server.headless true --browser.gatherUsageStats false` — run.py:74-79 (steps 3-6 are `command()`, run.py:31-83, called from `__main__`, run.py:86-88). Plain `streamlit run app.py`: `[server] address = "127.0.0.1"` — .streamlit/config.toml:4-5.
+6. Web: `WEB_PORT` = `--port` or env (8000); `python server.py` — run.py:80-82; runs in the repo folder, exit code passed on — run.py:88.
+7. `server.py` import: `MODE, SOURCE, WHERE = cache.config()`, `DIRECT`, `KEY`, `DEMO_USER`, `TTL`, `DIST` — server.py:28-37.
+8. `cache.config(env)`: `FAKE=1` -> `('fake','fake','')`; source = `SOURCE` or `objects` if `ACCESS_SNAPSHOT` else `direct`; bad value -> ValueError; objects location from `ACCESS_SNAPSHOT` or `SNOWFLAKE_DATABASE.SNOWFLAKE_SCHEMA`, must be `DB.SCHEMA` — cache.py:45-58.
+9. Cache settings: `CACHE_HOURS` (24, 0 = memory only) and memory `TTL` 24 h — cache.py:29-34; `DUCKDB` (0 off, 1 also fake) — cache.py:206.
+10. Web server: `uvicorn.run(make_app(), host=HOST (127.0.0.1), port=WEB_PORT (8000))` — server.py:5494-5506.
 11. Streamlit: `app.py` -> `st_react.app()` which imports `server` on the first API call — app.py:22, st_react.py:25.
 12. Role naming read at import: `ROLE_PREFIXES` -> `FUNC`, `TECH` (default `F_`, `T_`) — access.py:79.
-13. Nothing is read from Snowflake at startup: shared data loads on the first page (objects) or on a click (direct) — server.py:225-232.
+13. Nothing is read from Snowflake at startup: shared data loads on the first page (objects) or on a click (direct) — server.py:226-233.
 
 ## Example (FAKE=1)
 
@@ -52,4 +52,4 @@ sequenceDiagram
 | `python run.py --objects --port 9000` | `SOURCE=objects WEB_PORT=9000 python server.py` | http://localhost:9000 |
 
 - With `FAKE=1`: `cache.config()` -> `('fake', 'fake', '')`, `server.KEY` -> `local_fake`, `a.INSIDE` -> `False`, `server.mine_off()` -> `None`.
-- `meta` on fake data: `mode=fake, source=fake, run.run_id=fake, run.finished_at=2026-11-02 07:00, cache_hours=24` (`cache.HOURS` when `cache.local()`, else 0 — server.py:4944, cache.py:69-71; fake data itself is never written to `.cache/`, server.py:196, server.py:228).
+- `meta` on fake data: `mode=fake, source=fake, run.run_id=fake, run.finished_at=2026-11-02 07:00, cache_hours=24` (`cache.HOURS` when `cache.local()`, else 0 — server.py:4945, cache.py:71-73; fake data itself is never written to `.cache/`, server.py:197, server.py:229).

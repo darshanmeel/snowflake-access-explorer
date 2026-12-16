@@ -24,8 +24,8 @@ flowchart TD
 - Stops on quotes, `$` or backslash in `STREAMLIT_APP` / `QUERY_TAG` — run_sql.py:26-28; on unfilled `<placeholders>` — run_sql.py:32-34; on unknown `&NAME` — run_sql.py:37-42; on missing PUT files (hint for `sis/.env`) before any statement — run_sql.py:45-47, run_sql.py:59-62.
 - Session setup: `USE ROLE &DEV_ROLE`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE &WH`, `USE DATABASE &DB` — run_sql.py:65-66.
 - `(expect N)` row-count check — run_sql.py:69, run_sql.py:82.
-- Login of `run_sql.py`: the same `.env` login as the app (`sf.connect()`), so PrivateLink needs only `SNOWFLAKE_HOST` (plain account kept) and private DNS — README.md:208, processes/privatelink-login.md. Streamlit in Snowflake uses its own session: no PrivateLink setup — README.md:209.
-- SnowSQL alternative: `!source sql/<file>` from the repo folder; each file starts with `!source settings.local.sql` — sql/1_setup.sql:5-6, README.md:304. SnowSQL needs `HERE` filled by hand — settings.sql:14-15 — and every name in settings.local.sql, `STREAMLIT_APP` and `QUERY_TAG` included (no template fallback) — settings.sql:2-3.
+- Login of `run_sql.py`: the same `.env` login as the app (`sf.connect()`), so PrivateLink needs only `SNOWFLAKE_HOST` (plain account kept) and private DNS — README.md:212, processes/privatelink-login.md. Streamlit in Snowflake uses its own session: no PrivateLink setup — README.md:213.
+- SnowSQL alternative: `!source sql/<file>` from the repo folder; each file starts with `!source settings.local.sql` — sql/1_setup.sql:5-6, README.md:308. SnowSQL needs `HERE` filled by hand — settings.sql:14-15 — and every name in settings.local.sql, `STREAMLIT_APP` and `QUERY_TAG` included (no template fallback) — settings.sql:2-3.
 
 ## Step 1: sql/1_setup.sql (SOURCE=objects only)
 - Purpose: the 13 snapshot tables and the run log (TBL_ACCESS_ACTIVITY, APP, LINEAGE, COLUMN and DEPENDENCY included) + findings table, snapshot procedure, findings stage/procedure, table functions, app-role read access; safe to rerun — sql/1_setup.sql:1-5.
@@ -42,11 +42,11 @@ flowchart TD
 - `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')`; `AUTO` / `ACCOUNT_USAGE` / `SHOW`; ACCOUNT_USAGE lags ~2 h — sql/2_snapshot.sql:1-12.
 - `P_SOURCE 'DEEP'` = AUTO plus a deep read: `SHOW EXTERNAL TABLES / STAGES IN ACCOUNT` (minutes on a big account) and the per-object Files reads (registration history, `DIRECTORY(@stage)`); other runs keep the last deep read's stage links (SOURCES `deep_at`) — sql/1_setup.sql:276-278. Run it by hand (`CALL ...SP_ACCESS_SNAPSHOT('DEEP')`) or locally with `python run.py --deep`; sql/2_snapshot.sql calls `'AUTO'`.
 - Verify: last run OK, one run in data, counts per table, OBJECT_USE and ACTIVITY (may fail) — sql/2_snapshot_verify.sql:4-44.
-- Freshness: daily task `TSK_ACCESS_SNAPSHOT` (`USING CRON 0 6 * * * UTC`, then `ALTER TASK ... RESUME`) — README.html:748-750; not in any sql/ file (only dropped in sql/3_cleanup.sql:17-18). Or rerun 2_snapshot.sql / **Rebuild snapshot** button — README.md:295.
+- Freshness: daily task `TSK_ACCESS_SNAPSHOT` (`USING CRON 0 6 * * * UTC`, then `ALTER TASK ... RESUME`) — README.html:748-750; not in any sql/ file (only dropped in sql/3_cleanup.sql:17-18). Or rerun 2_snapshot.sql / **Rebuild snapshot** button — README.md:299.
 
 ## Step 3 (numbered 4): sql/4_streamlit.sql
 - Two options: `SOURCE=objects` (run 1 + 2 first) or `SOURCE=direct` (this file only; owner role needs IMPORTED PRIVILEGES) — sql/4_streamlit.sql:2-7.
-- Prereq `sis/.env` (required, git-ignored, template `sis.env.example`): `mkdir sis; copy sis.env.example sis\.env` — README.md:355-364, sql/4_streamlit.sql:9-10, .gitignore:8.
+- Prereq `sis/.env` (required, git-ignored, template `sis.env.example`): `mkdir sis; copy sis.env.example sis\.env` — README.md:359-368, sql/4_streamlit.sql:9-10, .gitignore:8.
 - Stage `STG_ACCESS_APP` — sql/4_streamlit.sql:19-20.
 - PUT `app.py`, `access.py`, `cache.py`, `server.py`, `sf.py`, `st_react.py`, `ui.py` — sql/4_streamlit.sql:22-44.
 - PUT `environment.yml` — sql/4_streamlit.sql:51-52; `.streamlit/config.toml` not uploaded — sql/4_streamlit.sql:47.
@@ -54,7 +54,7 @@ flowchart TD
 - PUT `sis/.env` as the app's `.env` — sql/4_streamlit.sql:64-65.
 - `CREATE OR REPLACE STREAMLIT &DB.&SCHEMA.&STREAMLIT_APP ... MAIN_FILE='app.py' QUERY_WAREHOUSE=&WH`; `STREAMLIT_APP` is a setting, default `ST_ACCESS_EXPLORER` (settings.sql:16-17) — sql/4_streamlit.sql:67-75. Set the same name as `STREAMLIT_APP` in `sis/.env` and `.env` (sis.env.example:16-18, .env.example:33-35).
 - Grants to `APP_ROLE`: USAGE on DB/schema/WH `(may fail)`, USAGE on the Streamlit — sql/4_streamlit.sql:75-86.
-- Safe to rerun; rerun after every `git pull` — sql/4_streamlit.sql:11, README.md:373.
+- Safe to rerun; rerun after every `git pull` — sql/4_streamlit.sql:11, README.md:377.
 - Verify: Streamlit exists (expect 1), stage files, exactly 4 assets, grants on the app — sql/4_streamlit_verify.sql:3-15.
 - Upload list checked against `app.py` imports by `test_sis_upload` — test_access.py:1452-1459, web/ST.md:54-55.
 - Manual check in Snowsight: hint disappears, Home shows data, no CSP errors — web/ST.md:45-50.
@@ -62,9 +62,9 @@ flowchart TD
 ## Roles and grants needed
 | Role | Needs | Evidence |
 |---|---|---|
-| `DEV_ROLE` (owner) | USAGE on DB, schema, WH; CREATE TABLE / PROCEDURE / FUNCTION / STAGE on schema; CREATE STREAMLIT (SiS); CREATE TASK + account EXECUTE TASK (task) | README.md:295, README.html:752 |
+| `DEV_ROLE` (owner) | USAGE on DB, schema, WH; CREATE TABLE / PROCEDURE / FUNCTION / STAGE on schema; CREATE STREAMLIT (SiS); CREATE TASK + account EXECUTE TASK (task) | README.md:299, README.html:752 |
 | `DEV_ROLE`, read whole account | `IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE`, or DB roles `SECURITY_VIEWER` + `GOVERNANCE_VIEWER`, or `MANAGE GRANTS` for SHOW | sql/1_setup.sql:2365-2369 |
-| `DEV_ROLE`, SiS direct | must hold IMPORTED PRIVILEGES itself (USE SECONDARY ROLES refused inside) | README.md:363-364, sql/4_streamlit.sql:5-7 |
+| `DEV_ROLE`, SiS direct | must hold IMPORTED PRIVILEGES itself (USE SECONDARY ROLES refused inside) | README.md:367-368, sql/4_streamlit.sql:5-7 |
 | `APP_ROLE` | USAGE DB/schema/WH; SELECT on 15 `TBL_ACCESS_` tables (`TBL_ACCESS_FINDING` included, sql/1_setup.sql:2348-2349); USAGE on `TF_*`; USAGE on `SP_ACCESS_SNAPSHOT` (rebuild button, sql/1_setup.sql:2361-2362) | sql/1_setup.sql:2293-2362, README.html:752 |
 | `APP_ROLE`, SiS | USAGE on the Streamlit `&STREAMLIT_APP` (default `ST_ACCESS_EXPLORER`) (+ DB/schema/WH) | sql/4_streamlit.sql:75-86 |
 - How these grants are given in practice: see access-requests.md.

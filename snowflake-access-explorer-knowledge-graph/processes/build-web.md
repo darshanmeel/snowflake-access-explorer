@@ -15,7 +15,7 @@ flowchart LR
 
 ## Steps
 - Needs Node 20+; `cd web; npm ci; npm run build; npm run build:st`, then commit — README.md:158.
-- Rule: after any change in `web/src`, rebuild both and commit them; users only run Python — CLAUDE.md:39-40.
+- Rule: after any change in `web/src`, rebuild both and commit them; users only run Python — CLAUDE.md:41-42.
 - Scripts: `dev` = vite, `build` = `vite build`, `build:st` = `vite build --mode st`, `typecheck` = `tsc --noEmit`, `test` = `vitest run` — web/package.json:6-12.
 - Dependencies: @dagrejs/dagre (^3.1.4, MIT graph layout), @xyflow/react, react, react-dom pinned exactly — web/package.json:13-18; licences in THIRD_PARTY_NOTICES.md.
 

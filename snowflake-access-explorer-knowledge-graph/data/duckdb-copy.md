@@ -12,10 +12,10 @@ flowchart LR
 
 ## Layout
 
-- File: `.cache/access.duckdb` (`cache.py:210-211`); git-ignored `.cache/` (`.gitignore:7`).
-- One schema per cache key: `schema(key)` = key with non-word chars -> `_`, lower case (`cache.py:214-216`); key from `cache.name` (`cache.py:59-65`).
-- Tables: the 15 `TBL_ACCESS_` data + run tables (RUN, GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE, FILES), columns from `COLUMNS` (`access.py:86-117`, `cache.py:205`); `TBL_ACCESS_FINDING` is not copied.
-- `COPIES` in main: SCHEMA_NAME, CACHE_KEY, RUN_ID, READ_AT, PREV_RUN_ID (`cache.py:273-274`), one row per schema (delete + insert `cache.py:299-301`).
+- File: `.cache/access.duckdb` (`cache.py:212-213`); git-ignored `.cache/` (`.gitignore:7`).
+- One schema per cache key: `schema(key)` = key with non-word chars -> `_`, lower case (`cache.py:216-218`); key from `cache.name` (`cache.py:61-67`).
+- Tables: the 15 `TBL_ACCESS_` data + run tables (RUN, GRANT, USER_ROLE, USER, USAGE, TAG, POLICY, STREAM, OBJECT_USE, ACTIVITY, APP, DEPENDENCY, COLUMN, LINEAGE, FILES), columns from `COLUMNS` (`access.py:86-117`, `cache.py:207`); `TBL_ACCESS_FINDING` is not copied.
+- `COPIES` in main: SCHEMA_NAME, CACHE_KEY, RUN_ID, READ_AT, PREV_RUN_ID (`cache.py:275-276`), one row per schema (delete + insert `cache.py:301-303`).
 
 ## Type mapping (Snowflake -> DuckDB)
 
@@ -29,24 +29,24 @@ flowchart LR
 | VARIANT (ACTIVITY.HOURS, FILES.HOURS) | JSON |
 | BOOLEAN, DATE | BOOLEAN, DATE |
 
-- Values loaded as text then `TRY_CAST` to the column type (`cache.py:288-298`): bad values become NULL.
+- Values loaded as text then `TRY_CAST` to the column type (`cache.py:290-300`): bad values become NULL.
 
-## Write steps (`cache.py:240-307`)
+## Write steps (`cache.py:242-309`)
 
-1. Skip with a note when duckdb is not installed (`cache.py:245-249`). The whole write holds `SQL_LOCK` and runs as `access.step("DuckDB copy (access.duckdb)")` in the load log: every cache key writes the one file (`cache.py:268`).
-2. Run id: snapshot RUN_ID; for `""`, `direct`, `live`, `fake` -> `<rid or read>-YYYYmmddHHMMSS` per read (`cache.py:254-257`).
-3. `TBL_ACCESS_RUN` row is synthesized: STARTED_AT NULL, STATUS OK, ROW_COUNTS from the dict lists (`cache.py:259-264`).
-4. One transaction (`cache.py:272`, `cache.py:302`); if `COPIES` has another run id for this schema -> drop old `_PREV`, rename current to `_PREV` (`cache.py:276-282`).
-5. Recreate each table and load it in one INSERT, with a line "DuckDB copy: TBL_ACCESS_<t>, N rows": one text list per column (`text()` only for values not text yet: dicts / lists as compact JSON, booleans true / false), RUN_ID repeated as the run id; with pyarrow the lists are registered as an Arrow table `src` and inserted with `TRY_CAST("<col>" AS <type>) FROM src` (one scan, about 5x faster on a million rows), else `TRY_CAST(UNNEST(?::VARCHAR[]) AS <type>)`; no temp file (`cache.py:283-298`, `cache.py:231-237`).
-6. Record in `COPIES`; PREV_RUN_ID = the replaced run (`cache.py:299-301`). Failure -> note in `SQL[key]` (`cache.py:306-307`); nothing to clean up.
+1. Skip with a note when duckdb is not installed (`cache.py:247-251`). The whole write holds `SQL_LOCK` and runs as `access.step("DuckDB copy (access.duckdb)")` in the load log: every cache key writes the one file (`cache.py:270`).
+2. Run id: snapshot RUN_ID; for `""`, `direct`, `live`, `fake` -> `<rid or read>-YYYYmmddHHMMSS` per read (`cache.py:256-259`).
+3. `TBL_ACCESS_RUN` row is synthesized: STARTED_AT NULL, STATUS OK, ROW_COUNTS from the dict lists (`cache.py:261-266`).
+4. One transaction (`cache.py:274`, `cache.py:304`); if `COPIES` has another run id for this schema -> drop old `_PREV`, rename current to `_PREV` (`cache.py:278-284`).
+5. Recreate each table and load it in one INSERT, with a line "DuckDB copy: TBL_ACCESS_<t>, N rows": one text list per column (`text()` only for values not text yet: dicts / lists as compact JSON, booleans true / false), RUN_ID repeated as the run id; with pyarrow the lists are registered as an Arrow table `src` and inserted with `TRY_CAST("<col>" AS <type>) FROM src` (one scan, about 5x faster on a million rows), else `TRY_CAST(UNNEST(?::VARCHAR[]) AS <type>)`; no temp file (`cache.py:285-300`, `cache.py:233-239`).
+6. Record in `COPIES`; PREV_RUN_ID = the replaced run (`cache.py:301-303`). Failure -> note in `SQL[key]` (`cache.py:308-309`); nothing to clean up.
 
 ## When it is written
 
-- `sql_wanted`: never inside Snowflake; fake data only with `DUCKDB=1`; Snowflake reads when a local copy may be kept (`CACHE_HOURS > 0`); there is no off switch (`cache.py:219-224`).
-- Started by `cache.store` in a daemon thread (`COPYING[key]`, `cache.py:152-155`) after a fresh read that has an OK run (a no-run read is never copied, `cache.py:150`); the app never waits for it; `sql_info` says "Being written now" while the thread runs (`cache.py:316-318`).
-- UI info: `sql_info` (`cache.py:310-319`), sent by `server.py:4945,4131`.
-- Example queries (EXCEPT against `_PREV`): `README.md:255-270`.
+- `sql_wanted`: never inside Snowflake; fake data only with `DUCKDB=1`; Snowflake reads when a local copy may be kept (`CACHE_HOURS > 0`); there is no off switch (`cache.py:221-226`).
+- Started by `cache.store` in a daemon thread (`COPYING[key]`, `cache.py:154-157`) after a fresh read that has an OK run (a no-run read is never copied, `cache.py:152`); the app never waits for it; `sql_info` says "Being written now" while the thread runs (`cache.py:318-320`).
+- UI info: `sql_info` (`cache.py:312-321`), sent by `server.py:4946,4131`.
+- Example queries (EXCEPT against `_PREV`): `README.md:259-274`.
 
 ## Unclear
 
-- `COPIES` grows one row per cache key and is never pruned (inferred from `cache.py:299-301`; no delete of other schemas found).
+- `COPIES` grows one row per cache key and is never pruned (inferred from `cache.py:301-303`; no delete of other schemas found).

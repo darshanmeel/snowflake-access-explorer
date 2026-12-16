@@ -16,24 +16,24 @@ Asked about a database or schema, Can they? answers per table and view inside it
 - `OWNERSHIP` on the object, or an admin role whose real links reach it (`admin_objects` of `held_admin`), gives everything (`access.py:6008`, `5060`).
 - A row is `ok` when nothing is missing and the person has USAGE on its database and schema; otherwise `blocked` names the gap (`usage_gaps`, `gap_word`; `access.py:6019-6022`).
 - Rows that cannot come first, then by name; `create` lists the CREATE privileges held on the schema itself, for new objects (`access.py:6023-6024`).
-- Page part (`inside_page`, `server.py:3522-3533`): `show_in=` all | can | cannot, `in_q=` words that must all be in the name, `offset=`, `INSIDE_PAGE` 100 rows (`server.py:3519`); counts `total`, `can`, `cannot`, `blocked`, `matched`.
+- Page part (`inside_page`, `server.py:3523-3534`): `show_in=` all | can | cannot, `in_q=` words that must all be in the name, `offset=`, `INSIDE_PAGE` 100 rows (`server.py:3520`); counts `total`, `can`, `cannot`, `blocked`, `matched`.
 - Example (fake data, `test_check_inside`, `test_server.py:475-486`): HR_01 on `SALES` -> every object cannot; ENGINEER_01 on `SALES.CORE` with `inside=dml` -> some can, and `CREATE TABLE` in `create`; `inside=ddl` needs ownership.
 
 ## The narrowest grant (`narrowest`, `access.py:6249-6261`)
 - Candidates: roles the person already reaches (`best_paths`) that hold USAGE on the object's schema, else its database (`usage_reach` of the last container), and may be suggested (`suggestable`).
 - Pick: the role with the fewest grant rows (`role_rows`), then by name, so nothing else comes with the new grant; its holders get it too (`holders`).
 - Returns the role, the holder count, the privilege and the GRANT text (`with_sql`); text only, never run. None when the object has no container or no role fits.
-- Asked only on the Ways in tab (`near=1`), not for My access and not for OWNERSHIP; the ways to own it come apart in `nearest_own` (`server.py:3475-3479`).
+- Asked only on the Ways in tab (`near=1`), not for My access and not for OWNERSHIP; the ways to own it come apart in `nearest_own` (`server.py:3476-3480`).
 - Example (`test_check_narrow`, `test_server.py:438-443`): ANALYST_01 on the Streamlit app `SALES.MART.ST_CUSTOMER_LOOKUP` -> No, ask USAGE; narrowest role `<TECH>SALES_MART_READ`, text `GRANT USAGE ON STREAMLIT ...`.
 
 ## Which privileges can be asked (`ask_privs`, `access.py:5136-5139`)
-- Choices: `valid_privs(kind)` first (from the data and the standard ones), then every other privilege Snowflake documents for the type (`SNOWFLAKE_PRIVS`, `access.py:5111-5133`; a schema also every `CREATE <type>` of `CREATES`, `access.py:5101-5110`), sorted. One nobody holds answers No. Only Can they? uses it (`server.py:3401`); the matrix, Has / lacks and the rules keep `valid_privs`.
+- Choices: `valid_privs(kind)` first (from the data and the standard ones), then every other privilege Snowflake documents for the type (`SNOWFLAKE_PRIVS`, `access.py:5111-5133`; a schema also every `CREATE <type>` of `CREATES`, `access.py:5101-5110`), sorted. One nobody holds answers No. Only Can they? uses it (`server.py:3402`); the matrix, Has / lacks and the rules keep `valid_privs`.
 - Example (`test_check`, `test_server.py:492-494`): `HR.PEOPLE.TBL_EMPLOYEE` offers `REBUILD`, `EVOLVE SCHEMA`, `APPLYBUDGET`.
-- Not applicable: `priv_types()` = {privilege: object types it exists on} (documented, standard, in the data; OWNERSHIP left out; `access.py:5142-5154`); `check_page` lists `not_applicable` and answers one with verdict `na`, naming its types and, for read/write on a container, the Inside tab (`server.py:3331-3333`, `server.py:3355-3364`).
-- What kind of access: `access_words(kind, held)` (`access.py:7768-8562`), who may pass it on: `can_share` (WITH GRANT OPTION on a role the subject reaches, `access.py:8565-8572`), for an app `app_rights` (`access.py:8575-8601`) and the sensitive objects it shows the person (`server.py:3338-3346`).
+- Not applicable: `priv_types()` = {privilege: object types it exists on} (documented, standard, in the data; OWNERSHIP left out; `access.py:5142-5154`); `check_page` lists `not_applicable` and answers one with verdict `na`, naming its types and, for read/write on a container, the Inside tab (`server.py:3332-3334`, `server.py:3356-3365`).
+- What kind of access: `access_words(kind, held)` (`access.py:7768-8562`), who may pass it on: `can_share` (WITH GRANT OPTION on a role the subject reaches, `access.py:8565-8572`), for an app `app_rights` (`access.py:8575-8601`) and the sensitive objects it shows the person (`server.py:3339-3347`).
 
-## USAGE on a table (`container_usage`, `server.py:3367-3389`)
-- An object in a database and schema with no USAGE privilege of its own offers USAGE too (`check_page`, `server.py:3326-3352`). Asked, the object stays and the answer is USAGE on its database and schema: yes when every container is held, else "No USAGE on ..." with the missing ones.
+## USAGE on a table (`container_usage`, `server.py:3368-3390`)
+- An object in a database and schema with no USAGE privilege of its own offers USAGE too (`check_page`, `server.py:3327-3353`). Asked, the object stays and the answer is USAGE on its database and schema: yes when every container is held, else "No USAGE on ..." with the missing ones.
 - Paths, ownership and admin ways come from `a.can` and `a.admin_can` per container; the graph leads to the containers and keeps `focus=`. No cuts, ways in, held row, rows and columns.
 - Example (`test_check`, `test_server.py:495-500`): `HR.PEOPLE.TBL_EMPLOYEE`, `priv=USAGE` for ENGINEER_01 and ANALYST_01: every path ends at `HR` or `HR.PEOPLE`; a Yes has a path, an ownership or an admin way.
 
@@ -50,4 +50,4 @@ Asked about a database or schema, Can they? answers per table and view inside it
 ## Access kinds (`access_kind`, `act_kind`, `kinds_of`, `access.py:2975-2991`)
 - Four kinds, any combination (`kinds=read,dml`; none = all): read; dml (changes rows); ddl (owns, creates or alters: OWNERSHIP and manage privileges); execute (runs a function, procedure or task).
 - A grant's kind comes from its privilege class (`priv_cat`); USAGE on a container or warehouse and a held role have no kind and drop out when a filter is set. An Activity row's kind: a CALL is execute, else READ / WRITE / DDL (`act_kind`, used in `activity`, `access.py:7127`).
-- Pages: Access, An object, Activity and Can they? (`server.py:1670`, `server.py:3202`, `server.py:3793`); chips `KindChips` (`web/src/components/kit.tsx:80-104`); checked by `test_server.py:150`.
+- Pages: Access, An object, Activity and Can they? (`server.py:1671`, `server.py:3203`, `server.py:3794`); chips `KindChips` (`web/src/components/kit.tsx:80-104`); checked by `test_server.py:150`.

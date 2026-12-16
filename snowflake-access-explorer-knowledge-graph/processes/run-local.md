@@ -19,16 +19,16 @@ flowchart TD
 ```
 
 ## run.py
-- Usage text: run.py:1-19.
-- Imports `access` first so `.env` values (WEB_PORT, ...) apply — run.py:25.
-- Args: `app` = `web|streamlit`, default `APP` env or `web` — run.py:31; `--fake [1|twin]` — run.py:32; `--scale` — run.py:33; `--port` — run.py:34; `--direct` / `--objects` set `SOURCE` — run.py:35-36; `--deep` sets `DEEP=1` (a deep read: also `SHOW EXTERNAL TABLES / STAGES IN ACCOUNT` and the per-object file reads, minutes on a big account; later reads keep its links and rows) — run.py:37, run.py:51-52; `--export` / `--build` (mutually exclusive) and `--fresh` — run.py:38-41; `--cache-dir` — run.py:42.
-- `--fake` sets `FAKE` (`1`, or `twin`: the synthetic twin of a big account, `twin.py`) and `--scale` sets `FAKE_SCALE` — run.py:45-48, run.py:5; source flag sets `SOURCE` — run.py:49-50.
-- `--cache-dir D` sets `CACHE_DIR` to the absolute path of D (taken from where run.py was started; the app runs in its own folder): its files are used, missing ones written there — run.py:53-54, cache.py:27-28; one shared copy (`shared_data`) and one My access copy per `CACHE_DIR`, so another account or role gets its own folder — server.py:29-30; `test_parts` checks the path is absolute — test_server.py:1940.
-- Stages ([flows/two-stage-load.md](../flows/two-stage-load.md)): `--export [--fresh]` runs `python server.py --export [--fresh]` (Snowflake -> `.cache/reads/<key>/` parts, nothing built, exit 0 when every part is ok, else 1: run it again to resume); `--fresh` alone is an error; `--build` sets `BUILD_ONLY=1`, so the server builds from the parts and never reads Snowflake — run.py:55-60, server.py:5439-5468, README.md:169-173.
-- All of it is `command(argv, env)` -> `(cmd, env)`, so tests can check the command without starting it — run.py:28-70; `__main__` runs it — run.py:73-75; `test_run_address` — test_server.py:1727.
-- Streamlit: `streamlit run app.py`, port `--port` or `STREAMLIT_PORT` (8501), `--server.address` = `HOST` (default 127.0.0.1, so Streamlit no longer listens on every address and `mine_off()` sees the same `HOST`), headless, usage stats off — run.py:61-66; a plain `streamlit run app.py` also binds 127.0.0.1 via `.streamlit/config.toml:4-5`.
-- Web: sets `WEB_PORT` (8000) and runs `server.py` — run.py:67-69; server listens on `HOST` (default 127.0.0.1) — server.py:5471.
-- Child runs in the repo folder; exit code passed through — run.py:75.
+- Usage text: run.py:1-22.
+- Imports `access` first so `.env` values (WEB_PORT, ...) apply — run.py:28.
+- Args: `app` = `web|streamlit`, default `APP` env or `web` — run.py:34; `--fake [1|twin]` — run.py:35; `--scale` — run.py:36; `--port` — run.py:37; `--direct` / `--objects` set `SOURCE` — run.py:38-39; `--deep` sets `DEEP=1` (a deep read: also `SHOW EXTERNAL TABLES / STAGES IN ACCOUNT` and the per-object file reads, minutes on a big account; later reads keep its links and rows) — run.py:40, run.py:57-58; `--export` / `--build` (mutually exclusive) and `--fresh` — run.py:41-47; `--cache-dir` — run.py:48.
+- `--fake` sets `FAKE` (`1`, or `twin`: the synthetic twin of a big account, `twin.py`) and `--scale` sets `FAKE_SCALE` — run.py:51-54, run.py:5; source flag sets `SOURCE` — run.py:55-56.
+- `--cache-dir D` sets `CACHE_DIR` to the absolute path of D (taken from where run.py was started; the app runs in its own folder): its files are used, missing ones written there — run.py:59-60, cache.py:29-30; one shared copy (`shared_data`) and one My access copy per `CACHE_DIR`, so another account or role gets its own folder — server.py:30-31; `test_parts` checks the path is absolute — test_server.py:1945.
+- Stages ([flows/two-stage-load.md](../flows/two-stage-load.md)): `--export [--fresh]` runs `python server.py --export [--fresh]` (Snowflake -> `.cache/reads/<key>/` parts, nothing built, exit 0 when every part is ok, else 1: run it again to resume); `--fresh` alone is an error; `--build` sets `BUILD_ONLY=1`, so the server builds from the parts and never reads Snowflake — run.py:61-73, server.py:5440-5503, README.md:169-173.
+- All of it is `command(argv, env)` -> `(cmd, env)`, so tests can check the command without starting it — run.py:31-83; `__main__` runs it — run.py:86-88; `test_run_address` — test_server.py:1727.
+- Streamlit: `streamlit run app.py`, port `--port` or `STREAMLIT_PORT` (8501), `--server.address` = `HOST` (default 127.0.0.1, so Streamlit no longer listens on every address and `mine_off()` sees the same `HOST`), headless, usage stats off — run.py:74-79; a plain `streamlit run app.py` also binds 127.0.0.1 via `.streamlit/config.toml:4-5`.
+- Web: sets `WEB_PORT` (8000) and runs `server.py` — run.py:80-82; server listens on `HOST` (default 127.0.0.1) — server.py:5506.
+- Child runs in the repo folder; exit code passed through — run.py:88.
 
 ## Modes (README "Run each mode")
 | Mode | Command | Open | Evidence |
@@ -41,28 +41,28 @@ flowchart TD
 | Objects, Streamlit | `python run.py streamlit --objects` | :8501 | README.md:119 |
 | Side by side | two terminals | :8000 + :8501 | README.md:120 |
 | Other port | `python run.py --port 9000` | :9000 | README.md:121 |
-| Deep read (external tables and stages) | `python run.py --deep` | :8000 | run.py:9-10, README.md:435 |
+| Deep read (external tables and stages) | `python run.py --deep` | :8000 | run.py:9-10, README.md:439 |
 | DuckDB copy also for fake data | `DUCKDB=1` (always on for Snowflake reads; duckdb is in both requirements files) | `.cache/access.duckdb` | README.md:122 |
 | Stage 1 only / stage 2 only | `python run.py --export [--fresh]` / `python run.py --build` | parts in `.cache/reads/` | README.md:171-172 |
 | Memory only | `CACHE_HOURS=0` | | README.md:123 |
-| Shared server | `HOST=0.0.0.0` + key pair (behind PrivateLink: `SNOWFLAKE_HOST` + private DNS, README.md:336) | `http://<server>:8000` | README.md:126 |
+| Shared server | `HOST=0.0.0.0` + key pair (behind PrivateLink: `SNOWFLAKE_HOST` + private DNS, README.md:340) | `http://<server>:8000` | README.md:126 |
 
 ## Source selection
-- `cache.config()`: `SOURCE` or `objects` when `ACCESS_SNAPSHOT` set, else `direct` — cache.py:43-48; anything else is an error — cache.py:50; objects without a location errors — cache.py:55.
+- `cache.config()`: `SOURCE` or `objects` when `ACCESS_SNAPSHOT` set, else `direct` — cache.py:45-50; anything else is an error — cache.py:52; objects without a location errors — cache.py:57.
 - Direct vs objects comparison — README.md:134-139.
 - `FAKE=1` forces not-inside — access.py:48; `INSIDE=0|1` explicit — access.py:50-51.
 
 ## Data freshness
-- Kept in memory and in `.cache/` (or `CACHE_DIR`) until a refresh or rebuild reads again; previous run kept as `<name>.prev.pkl` for What changed — cache.py:4-5; `CACHE_HOURS=0` = memory only (`local()`) — cache.py:29, cache.py:69-71; `TTL = 24 * 3600` is now only the My access session cookie — cache.py:30, server.py:35. Possible issue (not verified): README.md:141, README.md:148 and CLAUDE.md:10-13, CLAUDE.md:88 still describe a 24 h lifetime of the copy.
+- Kept in memory and in `.cache/` (or `CACHE_DIR`) until a refresh or rebuild reads again; previous run kept as `<name>.prev.pkl` for What changed — cache.py:4-5; `CACHE_HOURS=0` = memory only (`local()`) — cache.py:31, cache.py:71-73; `TTL = 24 * 3600` is now only the My access session cookie — cache.py:32, server.py:36. Possible issue (not verified): README.md:141, README.md:148 and CLAUDE.md:10-13, CLAUDE.md:90 still describe a 24 h lifetime of the copy.
 - Direct mode reads on "Load shared data"; `SHOW_THREADS` (16) when ACCOUNT_USAGE is not readable — README.md:141-144.
 - Every Snowflake read is kept as a part, so a stopped load resumes; Rebuild snapshot / Read Snowflake again read every part again in the background while the pages keep the data they have ([flows/background-refresh.md](../flows/background-refresh.md)).
 
 ## Gates on a local run
-- My access off on non-loopback `HOST` or an `ALLOWED_HOSTS` entry other than loopback, key-pair login, or inside Snowflake; `MY_ACCESS=1|0` decides — server.py:276-294.
-- Local API answers only its host names (`allowed_hosts()`) — server.py:5231-5235, README.md:284.
-- Login: browser SSO or key pair from `.env` via `sf.connect()`; over PrivateLink the account stays `<org>-<account>` and `SNOWFLAKE_HOST` (the private host, passed as `host=`) plus private DNS are added — sf.py:28-29, README.md:194-209, processes/privatelink-login.md.
-- `CSV=0` in `.env` (or `sis/.env`): every CSV button hidden, CSV downloads 403 `csv_off` — server.py:5217-5226, README.md:232.
-- First run without `.env`: error telling you to copy `.env.example` — sf.py:23-25, README.md:281.
+- My access off on non-loopback `HOST` or an `ALLOWED_HOSTS` entry other than loopback, key-pair login, or inside Snowflake; `MY_ACCESS=1|0` decides — server.py:277-295.
+- Local API answers only its host names (`allowed_hosts()`) — server.py:5232-5236, README.md:288.
+- Login: browser SSO or key pair from `.env` via `sf.connect()`; over PrivateLink the account stays `<org>-<account>` and `SNOWFLAKE_HOST` (the private host, passed as `host=`) plus private DNS are added — sf.py:28-29, README.md:198-213, processes/privatelink-login.md.
+- `CSV=0` in `.env` (or `sis/.env`): every CSV button hidden, CSV downloads 403 `csv_off` — server.py:5218-5227, README.md:236.
+- First run without `.env`: error telling you to copy `.env.example` — sf.py:23-25, README.md:285.
 
 ## Dev mode (inferred)
 - `npm run dev` serves the page from Vite and proxies `/api` to `server.py` on `ACCESS_API_PORT` (default 8000) — web/vite.config.ts:41-42, web/package.json:7. Not described in README (inferred: developer-only).

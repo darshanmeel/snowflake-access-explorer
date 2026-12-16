@@ -5,57 +5,57 @@ Data is read once and kept: `cache.get` (memory 24 h + `.cache/*.pkl` for `CACHE
 
 ```mermaid
 flowchart TD
-  LS["server.load_shared<br/>server.py:225-246"] --> G["cache.get(KEY, read_shared)<br/>cache.py:125-144"]
+  LS["server.load_shared<br/>server.py:226-247"] --> G["cache.get(KEY, read_shared)<br/>cache.py:127-146"]
   G -->|"MEM < 24 h"| M[memory]
   G -->|".pkl < CACHE_HOURS"| P[".cache/&lt;key&gt;.pkl"]
-  G -->|"else, under lock(key)"| R["fn() = read_shared: fake / live(old) / snapshot<br/>server.py:167-180"]
-  R --> PT[".cache/reads/&lt;key&gt;/ parts<br/>cache.parted, cache.py:448-592"]
-  R --> ST["store(): memory, .pkl, SQL copy thread<br/>cache.py:147-164"]
-  ST --> KP["keep_prev(): old file -> .prev.pkl<br/>cache.py:90-99"]
-  LS --> B["built(d): a.build + rule checks, ro, breaks, sens<br/>server.py:206-221"]
+  G -->|"else, under lock(key)"| R["fn() = read_shared: fake / live(old) / snapshot<br/>server.py:168-181"]
+  R --> PT[".cache/reads/&lt;key&gt;/ parts<br/>cache.parted, cache.py:530-674"]
+  R --> ST["store(): memory, .pkl, SQL copy thread<br/>cache.py:149-166"]
+  ST --> KP["keep_prev(): old file -> .prev.pkl<br/>cache.py:92-101"]
+  LS --> B["built(d): a.build + rule checks, ro, breaks, sens<br/>server.py:207-222"]
   B --> KB["built{} up to KEEP_BUILT=3<br/>access.py:2613-2737"]
-  B --> KR[".cache/&lt;key&gt;.rules.pkl<br/>server.kept_rules, server.py:363-382"]
+  B --> KR[".cache/&lt;key&gt;.rules.pkl<br/>server.kept_rules, server.py:364-383"]
 ```
 
-## Cache key (`cache.name`, `cache.py:59-65`)
-- `SNOWFLAKE_ACCOUNT` (or `local`) + what (source / `mine`) + snapshot location + user + role, + `_noactivity` under `ACTIVITY=0` (`cache.py:65`); another location, user, role or ACTIVITY setting never shares a copy.
-- Shared key: `KEY` = `shared_data` on Snowflake (one copy per `CACHE_DIR`), `cache.name(SOURCE, where=WHERE)` in fake mode (`server.py:29-30`); My access: `my_data` (`server.py:305`).
-- `config()` picks mode/source/where: `FAKE=1`, `SOURCE=direct|objects`, `ACCESS_SNAPSHOT` (`cache.py:43-56`).
+## Cache key (`cache.name`, `cache.py:61-67`)
+- `SNOWFLAKE_ACCOUNT` (or `local`) + what (source / `mine`) + snapshot location + user + role, + `_noactivity` under `ACTIVITY=0` (`cache.py:67`); another location, user, role or ACTIVITY setting never shares a copy.
+- Shared key: `KEY` = `shared_data` on Snowflake (one copy per `CACHE_DIR`), `cache.name(SOURCE, where=WHERE)` in fake mode (`server.py:30-31`); My access: `my_data` (`server.py:306`).
+- `config()` picks mode/source/where: `FAKE=1`, `SOURCE=direct|objects`, `ACCESS_SNAPSHOT` (`cache.py:45-58`).
 
 ## Lifetimes
-- `HOURS = CACHE_HOURS` (default 24) for the file; `TTL = 24*3600` for memory (`cache.py:29-30`).
-- `local()`: file only when `CACHE_HOURS > 0` and not inside Snowflake (`cache.py:69-71`).
-- `get()`: memory checked first without a lock, so a page whose data is in memory never waits (`cache.py:127-129`); then under the key's own `RLock` (`lock(key)`: `LOCKS` guarded by `LOCK`, `cache.py:32-40`) memory again, file, else `store(key, fn())` (`cache.py:130-144`). A read of one key never waits on another (shared and My access load side by side).
-- `store()`: memory, `.pkl` and the SQL copy; a read with no OK run (`run_of` RUN_ID None) stays in memory only, so an empty read never replaces a snapshot on disk (`cache.py:147-164`, [business_rule:no_run_empty](rules.md)).
-- `ready()`: answers without reading the source (`cache.py:181-187`); used to require a click before a direct read and to answer pages without a progress entry (`server.py:231-234`).
-- `drop()`: under the key's lock, out of memory (the copy kept in `OLD`, so `last()` still finds it where there is no file, inside Snowflake), file set aside as `.old.pkl` (`cache.py:190-200`); the lock stops a read still running from storing its older data after the drop; called on refresh and fresh My access loads.
+- `HOURS = CACHE_HOURS` (default 24) for the file; `TTL = 24*3600` for memory (`cache.py:31-32`).
+- `local()`: file only when `CACHE_HOURS > 0` and not inside Snowflake (`cache.py:71-73`).
+- `get()`: memory checked first without a lock, so a page whose data is in memory never waits (`cache.py:129-131`); then under the key's own `RLock` (`lock(key)`: `LOCKS` guarded by `LOCK`, `cache.py:34-42`) memory again, file, else `store(key, fn())` (`cache.py:132-146`). A read of one key never waits on another (shared and My access load side by side).
+- `store()`: memory, `.pkl` and the SQL copy; a read with no OK run (`run_of` RUN_ID None) stays in memory only, so an empty read never replaces a snapshot on disk (`cache.py:149-166`, [business_rule:no_run_empty](rules.md)).
+- `ready()`: answers without reading the source (`cache.py:183-189`); used to require a click before a direct read and to answer pages without a progress entry (`server.py:232-235`).
+- `drop()`: under the key's lock, out of memory (the copy kept in `OLD`, so `last()` still finds it where there is no file, inside Snowflake), file set aside as `.old.pkl` (`cache.py:192-202`); the lock stops a read still running from storing its older data after the drop; called on refresh and fresh My access loads.
 
 ## Parts (stage 1)
-- Every Snowflake read is kept as `.cache/reads/<key>/<label>-<hash>.parquet`, listed in `parts.json`; the next load reads only the missing or timed-out parts; parts have no age and are read again only on a manual refresh (`clear_parts`, `swap`), a fresh My access load or `run.py --export --fresh` (`cache.py:321-592`; [flows/two-stage-load.md](../flows/two-stage-load.md), [business_rule:read_parts](rules.md)).
-- Engine: `engine()` picks `pyarrow` (with `pyarrow.parquet`), else `duckdb`, else none: then no parts are kept and the next load reads everything (`cache.py:372-380`, `cache.py:486-490`). `write_part()` writes `<name>.parquet.tmp` and renames it when complete; the DuckDB path types each column (`duck_type`, a column of mixed Python types is not kept) (`cache.py:383-425`). DuckDB names ignore case, so a column differing from an earlier one only in case (SHOW's `name` next to ACCOUNT_USAGE's `NAME`) is written as `<name>#dup<n>` and `read_part()` drops the tag, keeping both keys (`DUP`, `cache.py:399`, `410-416`, `434`; [business_rule:part_dup_columns](reads.md)).
-- `parted(query, key)` (`cache.py:448-592`): `take(name)` answers from a kept part (a `failed` part only when asked for its timed-out statements); `put(name, results)` keeps rows and per-statement errors (`timeout` or `error`), status `failed` when any statement timed out, never after a lost session (`cache.py:456-515`); `save()` rewrites `parts.json` through a temp file (`cache.py:477-480`); `prune()` drops the parts a whole load did not ask for (an older run's tables, older activity days) (`cache.py:517-525`); a wave reads again only its timed-out statements (`cache.py:574-581`); `q.fresh` is always asked and kept (the last OK run) (`cache.py:589-590`).
-- A refresh reads under `KEY + ".new"` and `swap()`s it in once built, so the pages keep the old data until then (`server.py:5063-5088`, `cache.py:167-178`; [flows/background-refresh.md](../flows/background-refresh.md)).
+- Every Snowflake read is kept as `.cache/reads/<key>/<label>-<hash>.parquet`, listed in `parts.json`; the next load reads only the missing or timed-out parts; parts have no age and are read again only on a manual refresh (`clear_parts`, `swap`), a fresh My access load or `run.py --export --fresh` (`cache.py:323-674`; [flows/two-stage-load.md](../flows/two-stage-load.md), [business_rule:read_parts](rules.md)).
+- Engine: `engine()` picks `pyarrow` (with `pyarrow.parquet`), else `duckdb`, else none: then no parts are kept and the next load reads everything (`cache.py:374-382`, `cache.py:568-572`). `write_part()` writes `<name>.parquet.tmp` and renames it when complete; the DuckDB path types each column (`duck_type`, a column of mixed Python types is not kept) (`cache.py:385-427`). DuckDB names ignore case, so a column differing from an earlier one only in case (SHOW's `name` next to ACCOUNT_USAGE's `NAME`) is written as `<name>#dup<n>` and `read_part()` drops the tag, keeping both keys (`DUP`, `cache.py:401`, `410-416`, `434`; [business_rule:part_dup_columns](reads.md)).
+- `parted(query, key)` (`cache.py:530-674`): `take(name)` answers from a kept part (a `failed` part only when asked for its timed-out statements); `put(name, results)` keeps rows and per-statement errors (`timeout` or `error`), status `failed` when any statement timed out, never after a lost session (`cache.py:538-597`); `save()` rewrites `parts.json` through a temp file (`cache.py:559-562`); `prune()` drops the parts a whole load did not ask for (an older run's tables, older activity days) (`cache.py:599-607`); a wave reads again only its timed-out statements (`cache.py:656-663`); `q.fresh` is always asked and kept (the last OK run) (`cache.py:671-672`).
+- A refresh reads under `KEY + ".new"` and `swap()`s it in once built, so the pages keep the old data until then (`server.py:5064-5089`, `cache.py:169-180`; [flows/background-refresh.md](../flows/background-refresh.md)).
 
 ## Reads that reuse what is held
-- `last(key)`: newest data kept (memory, `OLD`, `.pkl`, `.old.pkl`, `.prev.pkl`) — `cache.py:111-122`.
-- Objects mode: `snapshot(q, WHERE, old=cache.last(KEY))` asks the last OK run on every load (`query.fresh`: always asked, never answered from a part; the answer is kept for `--build`, `cache.py:538-547`, `cache.py:589-590`) and returns `old` after that one `TBL_ACCESS_RUN` query when it is the run held (`access.py:714-737`, [business_rule:snapshot_same_run](rules.md)); a refresh with no new run reads no table again (test_server.test_same_run, test_newer_run, `test_server.py:868-931`).
-- Direct mode: `live(q, old ACTIVITY, OBJECT_USE, LINEAGE, AT, FROM, FILES, LINKS)` from `cache.old(key, KEY)` (`FROM` = the run's SOURCES with each step's `<step>_from`; `LINKS` = the deep read's STAGE_LOCATION rows, `cache.py:350-358`) reads only the days / weeks they lack, plus the head of a widened window; `old` is kept with the parts so a resumed load asks for the same days (`server.py:176-178`, `cache.py:350-368`).
+- `last(key)`: newest data kept (memory, `OLD`, `.pkl`, `.old.pkl`, `.prev.pkl`) — `cache.py:113-124`.
+- Objects mode: `snapshot(q, WHERE, old=cache.last(KEY))` asks the last OK run on every load (`query.fresh`: always asked, never answered from a part; the answer is kept for `--build`, `cache.py:620-629`, `cache.py:671-672`) and returns `old` after that one `TBL_ACCESS_RUN` query when it is the run held (`access.py:714-737`, [business_rule:snapshot_same_run](rules.md)); a refresh with no new run reads no table again (test_server.test_same_run, test_newer_run, `test_server.py:868-931`).
+- Direct mode: `live(q, old ACTIVITY, OBJECT_USE, LINEAGE, AT, FROM, FILES, LINKS)` from `cache.old(key, KEY)` (`FROM` = the run's SOURCES with each step's `<step>_from`; `LINKS` = the deep read's STAGE_LOCATION rows, `cache.py:352-360`) reads only the days / weeks they lack, plus the head of a widened window; `old` is kept with the parts so a resumed load asks for the same days (`server.py:177-179`, `cache.py:352-370`).
 
 ## Previous snapshot (`.prev.pkl`)
-- `keep_prev(f, new)`: the replaced file (or `.old.pkl`) becomes `<key>.prev.pkl` unless it is the same run (`run_of`: RUN_ID, FINISHED_AT) (`cache.py:85-99`).
-- `prev(key)`: returns it with its mtime, or None (`cache.py:102-108`); used by What changed (`server.py:3995`).
+- `keep_prev(f, new)`: the replaced file (or `.old.pkl`) becomes `<key>.prev.pkl` unless it is the same run (`run_of`: RUN_ID, FINISHED_AT) (`cache.py:87-101`).
+- `prev(key)`: returns it with its mtime, or None (`cache.py:104-110`); used by What changed (`server.py:3996`).
 
 ## Built data sets (`access.py`)
 - `memo`: results per data set, cleared by `build()`; `cached(name, fn)` (`access.py:2592`, `access.py:2878-2882`).
 - `build(d, key, builtin)`: same `(key, builtin)` as loaded -> no work; the loaded one is saved to `built`, at most `KEEP_BUILT` (3) kept (oldest dropped); a key in `built` is restored instead of rebuilt (`access.py:2595-2626`).
-- Shared build key: `("shared", RUN_ID, FINISHED_AT, _read)` (`_read`: when it was read, so a re-read of the same run gets a new key and rule check; `shared_key`, `server.py:185-187`, `_read` set at `server.py:181`, used at `server.py:337`); My access gets a random key per load (`server.py:321-323`).
+- Shared build key: `("shared", RUN_ID, FINISHED_AT, _read)` (`_read`: when it was read, so a re-read of the same run gets a new key and rule check; `shared_key`, `server.py:186-188`, `_read` set at `server.py:182`, used at `server.py:338`); My access gets a random key per load (`server.py:322-324`).
 - Test: `test_built` (`test_access.py:1778`), `test_cache` (`test_access.py:2300`).
 
 ## Rule results across restarts
-- `server.kept_rules(view, key, builtin, save)`: shared data in Snowflake mode, disk allowed: `findings`, `rows`, `ro`, `breaks` of `a.memo` in `.cache/<key>.rules.pkl` with the stamp `(build key, builtin, a.rules_stamp(), SERVER_STAMP)`; restored while the stamp matches (`server.py:359-382`); `built()` works out and saves all four in the load (`server.py:212-219`). `rules_stamp()` hashes `access.py` and every `environ.get` setting it names with its value (`access.py:5727-5731`); `SERVER_STAMP` hashes `server.py` (`server.py:360`).
-- Answers: `ANSWERS` keyed by `answer_key` (data set, endpoint, params; `server.py:5178-5180`), a repeat is served without the lock (`serve`, `server.py:5188-5214`).
-- One at a time (local server): a new answer waits on an anyio `Semaphore(1)` without holding a thread; `find` and answers already kept (`kept`, `server.py:5183-5185`) skip the queue; a page the browser left while waiting is skipped with 499 (`server.py:5336-5359`). Test: `test_kept_while_busy` (`test_server.py:2315`).
-- Per account in the browser: `DATA_ID` = hash of the cache name and, in Snowflake mode, the cache folder (`server.py:31-32`), sent in the status (`server.py:4943`); the browser keeps plan, recent and watched names under it.
+- `server.kept_rules(view, key, builtin, save)`: shared data in Snowflake mode, disk allowed: `findings`, `rows`, `ro`, `breaks` of `a.memo` in `.cache/<key>.rules.pkl` with the stamp `(build key, builtin, a.rules_stamp(), SERVER_STAMP)`; restored while the stamp matches (`server.py:360-383`); `built()` works out and saves all four in the load (`server.py:213-220`). `rules_stamp()` hashes `access.py` and every `environ.get` setting it names with its value (`access.py:5727-5731`); `SERVER_STAMP` hashes `server.py` (`server.py:361`).
+- Answers: `ANSWERS` keyed by `answer_key` (data set, endpoint, params; `server.py:5179-5181`), a repeat is served without the lock (`serve`, `server.py:5189-5215`).
+- One at a time (local server): a new answer waits on an anyio `Semaphore(1)` without holding a thread; `find` and answers already kept (`kept`, `server.py:5184-5186`) skip the queue; a page the browser left while waiting is skipped with 499 (`server.py:5337-5360`). Test: `test_kept_while_busy` (`test_server.py:2361`).
+- Per account in the browser: `DATA_ID` = hash of the cache name and, in Snowflake mode, the cache folder (`server.py:32-33`), sent in the status (`server.py:4944`); the browser keeps plan, recent and watched names under it.
 
 ## SQL copy (DuckDB)
-- `DUCKDB` env (unset: after each Snowflake read; `1` also fake); `store()` starts `sql_copy(key, d, at)` in a `COPYING` thread (`cache.py:152-155`, `cache.py:240-307`): one schema per key, the read before as `_PREV`, per table one INSERT from an Arrow table of text columns (pyarrow) or UNNESTed text lists (`text()`: dicts / lists as compact JSON, booleans as true/false, `cache.py:231-237`), all under `SQL_LOCK` because every key writes the one `.cache/access.duckdb` (`cache.py:268-298`). Details: [data/duckdb-copy.md](../data/duckdb-copy.md).
+- `DUCKDB` env (unset: after each Snowflake read; `1` also fake); `store()` starts `sql_copy(key, d, at)` in a `COPYING` thread (`cache.py:154-157`, `cache.py:242-309`): one schema per key, the read before as `_PREV`, per table one INSERT from an Arrow table of text columns (pyarrow) or UNNESTed text lists (`text()`: dicts / lists as compact JSON, booleans as true/false, `cache.py:233-239`), all under `SQL_LOCK` because every key writes the one `.cache/access.duckdb` (`cache.py:270-300`). Details: [data/duckdb-copy.md](../data/duckdb-copy.md).

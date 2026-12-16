@@ -26,12 +26,12 @@ flowchart LR
 - server.py (ROUTES), access.py, web/src/api/client.ts, web/src/api/types.ts; processes/access-requests.md (request endpoint).
 
 ## Caching as documented
-- Shared data and My access: 24 h in memory (`TTL`), `.cache/` for `CACHE_HOURS`, cookie `Max-Age` 86400, answers kept in `ANSWERS` — web/API.md:68-97; matches cache.py:29-30, server.py:35, server.py:78-79.
+- Shared data and My access: 24 h in memory (`TTL`), `.cache/` for `CACHE_HOURS`, cookie `Max-Age` 86400, answers kept in `ANSWERS` — web/API.md:68-97; matches cache.py:31-32, server.py:36, server.py:79-80.
 - `/api/home` and `/api/access` have their own sections.
 
 ## Added with the progress lines and switches
 - `GET /api/progress?view=`: `{running, view, lines: [{t, text}], job}` of the read running now; `job` = the last background refresh `{id, what, state, ok, message}`, null before any; never starts a load; producer `server.progress()`, lines from `a.say()` — web/API.md:287-294.
-- `POST /api/reload`: `load` reads the missing parts and answers when done; `page` / `rebuild` read every part again under their own key and swap it in — locally in a thread (`{ok, started, job}`), inside Streamlit (`server.BACKGROUND = False`) when done; a second refresh while one runs gives `ok: false`; a page that would wait for a load answers 409 `shared_loading` — web/API.md:273-285 (server.py:5016-5088, server.py:236).
+- `POST /api/reload`: `load` reads the missing parts and answers when done; `page` / `rebuild` read every part again under their own key and swap it in — locally in a thread (`{ok, started, job}`), inside Streamlit (`server.BACKGROUND = False`) when done; a second refresh while one runs gives `ok: false`; a page that would wait for a load answers 409 `shared_loading` — web/API.md:273-285 (server.py:5017-5089, server.py:237).
 - `skipped` on `/api/home` and `/api/rules`: rules that did not run (`a.skipped_rules()`, HIERARCHY=0 / ACTIVITY=0) — web/API.md:308, web/API.md:835-855.
 
 ## Paged on the server, lazy graph boxes
@@ -41,8 +41,8 @@ flowchart LR
 - `/api/flow?sel=`: counts instead of user lists, `follow` for the selected box — web/API.md:809-831.
 
 ## What changed at refresh time
-- `/api/changes` compares reach per granted role (`a.facts`, `a.moved`); the previous snapshot's findings from `.cache/<key>.prev.rules.pkl`; a refresh that brings a new run makes the diff while the replaced run is still built (`server.compared`) and keeps it in `.cache/<key>.diff.pkl`; events one page at a time (`f`, `offset`, `limit`, `events_total`), the first 20 people / objects per event; a same-run refresh leaves the diff to the first open; the event itself lists its first `a.EVENT_NAMES` (200) with `capped: true` past that, and with `subject` the text says some may be missing — web/API.md:1063-1076 (server.py:4025-4044, server.py:5091-5102, access.py:9286).
-- Paged tables default to `limit=50` (`PAGE`, server.py:80) — web/API.md:316, web/API.md:437, web/API.md:449.
+- `/api/changes` compares reach per granted role (`a.facts`, `a.moved`); the previous snapshot's findings from `.cache/<key>.prev.rules.pkl`; a refresh that brings a new run makes the diff while the replaced run is still built (`server.compared`) and keeps it in `.cache/<key>.diff.pkl`; events one page at a time (`f`, `offset`, `limit`, `events_total`), the first 20 people / objects per event; a same-run refresh leaves the diff to the first open; the event itself lists its first `a.EVENT_NAMES` (200) with `capped: true` past that, and with `subject` the text says some may be missing — web/API.md:1063-1076 (server.py:4026-4045, server.py:5092-5103, access.py:9286).
+- Paged tables default to `limit=50` (`PAGE`, server.py:81) — web/API.md:316, web/API.md:437, web/API.md:449.
 - Errors: 503 `shared_unreadable` / `mine_unreadable` carry `server.load_error()` (`a.line(error)`, plus the `SNOWFLAKE_WAREHOUSE` hint for 000606) — web/API.md:30.
 
 ## Code vs docs

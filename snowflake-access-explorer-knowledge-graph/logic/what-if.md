@@ -5,7 +5,7 @@
 
 ```mermaid
 sequenceDiagram
-  participant S as server.what_if<br/>server.py:4438-4451
+  participant S as server.what_if<br/>server.py:4439-4452
   participant W as access.what_if<br/>access.py:6862-7051
   participant L as lookups (build)
   S->>W: changes JSON list
@@ -23,7 +23,7 @@ sequenceDiagram
 - `revoke_priv` (role, privilege, object) (`access.py:6794-6805`).
 - `drop_role` (role): refused for PUBLIC and admin roles (`access.py:6806-6812`).
 - `empty_public`: every grant to PUBLIC (`access.py:6813-6817`).
-- Unknown op or missing grant -> `ValueError` (`access.py:6784`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:4447-4451`).
+- Unknown op or missing grant -> `ValueError` (`access.py:6784`, `5813`, `5818`, `5828`); server answers 400 `bad_change` (`server.py:4448-4452`).
 
 ## Builder (web/src/pages/Whatif.tsx:48-84)
 - Another kind of change clears the pick; another role keeps the picked user, role or object. Add is off while the new role's holders load and while the pick does not hold the role; a status line then says who does not hold which role (`web/src/pages/Whatif.tsx:63-82`; test `web/src/pages/whatif.test.tsx`).
@@ -41,8 +41,8 @@ sequenceDiagram
 - Objects nobody reaches or without owner; roles left orphan or unreached (`access.py:7011-7014`).
 - Findings `fixed` / `new` / `changed` (`access.py:7003-7010`); summary text (`access.py:7026-7033`); CSV rows (`access.py:7034-7049`).
 - IaC + SQL text from `fix_text()` / `revoke()` (`access.py:5647-5678`); OWNERSHIP gives a transfer text, not REVOKE (`access.py:5664-5666`).
-- `gone`: `changes_of(changes, gone)` adds a change whose grant is not in the loaded data (does not reach the role, holds no such privilege, can't be dropped) to `gone` with why and leaves it out, instead of a ValueError (`access.py:6763-6821`, `access.py:6773-6777`); the server always passes it and returns `gone` (`server.py:4439-4449`), so a plan saved on other data or a revoke already done still loads.
-- `one_more` (`server.py:4496-4509`): roles the plan takes from some holders only, with how many other people still hold each (dropping the role instead would touch them), at most 3, PUBLIC and admin roles left out; `critical_stay` = Critical findings left after the plan (`server.py:4531-4533`). Test: `test_one_more` (`test_server.py:1088`).
+- `gone`: `changes_of(changes, gone)` adds a change whose grant is not in the loaded data (does not reach the role, holds no such privilege, can't be dropped) to `gone` with why and leaves it out, instead of a ValueError (`access.py:6763-6821`, `access.py:6773-6777`); the server always passes it and returns `gone` (`server.py:4440-4450`), so a plan saved on other data or a revoke already done still loads.
+- `one_more` (`server.py:4497-4510`): roles the plan takes from some holders only, with how many other people still hold each (dropping the role instead would touch them), at most 3, PUBLIC and admin roles left out; `critical_stay` = Critical findings left after the plan (`server.py:4532-4534`). Test: `test_one_more` (`test_server.py:1088`).
 
 ## Example (fake data, verified)
 - Input: `[{"op":"revoke_role_from_user","role":"GRP_ANALYSTS","user":"ANALYST_01"}]`

@@ -35,7 +35,7 @@ Names come from `user` (or `a`), `role`, `name` (or `obj`, `table`) — `access.
 | page `usage` with a user or role | put first: "Objects used by ...": `use_sql` (ACCESS_HISTORY per ISO week) filtered to `$USER_NAME`; for a role a comment says to run it per holder (no role filter) | access.py:7645-7652 |
 | page `sensitive`, `flow`, `review`, or `home` with nothing else | "Sensitive tags": every tag on databases, schemas, tables and columns; the comment names `SENSITIVE_TAGS` | access.py:7653-7662 |
 | page `rules`, `home`, `whatif`, `review`, or nothing matched so far | "Grants to PUBLIC" (rule 9), "Admin roles held by users" directly (rule 5, roles from `ADMIN`), "Dormant and disabled users with roles" (`DORMANT_DAYS`, rules 8, 16) | access.py:7663-7682 |
-| always | `None` entries (missing query files) dropped | access.py:7683, server.py:3820 |
+| always | `None` entries (missing query files) dropped | access.py:7683, server.py:3821 |
 
 Examples (fake data, `test_server.py:1558-1583`):
 
@@ -56,11 +56,11 @@ Examples (fake data, `test_server.py:1558-1583`):
 - `ACT_SECTIONS[key]` = (title, what it shows, final SELECT on `X`) for tiles, client, kinds, matrix, type_day, by_day, hours, off, touched, objects, who, ddl — `access.py:7504-7540`. Some comments say which column to swap for the tab's other views (e.g. ROLE_NAME for CLIENT).
 - `activity_section_sql`: SETs `<var>`, `FROM_DAY`, `TO_DAY`; for hours and off also `WORK_START`, `WORK_END` from `WORK_HOURS` (7-19) and `TZ_HOURS = 0` with a comment on shifting it — `access.py:7543-7553`, `access.py:141`.
 - `activity_once_sql`: every section of the tab from one base read: `ACT_BASE` runs once (`SELECT * FROM X`), `SET BASE_ID = LAST_QUERY_ID()` pins its result, and each section reads `X` from `TABLE(RESULT_SCAN($BASE_ID))` instead of the history views again; run in one worksheet session, the result stays readable 24 hours — `access.py:7556-7570`. For `show=activity`, `page_sql` returns it first, then each `activity_section_sql` standalone, then `query_sql` — `access.py:7608-7615`.
-- The Activity tab gets the SQL of every key as `section_sql`, and each section card shows its own inline from the `</>` mark in its corner — `server.py:3805`, `web/src/pages/Activity.tsx:101-106`. Example (`test_server.py:1582-1583`): `section_sql` of TBL_CUSTOMER has client ... ddl, and `hours` holds `$TZ_HOURS`.
+- The Activity tab gets the SQL of every key as `section_sql`, and each section card shows its own inline from the `</>` mark in its corner — `server.py:3806`, `web/src/pages/Activity.tsx:101-106`. Example (`test_server.py:1582-1583`): `section_sql` of TBL_CUSTOMER has client ... ddl, and `hours` holds `$TZ_HOURS`.
 
 ## Notes
 - `ACT_BASE` leaves out the same queries as `activity_sql` (tag and app name, `access.py:7498`, `access.py:2134-2135`) and reads the app name from JSON or the older `streamlitName:` text (`access.py:7491-7492`).
-- The section SQL uses the default business hours (`WORK_HOURS`), not the hours set on the tab's slider (`access.py:7543`, `server.py:3805`).
+- The section SQL uses the default business hours (`WORK_HOURS`), not the hours set on the tab's slider (`access.py:7543`, `server.py:3806`).
 
 ## Which names a page's SQL is for
 

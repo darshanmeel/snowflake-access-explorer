@@ -126,7 +126,7 @@ Every page opens with its answer (a quiet `Head`, a headline, at most three `Fig
 | | `npm run build` -> web/dist | `npm run build:st` -> web/dist-st |
 |---|---|---|
 | Entry | web/index.html -> src/main.tsx | web/st/index.html -> src/st/main.tsx (web/st/index.html:10) |
-| Served by | server.py `spa` (server.py:36, server.py:5402-5412) | st_react.py component (st_react.py:13-14) |
+| Served by | server.py `spa` (server.py:37, server.py:5403-5413) | st_react.py component (st_react.py:13-14) |
 | Assets | inline limit 4096, dagre own chunk | no inlined assets, one JS (inlineDynamicImports) + one CSS (web/vite.config.ts:37-39) |
 | Stamp | src-hash.txt of web/src (web/vite.config.ts:10-20), checked by `test_bundles_fresh` (test_server.py:1044) | same |
 

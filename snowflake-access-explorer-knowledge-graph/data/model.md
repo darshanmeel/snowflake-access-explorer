@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 - SP writes: `sql/1_setup.sql:1906-2010`; snapshot read: `access.py:709-773`; live: `access.py:1476-2004`; mine: `access.py:988-1156`.
-- Cache / DuckDB: `cache.py:125-144`, `cache.py:240-308`. Findings: `sql/1_setup.sql:2259-2290`.
+- Cache / DuckDB: `cache.py:127-146`, `cache.py:242-310`. Findings: `sql/1_setup.sql:2259-2290`.
 
 ## ER diagram (logical; no PK/FK declared in DDL)
 
@@ -93,7 +93,7 @@ erDiagram
 ## What `TBL_ACCESS_GRANT` holds besides grants
 
 - **Inventory rows:** every object the account lists (20 kinds, Streamlit apps and notebooks included) whose ownership the grant read lacks gets one `OWNERSHIP` row: `IS_FUTURE` and `GRANT_OPTION` false, `GRANTED_BY` NULL, `GRANTEE_ROLE` the owner role (a database role as `DB.ROLE`) or NULL when no role owns it (`sql/1_setup.sql:1479-1523`; Direct mode `access.py:1981-2002`). No new table.
-- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2834-2835`, `access.py:2654-2656`, `cache.py:260`).
+- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2834-2835`, `access.py:2654-2656`, `cache.py:262`).
 - **One type spelling:** `GRANTED_ON` uses spaces (`EXTERNAL TABLE`); role links keep theirs (`ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`) (`sql/1_setup.sql:455-456`, `access.py:2788-2791`, `access.py:2825-2826`).
 - `TBL_ACCESS_STREAM` comes from `ACCOUNT_USAGE.STREAMS`, else `SHOW STREAMS IN ACCOUNT` (`sql/1_setup.sql:837-852`).
 - Grants on Streamlit apps also come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants_step`, `sql/1_setup.sql:1499-1510`); `TBL_ACCESS_APP` holds where each app runs (`DESCRIBE STREAMLIT`, `sql/1_setup.sql:1513-1523`).
@@ -118,13 +118,13 @@ erDiagram
 | `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)` (`sql/1_setup.sql:2088-2132`) | RUN, USER_ROLE, USER, GRANT | one per role or user × path to the object |
 | `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)` (`sql/1_setup.sql:2134-2219`) | `TF_ACCESS_OF` | one per path; no rows = no access |
 | snapshot dict (`access.py:709-773`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
-| DuckDB `TBL_ACCESS_*` (`cache.py:278-298`) | snapshot dict of one read | same as the Snowflake table |
-| DuckDB `TBL_ACCESS_*_PREV` (`cache.py:280-282`) | DuckDB tables of the read before | same as the Snowflake table |
-| `.cache/<key>.prev.pkl` (`cache.py:90-108`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3995`) |
-| `.cache/reads/<key>/<label>-<hash>.parquet` + `parts.json` (`cache.py:321-592`) | one Snowflake read (a heavy ACCOUNT_USAGE read, a SHOW wave, a snapshot table) | the statement's rows, `__i` = statement index (left out for a one-statement part, `cache.py:500-503`); `parts.json`: file, rows, read_at, statements, colsets, errors, status; parts a whole load did not ask for are pruned (`cache.py:517-525`) |
-| `.cache/<key>.rules.pkl` (`server.py:363-382`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
-| `.cache/<key>.prev.rules.pkl` (`server.py:372-374`, read `server.py:414-421`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
-| `.cache/<key>.diff.pkl` (`server.py:4025-4044`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:5091-5102`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
+| DuckDB `TBL_ACCESS_*` (`cache.py:280-300`) | snapshot dict of one read | same as the Snowflake table |
+| DuckDB `TBL_ACCESS_*_PREV` (`cache.py:282-284`) | DuckDB tables of the read before | same as the Snowflake table |
+| `.cache/<key>.prev.pkl` (`cache.py:92-110`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:3996`) |
+| `.cache/reads/<key>/<label>-<hash>.parquet` + `parts.json` (`cache.py:323-674`) | one Snowflake read (a heavy ACCOUNT_USAGE read, a SHOW wave, a snapshot table) | the statement's rows, `__i` = statement index (left out for a one-statement part, `cache.py:582-585`); `parts.json`: file, rows, read_at, statements, colsets, errors, status; parts a whole load did not ask for are pruned (`cache.py:599-607`) |
+| `.cache/<key>.rules.pkl` (`server.py:364-383`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
+| `.cache/<key>.prev.rules.pkl` (`server.py:373-375`, read `server.py:415-422`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
+| `.cache/<key>.diff.pkl` (`server.py:4026-4045`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:5092-5103`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
 
 ## Pages
 

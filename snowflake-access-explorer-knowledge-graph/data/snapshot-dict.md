@@ -39,9 +39,9 @@ flowchart LR
 - No producer's rows carry RUN_ID: `snapshot()` reads `SELECT * EXCLUDE (RUN_ID)` (`access.py:745`); `live()` / `mine()` rows have no RUN_ID key (`access.py:1523-1564,885-885`).
 - `ACTIVITY=0`: the `HISTORY` tables `OBJECT_USE`, `ACTIVITY` and `LINEAGE` are `[]` and `run.SOURCES` say `SKIPPED` (`access.py:83`, `access.py:769`, `access.py:1891`, `access.py:1904`, `access.py:1914`).
 - `APP`, `DEPENDENCY`, `COLUMN` and `FILES` are OPTIONAL too (`OPTIONAL = HISTORY + ["APP", "DEPENDENCY", "COLUMN", "FILES"]`, `access.py:84`) but read with `ACTIVITY=0` as well (`access.py:730`); a held run without them stays held (`access.py:732-733`). `dep_state()` explains a missing `DEPENDENCY` (`access.py:7771-7778`).
-- Direct mode: `FILES` and the stage links are read like the procedure's files step, starting from the earlier read's rows (`cache.old`: ACTIVITY, OBJECT_USE, LINEAGE, FILES, the run's SOURCES as FROM, the last deep read's STAGE_LOCATION rows as LINKS, `cache.py:351-358`; `access.py:1948-1979`).
-- Direct mode: `DEPENDENCY` from `DEPS_SQL` and `COLUMN` from `COLS_SQL` only when ACCOUNT_USAGE is read (`access.py:1934-1947`); `LINEAGE` read from `lineage_start(old_lin)` and merged by `lineage_merge` (`access.py:1610-1611`, `access.py:1906-1914`), the kept rows passed in by `server.read_shared` (`server.py:177`).
-- `OBJECT_USE`, `ACTIVITY`, `LINEAGE`, `APP`, `DEPENDENCY` are None when the table is missing (older setup): `access.py:753`; `act_state()` explains a missing ACTIVITY (`access.py:7084-7086`), `column_lineage()` returns None for a missing LINEAGE (`access.py:8488-8489`). Direct mode reads `ACTIVITY` incrementally from the kept dict (`server.py:175-177`, `access.py:1893-1904`).
+- Direct mode: `FILES` and the stage links are read like the procedure's files step, starting from the earlier read's rows (`cache.old`: ACTIVITY, OBJECT_USE, LINEAGE, FILES, the run's SOURCES as FROM, the last deep read's STAGE_LOCATION rows as LINKS, `cache.py:353-360`; `access.py:1948-1979`).
+- Direct mode: `DEPENDENCY` from `DEPS_SQL` and `COLUMN` from `COLS_SQL` only when ACCOUNT_USAGE is read (`access.py:1934-1947`); `LINEAGE` read from `lineage_start(old_lin)` and merged by `lineage_merge` (`access.py:1610-1611`, `access.py:1906-1914`), the kept rows passed in by `server.read_shared` (`server.py:178`).
+- `OBJECT_USE`, `ACTIVITY`, `LINEAGE`, `APP`, `DEPENDENCY` are None when the table is missing (older setup): `access.py:753`; `act_state()` explains a missing ACTIVITY (`access.py:7084-7086`), `column_lineage()` returns None for a missing LINEAGE (`access.py:8488-8489`). Direct mode reads `ACTIVITY` incrementally from the kept dict (`server.py:176-178`, `access.py:1893-1904`).
 
 ## Shape guaranteed by `tidy()` (`access.py:2794-2855`)
 
@@ -52,7 +52,7 @@ flowchart LR
 - Rows without the `NEED` columns (`access.py:2742-2746`), a parseable DAY / WEEK or an action READ / WRITE / DDL, or MOVE with a SOURCE (`usable`, `access.py:2774-2785`) are left out; NOTES `missing_names` counts them with up to 3 short examples (`access.py:2840-2849`).
 - Snapshot tables lacking newer columns -> NOTES `missing_columns` ("run sql/1_setup.sql again") (`access.py:2850-2852`; not for live / direct reads).
 - ACTIVITY `HOURS` becomes `{hour: queries}` (`hours`, `access.py:2757-2771`).
-- Explained on the page by `server.note_info` (`server.py:598-658`); [business_rule:missing_data_never_fails](../logic/rules.md).
+- Explained on the page by `server.note_info` (`server.py:599-659`); [business_rule:missing_data_never_fails](../logic/rules.md).
 
 ## Producers
 
@@ -65,15 +65,15 @@ flowchart LR
 | `fake_previous()` | `"fake-previous"` | `access.py:694-705` | What changed demo |
 | `only(d, user)` | `"live"` | `access.py:2554-2563` | demo of mine() |
 
-- Shared data chosen by `server.read_shared` `server.py:167-180` (fake / live / snapshot by MODE and SOURCE from `cache.config()` `cache.py:43-56`, `server.py:27`), cached via `load_shared` `server.py:225-246` (stage 1 parts in `.cache/reads/<key>/`, [flows/two-stage-load.md](../flows/two-stage-load.md)).
-- My access: `server.py:305-312` (`cache.get("my_data", ...)` around `a.mine`).
+- Shared data chosen by `server.read_shared` `server.py:168-181` (fake / live / snapshot by MODE and SOURCE from `cache.config()` `cache.py:45-58`, `server.py:28`), cached via `load_shared` `server.py:226-247` (stage 1 parts in `.cache/reads/<key>/`, [flows/two-stage-load.md](../flows/two-stage-load.md)).
+- My access: `server.py:306-313` (`cache.get("my_data", ...)` around `a.mine`).
 - SP_ACCESS_FINDINGS also builds it inside Snowflake: `sql/1_setup.sql:2269-2270`.
 
 ## Kept where
 
-- Memory `cache.MEM`, 24 h (`TTL`): `cache.py:30-31,127-133`.
-- `.cache/<key>.pkl` for `CACHE_HOURS` (24, 0 = memory only), not inside Snowflake: `cache.py:29,69-75,134-141`.
-- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:90-99`; read by `cache.prev` `cache.py:102-108` for What changed `server.py:3995`.
-- `drop` sets the file aside as `.old.pkl` (Read again): `cache.py:190-200`.
-- Cache key: `shared_data` for the shared data on Snowflake, `my_data` for My access (one copy of each per `CACHE_DIR`), `cache.name` in fake mode: `server.py:29-30`, `server.py:305`, `cache.py:59-65`.
+- Memory `cache.MEM`, 24 h (`TTL`): `cache.py:32-33,127-133`.
+- `.cache/<key>.pkl` for `CACHE_HOURS` (24, 0 = memory only), not inside Snowflake: `cache.py:31,69-75,134-141`.
+- Previous run kept as `<key>.prev.pkl` (only if a different RUN_ID / FINISHED_AT): `cache.py:92-101`; read by `cache.prev` `cache.py:104-110` for What changed `server.py:3996`.
+- `drop` sets the file aside as `.old.pkl` (Read again): `cache.py:192-202`.
+- Cache key: `shared_data` for the shared data on Snowflake, `my_data` for My access (one copy of each per `CACHE_DIR`), `cache.name` in fake mode: `server.py:30-31`, `server.py:306`, `cache.py:61-67`.
 - `build()` keeps `KEEP_BUILT` (3) built data sets: `access.py:2595-2596,1839-1845`.

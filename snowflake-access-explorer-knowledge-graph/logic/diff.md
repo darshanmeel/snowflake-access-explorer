@@ -5,10 +5,10 @@ What changed compares the loaded snapshot with the previous one: `facts()` per d
 
 ```mermaid
 flowchart LR
-  RN["server.renew: swap, then compared(d)<br/>server.py:5083-5084"] --> CMP["server.compared<br/>server.py:5091-5102"]
-  CP["server.changes_page<br/>server.py:3983-4022"] -->|FAKE| FP["twin.data_previous()<br/>twin.py:658-659<br/>a.fake_previous()<br/>access.py:694-705"]
-  CP -->|snowflake, local| PR["cache.prev(KEY)<br/>cache.py:102-108"]
-  CP --> DO["server.diff_of(prev)<br/>server.py:4025-4044"]
+  RN["server.renew: swap, then compared(d)<br/>server.py:5084-5085"] --> CMP["server.compared<br/>server.py:5092-5103"]
+  CP["server.changes_page<br/>server.py:3984-4023"] -->|FAKE| FP["twin.data_previous()<br/>twin.py:658-659<br/>a.fake_previous()<br/>access.py:694-705"]
+  CP -->|snowflake, local| PR["cache.prev(KEY)<br/>cache.py:104-110"]
+  CP --> DO["server.diff_of(prev)<br/>server.py:4026-4045"]
   CMP --> DO
   DO -->|stamp matches| PK[".cache/&lt;key&gt;.diff.pkl"]
   DO --> D["a.diff(prev, kept, key, pairs=False)<br/>access.py:9294-9379"]
@@ -17,11 +17,11 @@ flowchart LR
   D --> GE["grant_events()<br/>access.py:9226-9275"]
 ```
 
-## When it is made (`server.py:5091-5102`, `server.py:4025-4044`)
-- After a refresh swaps in new data, `renew()` calls `compared(d)` (`server.py:5083-5084`).
-- `compared()` runs only while the previous snapshot is still kept built (`a.built` holds its `shared_key`); a same-run refresh keeps an older previous one, and building that again would hold every page behind `LOCK`, so then the first open compares (`server.py:5095-5096`). A failure only says so in the load log (`server.py:5101-5102`).
-- `diff_of(prev)` keeps one result per pair of data sets: `a.cached(("diff", cache.run_of(prev)), ...)` (`server.py:4044`). Stamp = (previous key, loaded key, builtin, `a.rules_stamp()`, `SERVER_STAMP`) (`server.py:4032`); in Snowflake mode with a local cache it reads and writes `.cache/<key>.diff.pkl` (temp file then replace) and reuses it while the stamp matches (`server.py:4033-4042`).
-- The previous snapshot's findings come from `prev_findings()` (`.cache/<key>.prev.rules.pkl` with the same stamp shape), so they are not checked again (`server.py:414-421`, `access.py:9305-9306`).
+## When it is made (`server.py:5092-5103`, `server.py:4026-4045`)
+- After a refresh swaps in new data, `renew()` calls `compared(d)` (`server.py:5084-5085`).
+- `compared()` runs only while the previous snapshot is still kept built (`a.built` holds its `shared_key`); a same-run refresh keeps an older previous one, and building that again would hold every page behind `LOCK`, so then the first open compares (`server.py:5096-5097`). A failure only says so in the load log (`server.py:5102-5103`).
+- `diff_of(prev)` keeps one result per pair of data sets: `a.cached(("diff", cache.run_of(prev)), ...)` (`server.py:4045`). Stamp = (previous key, loaded key, builtin, `a.rules_stamp()`, `SERVER_STAMP`) (`server.py:4033`); in Snowflake mode with a local cache it reads and writes `.cache/<key>.diff.pkl` (temp file then replace) and reuses it while the stamp matches (`server.py:4034-4043`).
+- The previous snapshot's findings come from `prev_findings()` (`.cache/<key>.prev.rules.pkl` with the same stamp shape), so they are not checked again (`server.py:415-422`, `access.py:9305-9306`).
 - `a.diff` is passed `key` (the previous build key), so `loaded()` restores a data set still kept built instead of building it again (`access.py:9042-9052`).
 
 ## facts() (`access.py:9055-9070`)
@@ -40,12 +40,12 @@ flowchart LR
 - Sort `risk, gain, lose, user, fixed` (`access.py:9367-9368`); counts per filter `event_counts()` (`access.py:9278-9282`); severity strips (`access.py:9371`, `7147`).
 - `pairs=False` (what the server asks): `gained` / `lost` pairs are None (millions on a big change); `sens_gained` is still computed from the blocks (`access.py:9376-9378`).
 
-## changes_page (`server.py:3983-4022`)
-- Not available on My access, inside Snowflake, or with `CACHE_HOURS=0` (`server.py:3990-3997`).
-- `subject=` keeps the events about one node; `f=` (all, gain, lose, risk, sensitive) keeps one filter (`server.py:4000`, `3189-3191`).
-- **Paging:** `window(p, "offset", n)` sends `limit=` events (`PAGE`, 0 = all) from `offset=`, with `events_total` (`server.py:4015`, `3262-3284`).
-- Each event sends its first `NAMES` (20) people, objects and subjects, plus the subject asked for (`server.py:3980`, `3193-3194`).
-- **Capped note:** with `subject=` and any capped event, the text adds "Big changes name only their first EVENT_NAMES people and objects, so some about <subject> may be missing here" (`server.py:4008-4009`).
+## changes_page (`server.py:3984-4023`)
+- Not available on My access, inside Snowflake, or with `CACHE_HOURS=0` (`server.py:3991-3998`).
+- `subject=` keeps the events about one node; `f=` (all, gain, lose, risk, sensitive) keeps one filter (`server.py:4001`, `3189-3191`).
+- **Paging:** `window(p, "offset", n)` sends `limit=` events (`PAGE`, 0 = all) from `offset=`, with `events_total` (`server.py:4016`, `3262-3284`).
+- Each event sends its first `NAMES` (20) people, objects and subjects, plus the subject asked for (`server.py:3981`, `3193-3194`).
+- **Capped note:** with `subject=` and any capped event, the text adds "Big changes name only their first EVENT_NAMES people and objects, so some about <subject> may be missing here" (`server.py:4009-4010`).
 
 ## Example (fake data, verified)
 - `fake_previous()`: a week earlier, GRP_ANALYSTS without F_ANALYST, READ role without INSERT, F_MARKETING with SALES.CORE write, F_ANALYST with an OWNER role, ANALYST_02 not dormant (`access.py:694-705`).

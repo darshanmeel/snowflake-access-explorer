@@ -33,8 +33,8 @@ sequenceDiagram
 1. `App` keeps `sql` state for the panel — `web/src/App.tsx:353`. The top bar has a "SQL" button that sets it — `web/src/App.tsx:455`. A right-click anywhere on `<main>` does the same and suppresses the browser menu unless Shift is held — `web/src/App.tsx:500`.
 2. While open, `SqlPanel` renders at the top of `<main>` with `page = loc.page` and `params = {...loc.params, view}` — `web/src/App.tsx:500`.
 3. `SqlPanel` calls `useApi("sql", {...params, page})` -> `GET /api/sql?...` (inside Snowflake the same call goes through the st_react bridge, [streamlit-in-snowflake.md](streamlit-in-snowflake.md)); Escape closes it — `web/src/pages/common.tsx:168-174`, `web/src/api/client.ts:92`.
-4. Route: `GET /api/sql` -> `serve("sql")` -> `ROUTES["sql"] = sql_page`; not in `WITH_REFS`, so no `refs` — `server.py:5365-5388`, `server.py:5156-5158`, `server.py:5188-5209`.
-5. `sql_page(p, view)` returns `{page, queries}` = `a.page_sql(page or "home", p)` without empty entries — `server.py:3818-3820`.
+4. Route: `GET /api/sql` -> `serve("sql")` -> `ROUTES["sql"] = sql_page`; not in `WITH_REFS`, so no `refs` — `server.py:5366-5389`, `server.py:5157-5159`, `server.py:5189-5210`.
+5. `sql_page(p, view)` returns `{page, queries}` = `a.page_sql(page or "home", p)` without empty entries — `server.py:3819-3821`.
 6. `page_sql(page, p)` picks names from `user` / `a`, `role`, `name` / `obj` / `table`, sets the activity window, and builds the list per page ([logic/page-sql.md](../logic/page-sql.md)) — `access.py:7573-7683`:
     - `show=activity`: warehouse -> QUERY_HISTORY by warehouse + `5_object_users.sql` (`access.py:7586-7607`); otherwise one `activity_section_sql` per section plus `query_sql` (`access.py:7608-7614`);
     - user / role / object: `query_file` on `2_user_access`, `1_user_roles`, `3_role_access`, `4_role_holders`, `5_object_users` with `USER_NAME` / `ROLE_NAME` / `OBJECT_NAME` set, and tags and policies on the object (`access.py:7615-7644`);
@@ -43,7 +43,7 @@ sequenceDiagram
 8. The panel shows a header (read-only, change the SET lines, run with your own role, the app never runs them), a Close button and one `SqlBox` per query: title, Copy SQL (`copyText`, "Copied" or "Select and copy"), and the SQL in a `<pre>` — `web/src/pages/common.tsx:175-183`, `web/src/pages/common.tsx:155-164`.
 
 ### Per-section SQL on the Activity tab
-9. `activity_page` adds `section_sql = {key: activity_section_sql(name, what, first, last, key).sql for key in ACT_SECTIONS}` — `server.py:3805`; type `ActivityPage.section_sql` — `web/src/api/types.ts:1725`.
+9. `activity_page` adds `section_sql = {key: activity_section_sql(name, what, first, last, key).sql for key in ACT_SECTIONS}` — `server.py:3806`; type `ActivityPage.section_sql` — `web/src/api/types.ts:1725`.
 10. `Activity` puts it in the `SectionSql` context — `web/src/pages/Activity.tsx:101`, `web/src/pages/Activity.tsx:186`.
 11. `Sec` reads its `sql` key from the context; when there is text, a SQL toggle button sits next to the section's own controls and opens a `SqlBox` above the section body — `web/src/pages/Activity.tsx:104-106`. Keys used: off, touched, hours, objects, client, kinds, matrix, type_day, by_day, who, ddl — `web/src/pages/Activity.tsx:485`, `web/src/pages/Activity.tsx:616`, `web/src/pages/Activity.tsx:644`, `web/src/pages/Activity.tsx:699`, `web/src/pages/Activity.tsx:765`, `web/src/pages/Activity.tsx:788`, `web/src/pages/Activity.tsx:818`, `web/src/pages/Activity.tsx:887`, `web/src/pages/Activity.tsx:921`, `web/src/pages/Activity.tsx:959`, `web/src/pages/Activity.tsx:208`. The `tiles` key is in `section_sql` and `page_sql` but no section card uses it.
 

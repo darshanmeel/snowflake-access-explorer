@@ -15,17 +15,17 @@ flowchart LR
 
 ## Rules
 - App is read-only; never runs GRANT, REVOKE, CREATE, ALTER or DROP; RBAC changes go through IaC; manual grants get removed by reconciliation — CLAUDE.md:6-7.
-- Roles and grants are managed as IaC; the app only reads them — README.md:500.
+- Roles and grants are managed as IaC; the app only reads them — README.md:504.
 - "Real set-up: schema, roles and grants via infrastructure as code" — sql/1_setup.sql:4; what DEV_ROLE needs "(real set-up: infrastructure as code)" — sql/1_setup.sql:2365.
 - Grant `APP_ROLE` to people who use the app "through your infrastructure as code" — README.html:748.
-- What if prints REVOKE / IaC text, never runs it — CLAUDE.md:71.
+- What if prints REVOKE / IaC text, never runs it — CLAUDE.md:73.
 
 ## App roles (who needs what)
-- `DEV_ROLE`, `APP_ROLE` privileges: see deploy-snowflake.md > Roles and grants needed (README.md:295, README.html:752, sql/1_setup.sql:2293-2293, sql/4_streamlit.sql:75-86).
+- `DEV_ROLE`, `APP_ROLE` privileges: see deploy-snowflake.md > Roles and grants needed (README.md:299, README.html:752, sql/1_setup.sql:2293-2293, sql/4_streamlit.sql:75-86).
 - The setup scripts do issue `GRANT ... TO ROLE &APP_ROLE` on the app's own DB/schema/WH/tables/functions/procedure/Streamlit, all `(may fail)` except `GRANT_STREAMLIT` — sql/1_setup.sql:2293-2363, sql/4_streamlit.sql:75-86. POC note: app role may equal developer role, so they are skipped or no-ops — sql/1_setup.sql:2293.
 - Developer account-read grants (`IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE`, `SECURITY_VIEWER` + `GOVERNANCE_VIEWER`, or `MANAGE GRANTS`) are given as comments only, not executed — sql/1_setup.sql:2365-2369.
-- Optional admin step `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE` (login reuse ~4 h) — README.md:191, README.html:738, README.html:748.
-- Viewers only need `APP_ROLE` — README.md:295.
+- Optional admin step `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE` (login reuse ~4 h) — README.md:195, README.html:738, README.html:748.
+- Viewers only need `APP_ROLE` — README.md:299.
 
 ## Request access page (in-app, text only)
 - Answers: which existing role to ask for, who approves, what text goes in the PR or ticket — README.html:360-362.

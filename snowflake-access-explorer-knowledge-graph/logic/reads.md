@@ -23,7 +23,7 @@ flowchart TD
 - Tags and policies: ACCOUNT_USAGE, else INFORMATION_SCHEMA table functions per table / view, up to `TAG_FALLBACK_MAX` (300) objects, the rest named in the note (`access.py:1170`, `access.py:1782-1836`).
 - Streams: `ACCOUNT_USAGE.STREAMS` when the grants came from ACCOUNT_USAGE, else `SHOW STREAMS IN ACCOUNT` with a note that SHOW lists only what this role sees (`access.py:1173-1174`, `access.py:1920-1931`; procedure `sql/1_setup.sql:837-856`).
 - Stage links and Files: `ACCOUNT_USAGE.PIPES / STAGES` and `COPY_HISTORY` / `PIPE_USAGE_HISTORY` only when the grants came from ACCOUNT_USAGE; `SHOW EXTERNAL TABLES / STAGES IN ACCOUNT` and the per-object registration / `DIRECTORY` reads only in a deep read (`DEEP=1`, `run.py --deep`, `P_SOURCE 'DEEP'`: SHOW ... IN ACCOUNT takes minutes on a big account); each read may fail alone with a note (`access.py:1949-1979`, [files](files.md)).
-- Server notes: INFORMATION_SCHEMA usage is "Query history: 7 days only"; grants UNAVAILABLE is "Grants unread", shown empty (`server.py:605-613`).
+- Server notes: INFORMATION_SCHEMA usage is "Query history: 7 days only"; grants UNAVAILABLE is "Grants unread", shown empty (`server.py:606-614`).
 
 ## Database list, schema list, object inventory
 Every list tries ACCOUNT_USAGE, then INFORMATION_SCHEMA, then SHOW; Direct mode and `SP_ACCESS_SNAPSHOT` share the same functions (`sql/1_setup.sql:1362-1477`), the procedure keeps the database list once per run (`DBS`, `sql/1_setup.sql:337`, `374-377`), `P_SOURCE = SHOW` skips ACCOUNT_USAGE (`au_of`, `sql/1_setup.sql:512-513`).
@@ -59,18 +59,18 @@ flowchart LR
 - `slow(e)` = `TimeoutError` or `timed_out(e)` (error 000630, "reached its statement or warehouse timeout") (`access.py:805-813`).
 - A probe that timed out counts as readable: the full read is tried, not the fallback (`access.py:1543-1545`; procedure `sql/1_setup.sql:497-498`).
 - A full ACCOUNT_USAGE read that timed out: Direct mode notes the source UNAVAILABLE, since SHOW would be slower still (`access.py:1666-1667`, `1473-1474`); the procedure fails the run (`sql/1_setup.sql:544-546`, `514-515`).
-- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:494`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:5078-5081`).
+- A timed-out statement is kept in its part as `timeout` with status `failed`; the next load reads only those statements again (`cache.py:576`, `510-512`, `572-579`). A refresh with failed parts keeps the old data and says to click again within the hour (`server.py:5079-5082`).
 - Message: `timeout_hint()` says how long it ran and whether the app's `STATEMENT_TIMEOUT` or a warehouse / account limit stopped it (`access.py:816-826`; [business_rule:statement_timeout](rules.md)).
 
 ## Lost session or no warehouse
 - `lost(e)`: connection errors, `OperationalError` / `InterfaceError`, errno 606 (no warehouse: every SELECT fails, SHOW still works) or 390111 / 390112 / 390114 (marked "to verify" in the code) (`access.py:797-802`).
-- `live()` and `mine()` raise it after the probe wave instead of minutes of SHOW fallbacks (`access.py:1540-1542`, `856-858`); a part is never kept for it (`cache.py:484-485`).
-- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:244`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:935-953`).
+- `live()` and `mine()` raise it after the probe wave instead of minutes of SHOW fallbacks (`access.py:1540-1542`, `856-858`); a part is never kept for it (`cache.py:566-567`).
+- The server answers 503 `shared_unreadable` / `mine_unreadable` with `load_error()`, which adds "Set SNOWFLAKE_WAREHOUSE in .env ..." for 000606 (`server.py:245`, `238-241`, `304`). Test: `test_lost_session` (`test_server.py:935-953`).
 
 ## Paging (server)
-- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:4101-4107`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2476`, `3348-3348`, `3192`).
-- `paged(p, rows)`: `offset=` / `limit=` (`PAGE`, at most 1000) for Privileges (`privs`), Access, Held by and Grantees (`server.py:1471-1475`, used at `1288`, `1453`, `1669`, `1897-1900`).
-- `PAGE = 50` (`server.py:80`): the default page size of both `paged()` and `window()`.
-- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:4214`, `3506`, `3544`).
-- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:4555`, `3770`).
+- `window(p, key, n)`: `slice(offset, offset + limit)` from `key=` and `limit=` (`PAGE` by default, `0` = every row, as a CSV export asks); an offset past the end starts at 0 (`server.py:4102-4108`). Used for an object's users (`m_offset`), Sensitive objects and readers (`o_offset`, `r_offset`) and What changed events (`offset`) (`server.py:2477`, `3348-3348`, `3192`).
+- `paged(p, rows)`: `offset=` / `limit=` (`PAGE`, at most 1000) for Privileges (`privs`), Access, Held by and Grantees (`server.py:1472-1476`, used at `1288`, `1453`, `1669`, `1897-1900`).
+- `PAGE = 50` (`server.py:81`): the default page size of both `paged()` and `window()`.
+- Risks & fixes: `FINDINGS_PAGE` 100 per answer (`limit=` up to 500); counts and groups cover every finding; one finding's detail and fix through `/api/finding?id=` (`server.py:4215`, `3506`, `3544`).
+- Review: `REVIEW_PAGE` 50 (`limit=` up to 1000) (`server.py:4556`, `3770`).
 - Tests: `test_paged` (`test_server.py:103-245`), `test_rules_paged` (`test_server.py:1291-1320`), `test_big_lanes` (`test_server.py:367-409`).

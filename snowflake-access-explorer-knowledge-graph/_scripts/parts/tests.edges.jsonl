@@ -49,30 +49,30 @@
 {"from": "test_case:test_server.py:test_objuse", "to": "function:server.py:objuse_rows", "type": "illustrates", "evidence": "test_server.py:1520", "status": "verified"}
 {"from": "test_case:test_server.py:test_objuse", "to": "function:server.py:objuse_csv", "type": "illustrates", "evidence": "test_server.py:1545", "status": "verified"}
 {"from": "test_case:test_server.py:test_objuse", "to": "function:server.py:home_page", "type": "illustrates", "evidence": "test_server.py:1547", "status": "verified"}
-{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:access.py:skipped_rules", "type": "illustrates", "evidence": "test_server.py:2095", "status": "verified"}
-{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:rules_page", "type": "illustrates", "evidence": "test_server.py:2097", "status": "verified"}
-{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:find_page", "type": "illustrates", "evidence": "test_server.py:2113", "status": "verified"}
-{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:flow_csv", "type": "illustrates", "evidence": "test_server.py:2125", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:access_page", "type": "illustrates", "evidence": "test_server.py:2139", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:access_all", "type": "illustrates", "evidence": "test_server.py:2143", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:request_page", "type": "illustrates", "evidence": "test_server.py:2153", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2154", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2163", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:usage_page", "type": "illustrates", "evidence": "test_server.py:2174", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:rules_csv", "type": "illustrates", "evidence": "test_server.py:2179", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:review_page", "type": "illustrates", "evidence": "test_server.py:2185", "status": "verified"}
-{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:sensitive_page", "type": "illustrates", "evidence": "test_server.py:2198", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2213", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:sensitive_page", "type": "illustrates", "evidence": "test_server.py:2217", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2227", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:whatif_page", "type": "illustrates", "evidence": "test_server.py:2239", "status": "verified"}
-{"from": "test_case:test_server.py:test_answer_first", "to": "function:access.py:what_if", "type": "illustrates", "evidence": "test_server.py:2242", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:subject_risks", "type": "illustrates", "evidence": "test_server.py:2257", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:object_risks", "type": "illustrates", "evidence": "test_server.py:2283", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:access_page", "type": "illustrates", "evidence": "test_server.py:2257", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:role_page", "type": "illustrates", "evidence": "test_server.py:2278", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2283", "status": "verified"}
-{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2292", "status": "verified"}
+{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:access.py:skipped_rules", "type": "illustrates", "evidence": "test_server.py:2141", "status": "verified"}
+{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:rules_page", "type": "illustrates", "evidence": "test_server.py:2143", "status": "verified"}
+{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:find_page", "type": "illustrates", "evidence": "test_server.py:2159", "status": "verified"}
+{"from": "test_case:test_server.py:test_not_read_and_caps", "to": "function:server.py:flow_csv", "type": "illustrates", "evidence": "test_server.py:2171", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:access_page", "type": "illustrates", "evidence": "test_server.py:2185", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:access_all", "type": "illustrates", "evidence": "test_server.py:2189", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:request_page", "type": "illustrates", "evidence": "test_server.py:2199", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2200", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2209", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:usage_page", "type": "illustrates", "evidence": "test_server.py:2220", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:rules_csv", "type": "illustrates", "evidence": "test_server.py:2225", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:review_page", "type": "illustrates", "evidence": "test_server.py:2231", "status": "verified"}
+{"from": "test_case:test_server.py:test_correct_answers", "to": "function:server.py:sensitive_page", "type": "illustrates", "evidence": "test_server.py:2244", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2259", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:sensitive_page", "type": "illustrates", "evidence": "test_server.py:2263", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2273", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "function:server.py:whatif_page", "type": "illustrates", "evidence": "test_server.py:2285", "status": "verified"}
+{"from": "test_case:test_server.py:test_answer_first", "to": "function:access.py:what_if", "type": "illustrates", "evidence": "test_server.py:2288", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:subject_risks", "type": "illustrates", "evidence": "test_server.py:2303", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:object_risks", "type": "illustrates", "evidence": "test_server.py:2329", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:access_page", "type": "illustrates", "evidence": "test_server.py:2303", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:role_page", "type": "illustrates", "evidence": "test_server.py:2324", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:2329", "status": "verified"}
+{"from": "test_case:test_server.py:test_risks", "to": "function:server.py:check_page", "type": "illustrates", "evidence": "test_server.py:2338", "status": "verified"}
 {"from": "test_case:test_sql.py:test_blocked", "to": "function:sql:TF_CAN", "type": "illustrates", "evidence": "test_sql.py:256", "status": "verified"}
 {"from": "test_case:test_sql.py:test_blocked", "to": "function:access.py:can", "type": "illustrates", "evidence": "test_sql.py:257", "status": "verified"}
 {"from": "test_case:test_sql.py:test_blocked", "to": "function:access.py:gap_text", "type": "illustrates", "evidence": "test_sql.py:257", "status": "verified"}
@@ -106,12 +106,12 @@
 {"from": "test_case:test_server.py:test_one_more", "to": "function:server.py:one_more", "type": "illustrates", "evidence": "test_server.py:1090", "status": "verified"}
 {"from": "test_case:test_server.py:test_who_groups", "to": "function:server.py:who_page", "type": "illustrates", "evidence": "test_server.py:1100", "status": "verified"}
 {"from": "test_case:test_server.py:test_who_groups", "to": "function:server.py:who_all", "type": "illustrates", "evidence": "test_server.py:1101", "status": "verified"}
-{"from": "test_case:test_server.py:test_builtin_hidden", "to": "business_rule:builtin_hidden", "type": "illustrates", "evidence": "test_server.py:2297", "status": "verified"}
-{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/check", "type": "illustrates", "evidence": "test_server.py:2299", "status": "verified"}
-{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/who", "type": "illustrates", "evidence": "test_server.py:2299", "status": "verified"}
-{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/list", "type": "illustrates", "evidence": "test_server.py:2308", "status": "verified"}
-{"from": "test_case:test_server.py:test_kept_while_busy", "to": "function:server.py:serve", "type": "illustrates", "evidence": "test_server.py:2319", "status": "verified"}
-{"from": "test_case:test_server.py:test_kept_while_busy", "to": "endpoint:GET /api/home", "type": "illustrates", "evidence": "test_server.py:2318", "status": "verified"}
+{"from": "test_case:test_server.py:test_builtin_hidden", "to": "business_rule:builtin_hidden", "type": "illustrates", "evidence": "test_server.py:2343", "status": "verified"}
+{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/check", "type": "illustrates", "evidence": "test_server.py:2345", "status": "verified"}
+{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/who", "type": "illustrates", "evidence": "test_server.py:2345", "status": "verified"}
+{"from": "test_case:test_server.py:test_builtin_hidden", "to": "endpoint:GET /api/list", "type": "illustrates", "evidence": "test_server.py:2354", "status": "verified"}
+{"from": "test_case:test_server.py:test_kept_while_busy", "to": "function:server.py:serve", "type": "illustrates", "evidence": "test_server.py:2365", "status": "verified"}
+{"from": "test_case:test_server.py:test_kept_while_busy", "to": "endpoint:GET /api/home", "type": "illustrates", "evidence": "test_server.py:2364", "status": "verified"}
 {"from": "test_case:test_sql.py:test_apps", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "illustrates", "evidence": "test_sql.py:593", "status": "verified"}
 {"from": "test_case:test_sql.py:test_apps", "to": "table:TBL_ACCESS_APP", "type": "illustrates", "evidence": "test_sql.py:571", "status": "verified"}
 {"from": "test_case:test_server.py:test_paged", "to": "function:server.py:collineage_page", "type": "illustrates", "evidence": "test_server.py:175-233", "status": "verified"}
@@ -143,9 +143,9 @@
 {"from": "test_case:test_server.py:test_files_runs", "to": "endpoint:GET /api/sql", "type": "illustrates", "evidence": "test_server.py:321", "status": "verified"}
 {"from": "test_case:test_server.py:test_files_runs", "to": "function:server.py:object_extra", "type": "illustrates", "evidence": "test_server.py:328", "status": "verified"}
 {"from": "test_case:test_server.py:test_files_runs", "to": "function:access.py:audit_sql", "type": "illustrates", "evidence": "test_server.py:323", "status": "verified"}
-{"from": "test_case:test_server.py:test_lineage_perf", "to": "endpoint:GET /api/collineage", "type": "illustrates", "evidence": "test_server.py:2375", "status": "verified"}
-{"from": "test_case:test_server.py:test_lineage_perf", "to": "function:server.py:loops", "type": "illustrates", "evidence": "test_server.py:2375", "status": "verified"}
-{"from": "test_case:test_server.py:test_lineage_perf", "to": "function:access.py:rule30", "type": "illustrates", "evidence": "test_server.py:2381", "status": "verified"}
+{"from": "test_case:test_server.py:test_lineage_perf", "to": "endpoint:GET /api/collineage", "type": "illustrates", "evidence": "test_server.py:2421", "status": "verified"}
+{"from": "test_case:test_server.py:test_lineage_perf", "to": "function:server.py:loops", "type": "illustrates", "evidence": "test_server.py:2421", "status": "verified"}
+{"from": "test_case:test_server.py:test_lineage_perf", "to": "function:access.py:rule30", "type": "illustrates", "evidence": "test_server.py:2427", "status": "verified"}
 {"from": "test_case:test_sql.py:test_files", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "illustrates", "evidence": "test_sql.py:681", "status": "verified"}
 {"from": "test_case:test_sql.py:test_files", "to": "function:access.py:files_note", "type": "illustrates", "evidence": "test_sql.py:675", "status": "verified"}
 {"from": "test_case:test_sql.py:test_window_head", "to": "procedure:SP_ACCESS_SNAPSHOT", "type": "illustrates", "evidence": "test_sql.py:897", "status": "verified"}

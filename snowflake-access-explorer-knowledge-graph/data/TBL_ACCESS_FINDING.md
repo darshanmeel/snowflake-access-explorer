@@ -23,6 +23,6 @@ DDL: `sql/1_setup.sql:253-263`. Grain: one row per finding of the last run (`DEL
 
 - Procedure: `sql/1_setup.sql:2229-2291`; code from stage `STG_ACCESS_CODE` (`sql/1_setup.sql:2223-2227`, IMPORTS `sql/1_setup.sql:2235`).
 - Flow: settings -> `access.snapshot` -> `build` -> `rule_rows` (`sql/1_setup.sql:2259-2271`); write in a transaction (`sql/1_setup.sql:2276-2285`).
-- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:303`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:2278`; README.md:296).
+- Not cleaned by SP_ACCESS_SNAPSHOT (`DATA` excludes it, `sql/1_setup.sql:303`); `SP_ACCESS_FINDINGS` empties it itself on every call, so only the last run's findings stay (`sql/1_setup.sql:2278`; README.md:300).
 - Readers: SELECT granted to APP_ROLE `sql/1_setup.sql:2349`; no reader in `access.py` / `server.py` (grep); not in the DuckDB copy (`access.py:86-117`).
 - Test: `test_sql.py:283-285` runs the DDL and procedure body on DuckDB.

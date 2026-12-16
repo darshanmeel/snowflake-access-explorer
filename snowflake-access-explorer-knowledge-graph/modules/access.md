@@ -82,7 +82,7 @@ sequenceDiagram
 - `build()` calls `tidy(d)` first and sets `memo["key"]` last, so a build that stopped half way never counts as done (access.py:2628, access.py:2737); missing, NULL or unreadable data gives empty results plus a note ([business_rule:missing_data_never_fails](../logic/rules.md)).
 - `live()` must stay in step with `SP_ACCESS_SNAPSHOT` (docstring access.py:1477-1479; CLAUDE.md "Direct mode").
 - `build()` skips work when `key` matches the last build; keeps older sets in `built` up to `KEEP_BUILT` (access.py:2613-2622).
-- Example: the server calls `a.build(d, key, builtin)` under its lock (server.py:344).
+- Example: the server calls `a.build(d, key, builtin)` under its lock (server.py:345).
 
 ## Rules -> functions
 

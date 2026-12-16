@@ -26,8 +26,8 @@ flowchart LR
 
 - Env vars: SNOWFLAKE_ACCOUNT / HOST / USER / ROLE / WAREHOUSE / DATABASE / SCHEMA (sf.py:27-36); unset ones are dropped before the connect call (sf.py:43), SNOWFLAKE_PRIVATE_KEY_FILE / _PWD (sf.py:37-40).
 - The query tag is set only on connections this file opens; inside Snowflake the app's active session is returned as it is (sf.py:20-22). Filter: `access.py:2134-2135`, `sql/1_setup.sql:1687-1688`.
-- PrivateLink: `account=` stays the plain `SNOWFLAKE_ACCOUNT` (`<org>-<account>`, sf.py:28) and `host=` is `SNOWFLAKE_HOST` (`<org>-<account>.privatelink` + Snowflake domain, sf.py:29), plus private DNS for that host and the OCSP host; without `SNOWFLAKE_HOST` the connector uses the public host; key pair works as is, browser SSO needs the SAML integration on the PrivateLink URLs (`SAML2_SNOWFLAKE_ACS_URL`, `SAML2_SNOWFLAKE_ISSUER_URL`); inside Snowflake the app session needs none of it — README.md:194-209, README.md:227, README.html:739, processes/privatelink-login.md.
+- PrivateLink: `account=` stays the plain `SNOWFLAKE_ACCOUNT` (`<org>-<account>`, sf.py:28) and `host=` is `SNOWFLAKE_HOST` (`<org>-<account>.privatelink` + Snowflake domain, sf.py:29), plus private DNS for that host and the OCSP host; without `SNOWFLAKE_HOST` the connector uses the public host; key pair works as is, browser SSO needs the SAML integration on the PrivateLink URLs (`SAML2_SNOWFLAKE_ACS_URL`, `SAML2_SNOWFLAKE_ISSUER_URL`); inside Snowflake the app session needs none of it — README.md:198-213, README.md:231, README.html:739, processes/privatelink-login.md.
 - SSO uses the token cache (`client_store_temporary_credential`) (sf.py:41-42).
 - The limit is a statement parameter, not `ALTER SESSION`, so it is the same on a local login and on the app's session inside Snowflake (sf.py:52-54; "to verify" there). Test: `test_timeout` (test_access.py:633-669).
 - `test_read_only` records statements at this layer (test_server.py:822-865).
-- Used by: server.with_query (server.py:96-133), run_sql.py (run_sql.py:14).
+- Used by: server.with_query (server.py:97-134), run_sql.py (run_sql.py:14).

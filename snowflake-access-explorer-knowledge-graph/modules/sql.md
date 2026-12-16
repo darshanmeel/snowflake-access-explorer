@@ -98,7 +98,7 @@ flowchart TD
 ## sql/2_snapshot.sql
 
 - `SNAPSHOT`: `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')` (sql/2_snapshot.sql:11-12). The file's comment lists P_SOURCE AUTO / ACCOUNT_USAGE / SHOW (sql/2_snapshot.sql:2); the procedure also takes DEEP (sql/1_setup.sql:1908), run locally as `run.py --deep` / `DEEP=1` for Direct mode.
-- The app's "rebuild" sends the same CALL (server.py:5070).
+- The app's "rebuild" sends the same CALL (server.py:5071).
 
 ## sql/3_cleanup.sql
 

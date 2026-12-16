@@ -27,7 +27,7 @@ sequenceDiagram
 
 ## Steps
 
-1. Kinds: databases, schemas, tables (any flavour), views, functions, procedures, stages, pipes, sequences, file formats, streams, tasks, tags, masking and row access policies, integrations, compute pools (ACCOUNT_USAGE / INFORMATION_SCHEMA where a view exists), Streamlit apps, notebooks, alerts and warehouses (SHOW only) — access.py:1216-1256, README.md:405-407.
+1. Kinds: databases, schemas, tables (any flavour), views, functions, procedures, stages, pipes, sequences, file formats, streams, tasks, tags, masking and row access policies, integrations, compute pools (ACCOUNT_USAGE / INFORMATION_SCHEMA where a view exists), Streamlit apps, notebooks, alerts and warehouses (SHOW only) — access.py:1216-1256, README.md:409-411.
 2. `inventory_seen()` keys the grant rows by name before `(` (a function's grant name carries its signature, the inventory's argument names); role and account rows are skipped — access.py:1259-1267.
 3. `inventory_read()` reads level by level per kind, the first level that answers; a refused read loses only its own kind; the note lists only kinds no level read and kinds read with a fallback — access.py:1388-1439 ([read-levels.md](read-levels.md)).
 4. `inventory_rows()` gives one row per object whose ownership the grants lack: owner role, a database role as `DB.ROLE`, `None` when an application owns it or the read names no owner (listed with no holder); an object already granted keeps its kind; `INFORMATION_SCHEMA` itself is skipped — access.py:1270-1291.

@@ -139,7 +139,7 @@
 {"from": "module:access_queries", "to": "file:access_queries/make_notebook.py", "type": "contains", "evidence": "access_queries/make_notebook.py:1", "status": "verified"}
 {"from": "module:access_queries", "to": "file:access_queries/test_queries.py", "type": "contains", "evidence": "access_queries/test_queries.py:1", "status": "verified"}
 {"from": "module:access_queries", "to": "file:access_queries/README.md", "type": "contains", "evidence": "access_queries/README.md:1", "status": "verified"}
-{"from": "process:test", "to": "file:access_queries/test_queries.py", "type": "calls", "evidence": "CLAUDE.md:130", "status": "verified"}
+{"from": "process:test", "to": "file:access_queries/test_queries.py", "type": "calls", "evidence": "CLAUDE.md:132", "status": "verified"}
 {"from": "file:access_queries/test_queries.py", "to": "function:access.py:fake", "type": "calls", "evidence": "access_queries/test_queries.py:239", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "module:access_queries", "type": "documents", "evidence": "access_queries/README.md:1-15", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "task:access_queries/1_user_roles.sql:1_user_roles", "type": "documents", "evidence": "access_queries/README.md:21", "status": "verified"}
@@ -152,12 +152,12 @@
 {"from": "document:access_queries/README.md", "to": "file:access_queries/make_notebook.py", "type": "documents", "evidence": "access_queries/README.md:28", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "access_queries/README.md:29", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "access_queries/README.md:42-87", "status": "verified"}
-{"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:442-494", "status": "verified"}
-{"from": "document:README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "README.md:455", "status": "verified"}
-{"from": "document:README.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "README.md:494", "status": "verified"}
-{"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:497", "status": "verified"}
-{"from": "document:CLAUDE.md", "to": "module:access_queries", "type": "documents", "evidence": "CLAUDE.md:79", "status": "verified"}
-{"from": "document:CLAUDE.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "CLAUDE.md:130", "status": "verified"}
+{"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:446-498", "status": "verified"}
+{"from": "document:README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "README.md:459", "status": "verified"}
+{"from": "document:README.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "README.md:498", "status": "verified"}
+{"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:501", "status": "verified"}
+{"from": "document:CLAUDE.md", "to": "module:access_queries", "type": "documents", "evidence": "CLAUDE.md:81", "status": "verified"}
+{"from": "document:CLAUDE.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "CLAUDE.md:132", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "file:access_queries/make_notebook.py", "type": "documents", "evidence": "access_queries/README.md:85", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:2", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/2_user_access.sql:2", "status": "verified"}

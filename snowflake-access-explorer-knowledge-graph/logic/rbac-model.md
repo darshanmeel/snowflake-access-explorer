@@ -44,7 +44,7 @@ flowchart LR
 - `admin_paths()`: per admin role at most `MAX_PATHS` paths, shortest first, via `shortest()` + `listed()` + `capped_paths()` (`access.py:3926-3932`), `account_privs()` (`access.py:4011-4017`), `admin_holders()` (`access.py:4031-4039`), `admin_ways()` (`access.py:4052-4059`).
   Example: `admin_holders()` -> `ADMIN_01 > SECURITYADMIN`, `F_SECURITY > SYSADMIN`, `OPS_01 > SYSADMIN`; `account_privs("F_SECURITY")` -> `MANAGE GRANTS`.
 - `admin_holders()` keeps at most `MAX_PATHS` paths per grantee and admin role (`admin_ways()` counts them all) (`access.py:4031-4041`).
-- Object page banner: the admin paths of users (`from_user`) listed up to `MAX_ADMIN_PATHS` (20); `admin_users` and `admin_total` count all of them (`server.py:2446`, `server.py:2468`, `server.py:2522`).
+- Object page banner: the admin paths of users (`from_user`) listed up to `MAX_ADMIN_PATHS` (20); `admin_users` and `admin_total` count all of them (`server.py:2447`, `server.py:2469`, `server.py:2523`).
 
 ## Objects with no holder
 - The object inventory adds an `OWNERSHIP` row for every object the grants miss; one whose owner is no role (an application, or the read named none) has no grantee: `tidy()` keeps it apart in `UNOWNED`, `build()` adds it to `kinds` only, so it is listed with no holder and never walked (`access.py:2834-2835`, `2010`, `1872-1874`; [reads.md](reads.md)).
@@ -56,6 +56,6 @@ flowchart LR
 - `builtin_info()`: label, grants, roles, objects for the fold box (`access.py:2858-2866`). Fake: 367 hidden grants, 353 objects (verified).
 - Graph: one `BUILTIN_NODE` fold box under PUBLIC (`access.py:5488-5491`, `builtin_info` `access.py:2858-2866`).
 - Default PUBLIC account privileges `DEFAULT_PUBLIC` are not rule 9 (`access.py:62-64`, `7370`).
-- `builtin=1` shows them: `session(view, sid, builtin)` -> `a.build(d, key, builtin)` (`server.py:330-356`, `server.py:344`).
+- `builtin=1` shows them: `session(view, sid, builtin)` -> `a.build(d, key, builtin)` (`server.py:331-357`, `server.py:345`).
 - Test: `test_builtin` (`test_access.py:1815`).
-- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2869-2875`, `server.py:3225`, `server.py:3514`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2535-2539`). Tests: `test_builtin_on` (`test_access.py:1879`), `test_builtin_hidden` (`test_server.py:2297`).
+- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2869-2875`, `server.py:3226`, `server.py:3515`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2536-2540`). Tests: `test_builtin_on` (`test_access.py:1879`), `test_builtin_hidden` (`test_server.py:2343`).
