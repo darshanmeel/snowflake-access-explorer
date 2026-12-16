@@ -14,6 +14,7 @@ import pathlib
 import re
 import threading
 import time
+import zipfile
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -5462,10 +5463,44 @@ def export(fresh=False):
     return 0
 
 
+def zip_export(max_mb):
+    """run.py --zip: the kept parts as .cache/reads/<key>.zip, or parts of at most max_mb MB each."""
+    m = cache.parts_of(KEY)
+    if not m:
+        print(f"Nothing to zip: no parts in {cache.parts_dir(KEY)} (python run.py --export reads them)")
+        return 1
+    bad = [k for k, v in m.items() if v["status"] != "ok"]
+    if bad:  # a build elsewhere is offline: it could never read them
+        print(f"Not zipped: {len(bad)} parts timed out ({', '.join(bad)}). Run python run.py --export again first.")
+        return 1
+    for z in cache.zip_parts(KEY, max_mb):
+        print(f"wrote {z} ({z.stat().st_size / 2**20:.1f} MB)")
+    return 0
+
+
+def unzip_export(path):
+    """run.py --unzip: a zip from --zip (any one part) into .cache/reads/, then python run.py --build builds from it."""
+    try:
+        d = cache.unzip_parts(path)
+    except (OSError, ValueError, zipfile.BadZipFile) as x:
+        print(f"Not unzipped: {a.line(x)}")
+        return 1
+    cache.drop(d.name)  # the next start builds from these parts, not from an older local copy
+    print(f"{len(cache.parts_of(d.name))} parts in {d}. Start the app on them: python run.py --build"
+          + ("" if d.name == cache.parts_dir(KEY).name else f" (with the settings that name them {d.name})"))
+    return 0
+
+
 if __name__ == "__main__":
     import sys
+    if "--unzip" in sys.argv:
+        sys.exit(unzip_export(sys.argv[sys.argv.index("--unzip") + 1]))
+    if "--export" in sys.argv and export("--fresh" in sys.argv):
+        sys.exit(1)
+    if "--zip" in sys.argv:
+        sys.exit(zip_export(float(sys.argv[sys.argv.index("--zip") + 1])))
     if "--export" in sys.argv:
-        sys.exit(export("--fresh" in sys.argv))
+        sys.exit(0)
     import uvicorn
     LOG_LINES = True
     uvicorn.run(make_app(), log_config=quiet_log(), host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("WEB_PORT", "8000")))

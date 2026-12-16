@@ -715,6 +715,7 @@ python run.py --fake                              # fake data: http://localhost:
 <tr><td>Another port</td><td><code>python run.py --port 9000</code></td></tr>
 <tr><td>Only read Snowflake (stage 1), resumable</td><td><code>python run.py --export</code> (<code>--fresh</code>: every part again)</td></tr>
 <tr><td>Deep read: external table to stage links, file registrations, directory stages</td><td><code>python run.py --deep</code> (<code>DEEP=1</code>; procedure: <code>CALL SP_ACCESS_SNAPSHOT('DEEP')</code>): minutes on a big account; later reads keep its result</td></tr><tr><td>Only build from the parts kept (stage 2)</td><td><code>python run.py --build</code>: never reads Snowflake</td></tr>
+<tr><td>Move an export to another machine</td><td><code>python run.py --export --zip</code> (or <code>--zip</code> alone): <code>.cache/reads/shared_data.zip</code>, or parts of at most 25 MB each (<code>--max-mb N</code>); there <code>python run.py --unzip shared_data.zip</code> (any one part, all next to it), then <code>python run.py --build</code> with the same <code>.env</code> settings</td></tr>
 <tr><td>Local copies in another folder</td><td><code>python run.py --cache-dir D:\copies</code> (<code>CACHE_DIR</code>): used if present, else written there</td></tr>
 <tr><td>A synthetic big account</td><td><code>python run.py --fake twin --scale 0.1</code>: a tenth of its size, every name made up</td></tr>
 </tbody></table>

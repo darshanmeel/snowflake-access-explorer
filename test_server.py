@@ -1932,12 +1932,58 @@ def test_parts():
         assert load(offline=True) == second and asked == []
         cache.clear_parts("k")
         assert load() == second and len(asked) == 6
+        zip_round(cache)
     finally:
         cache.DIR, cache.HOURS = old
     assert run.command(["--export", "--fresh"], {})[0][1:] == ["server.py", "--export", "--fresh"]
+    assert run.command(["--export", "--zip"], {})[0][1:] == ["server.py", "--export", "--zip", "25"]
+    assert run.command(["--zip", "--max-mb", "5"], {})[0][1:] == ["server.py", "--zip", "5.0"]
+    cmd = run.command(["--unzip", "x.zip"], {})[0]
+    assert cmd[1:3] == ["server.py", "--unzip"] and os.path.isabs(cmd[3])
     assert run.command(["--build"], {})[1]["BUILD_ONLY"] == "1"
     assert "BUILD_ONLY" not in run.command([], {})[1]
     assert os.path.isabs(run.command(["--cache-dir", "c"], {})[1]["CACHE_DIR"]) and "CACHE_DIR" not in run.command([], {})[1]
+
+
+def zip_round(cache):
+    """The parts zipped (one zip, or parts of at most max_mb each, written as zstd parquet) and unzipped back as they
+    were; a missing part, an entry outside the folder and an old.pkl that is more than plain values are refused."""
+    import pickle
+    import zipfile
+    d = cache.parts_dir("k")
+    cache.write_part(d / "big.parquet", [{"S": os.urandom(32000).hex(), "N": i} for i in range(40)])
+    import datetime as dt
+    import pytz
+    at = dt.datetime(2026, 12, 1, 9, tzinfo=pytz.FixedOffset(-480))  # TIMESTAMP_TZ as the connector answers it
+    (d / "old.pkl").write_bytes(pickle.dumps({"AT": at, "FROM": {"x": 1}}))
+    assert cache.plain((d / "old.pkl").read_bytes())["AT"] == at
+    want = {f.name: f.read_bytes() for f in d.iterdir()}
+    if cache.engine() == "pyarrow":
+        import pyarrow.parquet as pq
+        assert pq.ParquetFile(d / "big.parquet").metadata.row_group(0).column(0).compression == "ZSTD"
+    one = cache.zip_parts("k")
+    assert [z.name for z in one] == ["k.zip"]
+    many = cache.zip_parts("k", 0.5)
+    assert len(many) > 1 and all(z.name.endswith(f"of{len(many)}.zip") for z in many) and not one[0].exists()
+    many[0].replace(cache.DIR / "elsewhere.zip")
+    try:
+        cache.unzip_parts(many[-1])
+        raise AssertionError("a missing part was unzipped")
+    except ValueError:
+        pass
+    (cache.DIR / "elsewhere.zip").replace(many[0])
+    cache.clear_parts("k")
+    assert cache.unzip_parts(many[1]) == d and {f.name: f.read_bytes() for f in d.iterdir()} == want
+    for name, data in (("k/../x.parquet", b""), ("k/run.py", b""), ("k/old.pkl", pickle.dumps(os.system))):
+        bad = cache.DIR / "bad.zip"
+        with zipfile.ZipFile(bad, "w") as zf:
+            zf.writestr(name, data)
+        try:
+            cache.unzip_parts(bad)
+            raise AssertionError(f"{name} was unzipped")
+        except (ValueError, pickle.UnpicklingError):
+            pass
+    assert {f.name: f.read_bytes() for f in d.iterdir()} == want
 
 
 def test_cache_lock():

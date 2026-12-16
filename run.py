@@ -10,6 +10,9 @@
                                    table and stage (minutes on a big account); other reads keep its results
     python run.py --export         stage 1 only: Snowflake -> .cache/reads/ parts (the missing ones; --fresh: all), exit
     python run.py --build          stage 2 only: build from the parts kept, never read Snowflake, then serve
+    python run.py --export --zip   then zip the parts to move them: .cache/reads/shared_data.zip, or parts of at most
+                                   25 MB each (--max-mb N); --zip alone zips the parts already kept
+    python run.py --unzip F.zip    on the other machine (any one part; all next to it), then python run.py --build
     python run.py --cache-dir D:\c  the local copies there (CACHE_DIR): used if present, else written there
 
 Default: both stages, one after the other, when the shared data is loaded. A part is read again only on a manual
@@ -38,6 +41,9 @@ def command(argv=None, env=os.environ):
     stage = p.add_mutually_exclusive_group()
     stage.add_argument("--export", action="store_true")
     stage.add_argument("--build", action="store_true")
+    stage.add_argument("--unzip", metavar="ZIP")
+    p.add_argument("--zip", action="store_true")
+    p.add_argument("--max-mb", type=float)
     p.add_argument("--fresh", action="store_true")
     p.add_argument("--cache-dir")
     args = p.parse_args(argv)
@@ -54,8 +60,15 @@ def command(argv=None, env=os.environ):
         env["CACHE_DIR"] = os.path.abspath(args.cache_dir)
     if args.fresh and not args.export:
         p.error("--fresh goes with --export")
-    if args.export:
-        return [sys.executable, "server.py", "--export"] + ["--fresh"] * args.fresh, env
+    if args.max_mb is not None and (not args.zip or args.max_mb <= 0):
+        p.error("--max-mb goes with --zip and is above 0")
+    if args.zip and (args.build or args.unzip):
+        p.error("--zip goes with --export, or alone")
+    if args.unzip:  # from where run.py was started, as --cache-dir
+        return [sys.executable, "server.py", "--unzip", os.path.abspath(args.unzip)], env
+    if args.export or args.zip:
+        return ([sys.executable, "server.py"] + ["--export"] * args.export + ["--fresh"] * args.fresh
+                + ["--zip", str(args.max_mb or 25)] * args.zip), env
     if args.build:
         env["BUILD_ONLY"] = "1"
     if args.app == "streamlit":

@@ -10,7 +10,9 @@ Read-only Streamlit app that explains Snowflake access: who has what, and throug
   `.cache/` (git-ignored, `cache.py`: `shared_data.pkl`, one per `CACHE_DIR`, fake data named by `cache.name()`, plus the previous one as `<key>.prev.pkl` for What changed and the comparison as `<key>.diff.pkl` (made by the refresh while the replaced data is still built, `server.compared`), `my_data.pkl` for My access; no expiry, kept until read again; `CACHE_HOURS=0` = memory
   only), plus the SQL copy `.cache/access.duckdb` (`cache.sql_copy`: the `TBL_ACCESS_` tables, same columns as
   `sql/1_setup.sql`, one schema per cache key, the read before as `TBL_ACCESS_*_PREV`; always on, `DUCKDB=1` also fake
-  data; skipped with a note without duckdb, which is in both requirements files); in memory until read again. Inside Snowflake (SiS) memory only, no disk. Data needs no real time: the UI shows
+  data; skipped with a note without duckdb, which is in both requirements files); in memory until read again. The
+  export's parts (`.cache/reads/<key>/`, zstd Parquet) move as zips (`run.py --zip`, at most `--max-mb` 25 each;
+  `--unzip` refuses a missing part, paths outside one folder and an `old.pkl` that is more than plain values). Inside Snowflake (SiS) memory only, no disk. Data needs no real time: the UI shows
   "Data from <time>" and a refresh (Read Snowflake again) that reads again.
 - The app reads only the `TBL_ACCESS_` snapshot tables in the shared view. `SP_ACCESS_SNAPSHOT` (sql/1_setup.sql) fills them from
   ACCOUNT_USAGE, or SHOW when ACCOUNT_USAGE is not readable (ACCESS_HISTORY into `TBL_ACCESS_OBJECT_USE` and, with QUERY_HISTORY + SESSIONS, into `TBL_ACCESS_ACTIVITY`, OBJECT_DEPENDENCIES into `TBL_ACCESS_DEPENDENCY` and column lineage plus copy hops (`MOVE` rows, ACCESS_HISTORY only, `LINEAGE_DAYS` 365) into `TBL_ACCESS_LINEAGE`, are optional may-fail steps; the activity read copies the days the last OK run has and reads only newer ones, plus once the older days a wider window adds (`head_end`, from SOURCES `<step>_from`; object use and lineage the same), `access.activity_start` does the same in Direct mode), and writes nothing else.

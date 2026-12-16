@@ -171,9 +171,13 @@ python run.py --direct | --objects   # SOURCE for this run
 python run.py --port 9000        # another port
 python run.py --export           # stage 1 only: Snowflake -> .cache/reads/ parts, then exit (--fresh: every part again)
 python run.py --build            # stage 2 only: build from the parts kept, never read Snowflake, then serve
+python run.py --export --zip     # then zip the parts to move them (--zip alone: the parts kept; --max-mb N, default 25)
+python run.py --unzip shared_data.zip   # on the other machine (or any one part), then python run.py --build
 python run.py --cache-dir D:\copies   # local copies there (CACHE_DIR): used if present, else written there
 ```
-A load runs two stages. **Export** keeps every Snowflake read as a Parquet part in `.cache/reads/<key>/` (`parts.json` lists the finished ones), so a load that stops resumes with only the missing parts. **Build** makes the role graph, the rules and the DuckDB copy from the parts. A part is read again only on a manual **Rebuild snapshot** / **Read Snowflake again**, or `--export --fresh`; a part that timed out is read again on the next load.
+A load runs two stages. **Export** keeps every Snowflake read as a Parquet part in `.cache/reads/<key>/` (`parts.json` lists the finished ones), so a load that stops resumes with only the missing parts. **Build** makes the role graph, the rules and the DuckDB copy from the parts. A part is read again only on a manual **Rebuild snapshot** / **Read Snowflake again**, or `--export --fresh`; a part that timed out is read again on the next load. Parts are written with zstd compression.
+
+To build on another machine, `--zip` writes the parts as `.cache/reads/shared_data.zip`, or as `shared_data.part1of3.zip`, `part2of3` and so on of at most 25 MB each (`--max-mb N`), largest files first. `--unzip` takes any one part, refuses the set when one is missing, and replaces the parts of the same name. Build there with the same `.env` settings (account, user, role, days): they decide the reads, and so the part names. The zip holds the account's grants and activity, so it travels like the data it is. `old.pkl` in it loads only plain values (no code). One file bigger than the limit gets a part of its own, bigger than the limit.
 Both apps can run side by side to compare them: `APP=web|streamlit` picks the default, `WEB_PORT` (8000) and `STREAMLIT_PORT` (8501) the ports. Stop with Ctrl+C.
 
 The fake account has users, functional, technical and group roles, admin holders, sensitive tags, masking policies and at least one finding for each of the 30 rules. **My access** shows one demo user's slice (`ENGINEER_01`, or `DEMO_USER=<name>`).

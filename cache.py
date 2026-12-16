@@ -13,6 +13,7 @@ import decimal
 import functools
 import hashlib
 import importlib
+import io
 import os
 import pathlib
 import json
@@ -21,6 +22,7 @@ import re
 import shutil
 import threading
 import time
+import zipfile
 
 import access  # loads .env; access.INSIDE: no local disk
 
@@ -405,7 +407,7 @@ def write_part(f, rows):
         import pyarrow as pa
         import pyarrow.parquet as pq
         cols = list(dict.fromkeys(k for r in rows for k in r))  # a wave's statements may answer other columns
-        pq.write_table(pa.table({c: [r.get(c) for r in rows] for c in cols}), tmp)
+        pq.write_table(pa.table({c: [r.get(c) for r in rows] for c in cols}), tmp, compression="zstd")
     else:  # DuckDB: one typed list per column, as sql_copy() inserts
         import duckdb
         cols = list(dict.fromkeys(k for r in rows for k in r))
@@ -419,10 +421,90 @@ def write_part(f, rows):
         try:
             con.execute("CREATE TABLE t (" + ", ".join(access.ident(c) + " " + t for c, t in zip(names, types)) + ")")
             con.execute("INSERT INTO t SELECT " + ", ".join(f"UNNEST(?::{t}[])" for t in types), vals)
-            con.execute("COPY t TO '" + str(tmp).replace("'", "''") + "' (FORMAT parquet)")
+            con.execute("COPY t TO '" + str(tmp).replace("'", "''") + "' (FORMAT parquet, COMPRESSION zstd)")
         finally:
             con.close()
     tmp.replace(f)
+
+
+ZIP_MB = 25  # run.py --zip: the largest zip; --max-mb sets another
+
+
+def zip_parts(key, max_mb=ZIP_MB):
+    """The kept parts of key as .cache/reads/<key>.zip, or <key>.part1of3.zip ... of at most max_mb each, to move an
+    export to another machine (run.py --unzip there). The largest files first, each into the first part with room;
+    every part keeps the folder's own paths, and the count in the name lets --unzip tell when a part is missing."""
+    d = parts_dir(key)
+    for old in [d.with_name(d.name + ".zip"), *d.parent.glob(d.name + ".part*.zip")]:
+        old.unlink(missing_ok=True)
+    files = sorted((f for f in d.iterdir() if f.is_file() and not f.name.endswith(".tmp")), key=lambda f: -f.stat().st_size)
+    limit, parts = max_mb * 2**20, []
+    for f in files:  # zstd parquet hardly shrinks in a zip, so its size plus the zip's headers is a safe bound
+        size = f.stat().st_size * 1.001 + 200 + 2 * len(d.name + f.name)
+        part = next((p for p in parts if p[0] + size <= limit), None)
+        if part is None:
+            part = [22, []]  # the end-of-archive record
+            parts.append(part)
+        part[0] += size
+        part[1].append(f)
+    out = []
+    for i, (_, fs) in enumerate(parts, 1):
+        z = d.with_name(d.name + (f".part{i}of{len(parts)}" if len(parts) > 1 else "") + ".zip")
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+            for f in fs:
+                zf.write(f, f"{d.name}/{f.name}")
+        out.append(z)
+    return out
+
+
+class Plain(pickle.Unpickler):
+    """Loads only plain values (dict, list, str, numbers, dates, Decimal): old.pkl from another machine's zip."""
+    OK = {("datetime", "datetime"), ("datetime", "date"), ("datetime", "timezone"), ("datetime", "timedelta"),
+          ("datetime", "time"), ("decimal", "Decimal"),
+          ("builtins", "set"), ("builtins", "frozenset"), ("pytz", "_p"), ("pytz", "_UTC"),
+          ("pytz", "FixedOffset")}  # time zones as the connector answers them (TIMESTAMP_TZ: pytz.FixedOffset)
+
+    def find_class(self, module, name):
+        if (module, name) not in self.OK:
+            raise pickle.UnpicklingError(f"{module}.{name} is not allowed in old.pkl")
+        return super().find_class(module, name)
+
+
+def plain(b):
+    return Plain(io.BytesIO(b)).load()
+
+
+def unzip_parts(path):
+    """A zip from zip_parts (or any one of its parts: every part must be next to it) into .cache/reads/, replacing the
+    parts of the same name. Returns the folder. Refuses a missing part and any entry outside one folder."""
+    path = pathlib.Path(path)
+    m = re.fullmatch(r"(.+)\.part(\d+)of(\d+)\.zip", path.name, re.IGNORECASE)
+    zips = [path.with_name(f"{m[1]}.part{i}of{m[3]}.zip") for i in range(1, int(m[3]) + 1)] if m else [path]
+    missing = [z.name for z in zips if not z.is_file()]
+    if missing:
+        raise ValueError(f"missing: {', '.join(missing)}; put every part in the same folder")
+    names, old = [], None
+    for z in zips:
+        with zipfile.ZipFile(z) as zf:
+            names += zf.namelist()
+            old = next((zf.read(x) for x in zf.namelist() if x.endswith("/old.pkl")), old)
+    top = {x.split("/")[0] for x in names}
+    if len(top) != 1 or not re.fullmatch(r"\w[\w.-]*", next(iter(top))) or not all(
+            re.fullmatch(re.escape(next(iter(top))) + r"/(\w[\w.-]*\.parquet|parts\.json|old\.pkl)", x) for x in names):
+        raise ValueError(f"{path.name} is not a parts zip (one folder of .parquet files, parts.json, old.pkl)")
+    if old is not None:
+        try:
+            plain(old)  # a pickle runs code when loaded: only plain values pass
+        except Exception as x:
+            raise ValueError(f"old.pkl refused: {x}") from None
+    d = DIR / "reads" / top.pop()
+    with lock(d.name):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        for z in zips:
+            with zipfile.ZipFile(z) as zf:
+                zf.extractall(d.parent)
+    return d
 
 
 def read_part(f):
