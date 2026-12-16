@@ -22,7 +22,7 @@ export type TabKey =
   | "execute" | "read" | "write" | "own" | "manage" | "all";
 
 export type UserStatus = "active" | "dormant" | "never" | "disabled";
-export type Page = "home" | "access" | "user" | "role" | "object" | "tablelineage" | "collineage" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "activity" | "changes";
+export type Page = "home" | "access" | "user" | "role" | "object" | "tablelineage" | "collineage" | "check" | "graph" | "see" | "compare" | "request" | "sensitive" | "flow" | "rules" | "review" | "whatif" | "usage" | "objuse" | "waste" | "activity" | "changes";
 
 /** Node ids from start to end: user/role ... grant holder, then the object when there is one. */
 export type Path = string[];
@@ -523,6 +523,27 @@ export interface UserPage {
 /** One page of a table paged on the server (GET privs: rows are ObjRow of components/tabs.ts). */
 export interface Paged<R> { rows: R[]; total: number; offset: number; limit: number }
 
+/** One object on Waste and savings: written (seconds, queries, runs: procedures, tasks or users that wrote it),
+ * copied into (sources) or loaded into (bytes), and read by nobody. gone: no longer in the inventory. */
+export interface WasteRow { object: string; type: string | null; gone?: boolean; seconds?: number; queries?: number; last?: string;
+  runs?: string[]; people?: string[]; sources?: string[]; bytes?: number }
+
+/** Waste and savings (/api/waste): work spent on what nobody reads (warehouse seconds of the writes, bytes of the
+ * loads; no credits are read) and access nobody uses (rule counts); one page of part= writes | copies | loads. */
+export interface WastePage {
+  view: string; available: boolean; reason: string | null; part: "overview" | "writes" | "copies" | "loads" | "people";
+  gone: boolean; q: string; days: number; use_days: number;
+  writes: { written: number; unread: number; gone: number; seconds: number; unread_seconds: number; gone_seconds: number;
+    kinds: Record<string, number>; warehouses: { name: string; seconds: number }[]; warehouses_total: number;
+    runs: { name: string; seconds: number }[]; runs_total: number; people: number };
+  copies: { targets: number; unread: number; sources: number; fan: number; gone: number };
+  loads: { bytes: number; unread_bytes: number; targets: number };
+  apps: { total: number; unused: string[] };
+  access: { dormant: number; disabled: number; orphans: number; stale_sensitive: number };
+  rows: WasteRow[]; total: number; offset: number; limit: number;
+  refs?: Refs;
+}
+
 export type HoldCell = "direct" | "inherited" | "owner" | "lacks";
 
 export interface HeldRow {
@@ -881,8 +902,14 @@ export interface SensitivePage {
   row_list: { object: string; policies: string[]; sensitive: boolean; readers: number; all_rows: string[]; some_rows: string[]; known: boolean }[];
   row_total: number;
   row_offset: number;
+  /** every column tag against masking, most columns first: sensitive = columns whose value SENSITIVE_TAGS counts,
+   * listed = SENSITIVE_TAGS names the tag, drives = a masking policy hangs on the tag */
+  coverage: TagCover[];
+  suggest: string | null; // SENSITIVE_TAGS that also counts the tags masking hangs on, when some are missing
   refs: Refs;
 }
+
+export interface TagCover { tag: string; name: string; values: number; columns: number; masked: number; sensitive: number; objects: number; listed: boolean; drives: boolean }
 
 export interface StalePerson { user: string; status: UserStatus; service: boolean; roles: number; findings: number; sensitive: boolean; last_login: string | null; holds?: string[]; reads?: string; login?: string }
 
@@ -917,6 +944,7 @@ export interface FindingGroup {
   people: number | null; // by rule, object and grantee
   kind: NodeKind | null; // the grantee's (grid, grantee)
   objects?: number; // by grantee: the objects its findings are on
+  num?: string; via?: string; // by cause ("7|ROLE"): the rule, and the role behind every finding (else the grantee)
   said?: { text: string; findings: number | null }[]; // by grantee: what most of its findings say, objects as "…" (rule 17: one example, findings null)
   said_total?: number; // patterns in all
   tags?: string[]; // rule 17: why the role counts as read-only (named / used read-only)
@@ -929,7 +957,7 @@ export interface RulesPage {
   view: View;
   scope: "account" | "mine";
   filters: { grantee: string; of: "user" | "role" | ""; sev: Severity | ""; rule: string; q: string; area: string; people: boolean; off: string[];
-    by: "rule" | "person" | "object" | "grid"; group: string | null };
+    by: "rule" | "person" | "object" | "grid" | "cause"; group: string | null };
   counts: Record<Severity | "Passing", number>; // every finding (of grantee=)
   per_rule: Record<string, number>;
   skipped: Record<string, string>; // rules that did not run: HIERARCHY=0 / ACTIVITY=0 -> "skipped (...)"
@@ -1204,6 +1232,10 @@ export interface HomePage {
   protection: { unmasked: number; unmasked_names: { object: string; column: string }[]; unmasked_columns: number; dormant: number; dormant_names: string[]; tagged: number;
     masked: number; row_tables: number } | null; // the row-policy tables are listed on Sensitive data (show=rows)
   cards: HomeCards | null; // shared only
+  /** the posture band (server.posture), shared only: findings against causes, sensitive columns masked, warehouse time
+   * on tables nobody reads (null: activity not read), inactive people holding roles */
+  posture?: { findings: number; causes: number; causes_by: Partial<Record<Severity, number>>; sens_columns: number; sens_masked: number;
+    masked_not_sensitive: number; waste_seconds: number | null; waste_tables: number | null; inactive: number; users: number } | null;
 }
 
 /** Home's area cards (server.home_cards): first NAMES names, counts per part. */

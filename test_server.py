@@ -314,7 +314,8 @@ def test_files_runs():  # stage and pipe links, Files with their usual pattern, 
     sa = js(f"/api/activity?name={stg}")  # file commands on a stage: REMOVE deletes real files
     assert [(c["command"], c["danger"]) for c in sa["file_cmds"]] == [("REMOVE", True), ("LIST", False)]
     pr = js(f"/api/who?name={proc}")  # a procedure's page: the tables it reads and writes
-    assert {(r["object"], r["action"]) for r in pr["runs"]} == {(order, "WRITE"), (raw, "READ")}
+    assert {(r["object"], r["action"]) for r in pr["runs"]} == {(order, "WRITE"), (raw, "READ"), (order, "READ"),  # it also copies the orders on
+                                                              ("DW.ODS.TBL_ODS_01", "WRITE"), ("DW.STG.TMP_ORDER_SCRATCH", "WRITE")}
     assert {r["object"] for r in js(f"/api/who?name={tsk}")["runs"]} >= {"SALES.CORE.TBL_CUSTOMER", order}
     assert js(f"/api/activity?name={tsk}")["runs"]
     for o in (order, ext, stg):  # H: the audit SQL behind An object, read-only, no query text or user names returned
@@ -603,6 +604,10 @@ def test_sensitive_rules_review():
     assert p["readers_offset"] == 2 and js("/api/sensitive?limit=0&r_offset=999")["readers"] == d["readers"]
     assert all(set(o["readers"]) == {"active", "dormant", "service", "admin"} for o in d["objects"])
     js(f"/api/sensitive?people=1&db={d['filters']['dbs'][0]}")
+    cov = {t["name"]: t for t in d["coverage"]}  # Tags: masking that hangs on a tag SENSITIVE_TAGS does not count
+    assert (cov["NETWORK_DATA"]["masked"], cov["NETWORK_DATA"]["drives"], cov["NETWORK_DATA"]["listed"]) == (1, True, False)
+    assert cov["PRIVACY_CATEGORY"]["sensitive"] == cov["PRIVACY_CATEGORY"]["columns"] and not cov["SEMANTIC_CATEGORY"]["sensitive"]
+    assert d["suggest"].endswith(",NETWORK_DATA") and d["suggest"].startswith(a.SENSITIVE_TAGS)
     r = js("/api/rules", ["counts", "per_rule", "findings", "total", "admins", "admins_total", "rows_unknown", "refs"])
     assert r["total"] and r["admins"] and r["counts"]["High"] and r["counts"]["Critical"] == 5 and r["admins_total"] == len(r["admins"])
     assert len(r["per_rule"]) == len(a.RULES) and r["filters"]["sev"] == "Critical"  # the worst severity by default
@@ -1420,6 +1425,34 @@ def test_rule_by_grantee():
     assert one["findings_total"] == g["findings"] and all(f["num"] == "18" for f in one["findings"])
 
 
+def test_rule_by_cause():
+    """By cause: a rule and the role behind its findings (rule 7's dormant readers fold into the group role they hold)."""
+    r = js("/api/rules?by=cause&sev=all")
+    assert r["total"] == sum(g["findings"] for g in r["groups"]) and r["groups_total"] < r["total"]
+    g = next(g for g in r["groups"] if g["key"] == "7|GRP_EMEA_ALL")
+    assert (g["num"], g["via"], g["findings"], g["severity"]) == ("7", "GRP_EMEA_ALL", 3, "Critical") and g["title"]
+    one = js(f"/api/rules?by=cause&sev=all&group={quote(g['key'])}")
+    assert one["findings_total"] == 3 and {f["num"] for f in one["findings"]} == {"7"}
+
+
+def test_waste():
+    """Waste and savings: the procedure's weekly copy into DW.ODS.TBL_ODS_01, which nobody reads, and its dropped scratch
+    table; a weekly load into DW.STG.TBL_STG_01; access nobody uses from the rule counts."""
+    d = js("/api/waste", ["writes", "copies", "loads", "apps", "access", "rows", "total", "refs"])
+    w = d["writes"]
+    assert d["available"] and (w["unread"], w["gone"]) == (2, 1) and w["runs"][0]["name"] == "SALES.CORE.SP_LOAD_CUSTOMER"
+    assert 0 < w["gone_seconds"] < w["unread_seconds"] <= sum(w["kinds"].values()) + 1 and w["unread_seconds"] < w["seconds"]
+    assert (d["copies"]["unread"], d["loads"]["targets"], d["apps"]["unused"]) == (1, 1, ["SALES.PIPELINE.ST_ORDER_BOARD"])
+    assert d["rows"] == [] and d["access"]["dormant"] == js("/api/home")["per_rule"]["16"]
+    r = js("/api/waste?part=writes")
+    assert [x["object"] for x in r["rows"]] == ["DW.ODS.TBL_ODS_01"] and js("/api/waste?part=writes&gone=1")["rows"][0]["object"] == "DW.STG.TMP_ORDER_SCRATCH"
+    assert js("/api/waste?part=copies")["rows"][0]["sources"] == ["SALES.CLEAN.TBL_ORDER"] and js("/api/waste?part=loads")["rows"][0]["bytes"] > 0
+    h = js("/api/home")["posture"]  # Home's band: the same numbers as the pages it opens
+    assert (h["findings"], h["causes"]) == (js("/api/rules?sev=all")["total"], js("/api/rules?by=cause&sev=all")["groups_total"])
+    assert (h["waste_tables"], h["masked_not_sensitive"], h["sens_masked"] < h["sens_columns"]) == (1, 1, True) and h["inactive"] >= d["access"]["dormant"]
+    assert js("/api/waste?part=writes&q=nothing")["total"] == 0 and "TMP_ORDER_SCRATCH" in get("/api/waste.csv?part=writes&gone=1").text
+
+
 def test_usage_changes():  # screens 13, 14
     u = js("/api/usage?user=ENGINEER_01", ["who", "days", "periods", "available", "rows", "weeks", "counts", "changes", "refs"])
     assert u["available"] and u["days"] == 90 and u["periods"] == [30, 90, 180] and u["source"] == "demo values"
@@ -1509,7 +1542,7 @@ def test_activity():  # the Activity tab of an object, a person and a role; why 
     month = js("/api/activity")
     assert month["days"] == 30 and month["total"] < al["total"] and js("/api/activity?days=7")["total"] < month["total"]
     assert {(w["user"], w["client"]) for w in al["who"]} >= {("ANALYST_01", "JDBC")} and al["who"][0]["queries"] >= al["who"][-1]["queries"]
-    assert al["gone"] == []  # every name used is in the fake snapshot
+    assert al["gone"] == ["DW.STG.TMP_ORDER_SCRATCH"]  # the scratch table its procedure drops again; every other name is in the snapshot
     get("/api/activity?days=5", 400)
     assert get("/?page=home").headers["cache-control"] == "no-cache"  # never an old page after an update
     get("/api/activity?r=user&c=user", 400)

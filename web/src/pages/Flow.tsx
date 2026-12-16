@@ -161,7 +161,7 @@ function Body({ d }: { d: FlowPage }) {
           <div className="ae-row0">
             {picked.n.kind === "fold" && <button type="button" className="ae-btn" onClick={() => c.set({ show: null })}>List them in the tables</button>}
             {((picked.col === 2 && picked.n.kind !== "fold") || (picked.col === 1 && picked.n.kind !== "admin" && picked.n.kind !== "fold")) &&
-              <button type="button" className="ae-btn" onClick={() => open(picked.n, picked.col)}>{picked.col === 2 ? "Who has access" : "Open the role"}</button>}
+              <button type="button" className="ae-btn" onClick={() => open(picked.n, picked.col)}>{picked.col === 2 ? "Who can read it" : "Open the role"}</button>}
             <button type="button" className="ae-btn" onClick={() => c.nav("review", { show: "grid", ...(picked.n.id === "risky" ? { stale: "1" } : {}) })}>Review these people</button>
             {csvOn && <button type="button" className="ae-btn" onClick={() => download("flow.csv", { ...apiParams(c), sel: picked.n.id }, "sensitive_flow_people.csv")}>CSV of all {plural(f.count, "person", "people")}</button>}
           </div>

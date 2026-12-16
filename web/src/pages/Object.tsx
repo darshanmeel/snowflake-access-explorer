@@ -108,7 +108,7 @@ function Who({ d }: { d: WhoPage }) {
         </div>
       </div>
       {(show === "people" || show === "detail") && <Risks list={d.risks} />}
-      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "detail" ? null : k, part: null })} tabs={[
+      <Tabs nav active={show} onChange={(k) => c.set({ show: k === "detail" ? null : k, part: null, lsub: null, asub: null })} tabs={[
         { key: "detail", label: admin ? "Admin holders table" : "Graph & trace" },
         { key: "people", label: "Who", count: d.counts.people },
         ...(cols ? [{ key: "columns", label: "Columns" }] : []),
@@ -747,7 +747,7 @@ function How({ e, d, role, onOpen }: { e: WhoEntry; d: WhoPage; role: boolean; o
       </div>
       {e.ways > 1 && <p className="ae-muted">{plural(e.ways, "way")} lead here, so removing one role may not remove the access.</p>}
       <div className="ae-how-links">
-        {d.object.id && <button type="button" className="ae-btn ae-btn-s" onClick={() => c.nav("check", { [role ? "role" : "name"]: e.name, obj: d.object.id!, ...doOf(e.level) })}>Open in Can they?</button>}
+        {d.object.id && <button type="button" className="ae-btn ae-btn-s" onClick={() => c.nav("check", { [role ? "role" : "name"]: e.name, obj: d.object.id!, ...doOf(e.level) })}>Open in Check access</button>}
         {role && <button type="button" className="ae-link" onClick={() => c.nav("access", { role: e.name })}>Open the role</button>}
         {ch && <WhatIfButton ch={[ch]} />}
       </div>

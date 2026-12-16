@@ -5,7 +5,8 @@ import { scoped } from "./changeplan";
 import { useEffect, useRef, useState } from "react";
 import { get, useApi } from "../api/client";
 import type { FindItem, HomeCards, HomePage, Page, Severity } from "../api/types";
-import { AgeBars, Banner, Card, EmptyState, FilterChips, NameList, own, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
+import { AgeBars, Banner, Card, EmptyState, Figs, FilterChips, NameList, own, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
+import { hours } from "./Waste";
 import { action, areaTakeaway, attention, busiest, depthRows, depthTakeaway, dots, effort, headline, peopleTakeaway, readers, severityTakeaway, weekend, why } from "./homedata";
 import { useApp } from "../ctx";
 import { Load, unread } from "./common";
@@ -163,7 +164,7 @@ export function HomePageView() {
                     </button>
                   ))}
                   {all > shown.length && <p className="ae-muted ae-suggest-more">{(all - shown.length).toLocaleString("en-US")} more {label.toLowerCase()}: type more of the name to narrow it.
-                    {g === "object" && <> <button type="button" className="ae-link" onClick={() => c.nav("object", {})}>Search them on Who has access</button></>}</p>}
+                    {g === "object" && <> <button type="button" className="ae-link" onClick={() => c.nav("object", {})}>Search them on Objects</button></>}</p>}
                 </div>
               ) : null;
             })}
@@ -307,6 +308,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
         <StackBar label={`Findings: ${sevParts(risks).map((p) => `${p.label} ${p.value}`).join(", ")}`} parts={sevParts(risks)} onPick={(s) => c.nav("rules", { sev: s })} />
         {d.skipped && skipNote(d.skipped) && <p className="ae-muted">{skipNote(d.skipped).trim()} Their findings are not counted here.</p>}
       </Card>
+        {d.posture && <Posture p={d.posture} />}
         <div className="ae-home-grid">
           <Card help={HELP["home.admins"]} title={<>Admin holders <b className={`ae-hc-n${ad.total ? " ae-tone-bad" : ""}`}>{nr(grantsOff, ad.total)}</b></>} sub="Admin role or account privilege">
             <HBars label="Admin holders per admin role" rows={ad.by_role.map((r) => ({ key: r.role, label: r.role, n: r.people, cls: "high" }))
@@ -573,6 +575,29 @@ function Areas({ ruleSev }: { ruleSev: Partial<Record<Severity, Record<string, n
 }
 
 /** Why rules 1 and 2 did not run when no role matches ROLE_PREFIXES, else "". */
+/** The account's posture in four figures, each opening its page: causes (not rows) behind the findings, the masked
+ * share of sensitive columns, warehouse time on tables nobody reads, inactive people still holding roles. */
+function Posture({ p }: { p: NonNullable<HomePage["posture"]> }) {
+  const c = useApp();
+  const n = (x: number) => x.toLocaleString("en-US");
+  const crit = (p.causes_by.Critical ?? 0) + (p.causes_by.High ?? 0);
+  return (
+    <Card help={HELP["home.posture"]} title="Posture">
+      <Figs items={[
+        { key: "c", n: n(p.causes), text: `causes behind ${n(p.findings)} findings`, bad: crit > 0, note: crit ? `${n(crit)} critical or high` : undefined,
+          go: () => c.nav("rules", { show: "fixes", by: "cause", sev: "all" }) },
+        { key: "m", n: p.sens_columns ? `${Math.round((100 * p.sens_masked) / p.sens_columns)}%` : "–", text: `of ${n(p.sens_columns)} sensitive columns masked`,
+          bad: p.sens_masked < p.sens_columns, note: p.masked_not_sensitive ? `${n(p.masked_not_sensitive)} masked columns not counted as sensitive` : undefined,
+          go: () => c.nav("sensitive", p.masked_not_sensitive ? { show: "tags" } : {}) },
+        ...(p.waste_seconds != null ? [{ key: "w", n: hours(p.waste_seconds), text: "of warehouse time on tables nobody reads", bad: p.waste_seconds > 0,
+          note: `${n(p.waste_tables ?? 0)} tables`, go: () => c.nav("waste", {}) }] : []),
+        { key: "i", n: n(p.inactive), text: "inactive people still holding roles", bad: p.inactive > 0, note: p.users ? `${Math.round((100 * p.inactive) / p.users)}% of users` : undefined,
+          go: () => c.nav("rules", { part: "stale" }) },
+      ]} />
+    </Card>
+  );
+}
+
 function prefixOff(skipped?: Record<string, string> | null) {
   const why = skipped?.["1"] ?? "";
   return why.includes("ROLE_PREFIXES") ? why : "";

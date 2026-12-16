@@ -1340,3 +1340,8 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-chain-box small { font-family: var(--ae-sans); font-size: 11.5px; color: var(--ae-muted); }
 .ae-chain-mid { border-style: dashed; }
 .ae-chain-end { background: var(--ae-accent_soft); border-color: var(--ae-accent); font-weight: 600; }
+
+/* Waste and savings: top warehouses and runs, a name then its bar */
+.ae-linelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ae-linelist li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 45%); gap: 10px; align-items: center; font-size: 13px; }
+.ae-linelist li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -220,7 +220,7 @@ export function Graph({ graph, theme = "light", onNodeClick, onRules, legend = t
         <div className="ae-graph-bar" ref={bar} role="toolbar" aria-label="Shown box" onKeyDown={(e) => { if (e.key === "Escape") escape(); }}>
           <span>Only the lines through <b className="ae-mono">{graph.focus.label}</b>
             {graph.focus.access && <span className="ae-muted"> · {graph.focus.access.people} {graph.focus.access.people === 1 ? "person has" : "people have"} access: {graph.focus.access.levels.map((l) => `${l.n} ${l.word}`).join(" · ")}</span>}</span>
-          {graph.focus.access && onNodeClick && <button type="button" className="ae-link" onClick={() => onNodeClick({ id: graph.focus!.id, label: graph.focus!.label, kind: "object", action: { kind: "page", page: "object", params: { name: graph.focus!.id } } } as unknown as GraphNode)}>Who has access →</button>}
+          {graph.focus.access && onNodeClick && <button type="button" className="ae-link" onClick={() => onNodeClick({ id: graph.focus!.id, label: graph.focus!.label, kind: "object", action: { kind: "page", page: "object", params: { name: graph.focus!.id } } } as unknown as GraphNode)}>Who can reach it →</button>}
           <button type="button" className="ae-btn ae-btn-primary" ref={whole} onClick={() => onOnly(null)} title="Back to the whole graph (Escape)">Show all</button>
         </div>
       )}

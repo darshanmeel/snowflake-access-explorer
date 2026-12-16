@@ -163,7 +163,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
         {(d.what === "user" || d.what === "role") && " Admin and other statements (GRANT, SHOW, CREATE USER, ...) are not recorded here."}
         {d.admin && <> <button type="button" className="ae-link" onClick={() => c.nav("rules", { rule: "26" })}>Rule 26: admin role used on data</button>.</>}
         {d.kind && !["TABLE", "VIEW", "MATERIALIZED VIEW", "DYNAMIC TABLE", "EXTERNAL TABLE", "STREAMLIT", "DATABASE", "SCHEMA", "STAGE", "FUNCTION"].includes(d.kind)
-          && ` Snowflake records table and view use in ACCESS_HISTORY; a ${d.kind.toLowerCase()} may not show up there. Who can use it is under Who has access.`}</EmptyState></Card>
+          && ` Snowflake records table and view use in ACCESS_HISTORY; a ${d.kind.toLowerCase()} may not show up there. Who can use it is under Who.`}</EmptyState></Card>
       {d.readers && <ReadersCard r={d.readers} open={open} />}
       {d.through && <ThroughCard t={d.through} what={d.what} open={open} />}
       {d.inferred && <InferredCard x={d.inferred} open={open} />}
@@ -180,7 +180,8 @@ function Activity({ d: raw }: { d: ActivityPage }) {
   // the log's parts as sub-tabs (URL asub=): Overview has the main figures, each other tab one part in full
   const nf = d.findings?.length ?? 0;
   const subs: TabItem[] = [{ key: "overview", label: "Overview" }, { key: "who", label: "Who and how" },
-    ...((d.changed_by?.length ?? 0) > 0 || d.files || (d.file_cmds?.length ?? 0) > 0 || d.runs ? [{ key: "files", label: "Files and loads" }] : []),
+    ...((d.changed_by?.length ?? 0) > 0 || d.files || (d.file_cmds?.length ?? 0) > 0 || d.runs
+      ? [{ key: "files", label: d.files || d.file_cmds?.length ? "Files and loads" : d.runs ? "What it runs" : "What writes it" }] : []),
     ...(d.through?.rows.length || d.inferred ? [{ key: "through", label: "Through views" }] : []),
     { key: "when", label: "When" }, { key: "detail", label: "Detail and SQL" },
     { key: "checks", label: "Checks", count: nf || null, tone: nf ? "bad" : null }];
@@ -280,7 +281,7 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
             </li>))}</ul> : <p className="ae-muted">No reads in the period.</p>}
           <p className="ae-muted ae-small">Light bar: read through a view. A query through two views counts for each.</p>
         </Card>
-        <Card help={HELP["activity.changed_by"]} title="What changes it" right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run in Files and loads →</button>}>
+        <Card help={HELP["activity.changed_by"]} title="What changes it" right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run →</button>}>
           {cb.length ? cb.slice(0, 3).map((x) => (
             <div key={`${x.kind}${x.name}${x.users.join()}`} className={`ae-writer${x.kind === "direct" ? " ae-writer-hand" : ""}`}>
               <div><span className="ae-otag">{x.kind === "direct" ? "By hand" : x.kind === "task" ? "Task" : "Procedure"}</span> <b className="ae-mono">{x.kind === "direct" ? x.users.join(", ") : x.name}</b>{x.task && x.task !== x.name && <span className="ae-muted"> (task {x.task.split(".").pop()})</span>}</div>

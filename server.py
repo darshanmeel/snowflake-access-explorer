@@ -39,13 +39,13 @@ DIST = pathlib.Path(__file__).with_name("web") / "dist"
 PAGES = {"home": "Home", "access": "People and roles", "object": "Objects", "tablelineage": "Table lineage", "collineage": "Column lineage", "check": "Check access",
          "graph": "Access map", "see": "What they see", "compare": "Compare roles", "request": "Request access",
          "rules": "Findings", "whatif": "Change plan", "review": "Access review", "sensitive": "Sensitive data",
-         "flow": "Sensitive data flow", "usage": "Grants to trim", "objuse": "Unused access", "activity": "Activity log", "changes": "What changed",
+         "flow": "Sensitive data flow", "usage": "Grants to trim", "objuse": "Unused objects", "waste": "Waste and savings", "activity": "Activity log", "changes": "What changed",
          "user": "User paths", "role": "Role paths"}
 GROUP = {"home": "home", "access": "access", "object": "access", "tablelineage": "access", "collineage": "access", "see": "access", "user": "access", "role": "access",
          "check": "ask", "compare": "ask", "request": "ask", "graph": "ask", "whatif": "ask",
-         "rules": "risk", "sensitive": "risk", "flow": "risk", "usage": "risk", "objuse": "risk", "activity": "risk",
+         "rules": "risk", "sensitive": "risk", "flow": "risk", "usage": "risk", "objuse": "risk", "waste": "risk", "activity": "risk",
          "review": "govern", "changes": "govern"}  # side nav groups
-SHARED_ONLY = {"review", "flow", "changes", "objuse", "activity"}
+SHARED_ONLY = {"review", "flow", "changes", "objuse", "waste", "activity"}
 KIND = {"functional": "Functional role", "technical": "Technical role", "group": "Group role",
         "database": "Database role", "admin": "Admin role", "object": "Object"}
 KNOWN = {"user", "functional", "technical", "group", "admin", "object"}
@@ -1930,7 +1930,26 @@ def home_page(p, view):
     return dict(view=view, me=mine, risks=h["risks"], counts=h["counts"], per_rule=h["per_rule"], subjects=h["subjects"],
                 act_first=h["act_first"], rule_sev=h["rule_sev"],
                 skipped=a.skipped_rules(),  # HIERARCHY=0 / ACTIVITY=0: not in the counts
-                protection=h["protection"], cards=home_cards())
+                protection=h["protection"], cards=home_cards(), posture=posture())
+
+
+def posture():
+    """Home's posture band, once per data set: findings against their causes (cause_of) per severity, sensitive
+    columns masked and masked columns not counted as sensitive (tag_coverage), warehouse time on tables nobody reads
+    (a.waste, still in the inventory) and inactive people still holding roles (rules 8 and 16)."""
+    def make():
+        ix, by = rule_index(), {}
+        for x in ix:
+            by.setdefault(x["sev"], set()).add(x["cause"])
+        cols = [r["masked"] for r in a.sensitive_rank() if r["cols"]]
+        gap = sum(t["masked"] for t in a.tag_coverage() if t["drives"] and not t["listed"])
+        w = a.waste()["writes"] if a.act_state()[0] else None
+        idle = {x["grantee"] for x in S["rows"] if x["num"] in ("8", "16")}
+        return dict(findings=len(ix), causes=len(set().union(*by.values())) if by else 0,
+                    causes_by={k: len(v) for k, v in by.items()}, sens_columns=sum(n for _, n in cols), sens_masked=sum(k for k, _ in cols),
+                    masked_not_sensitive=gap, waste_seconds=round(w["unread_seconds"] - w["gone_seconds"]) if w else None,
+                    waste_tables=w["unread"] - w["gone"] if w else None, inactive=len(idle), users=len(a.users))
+    return a.cached("posture", make)
 
 
 def home_summary():
@@ -2069,7 +2088,7 @@ def role_ctx(p, view):
     if name not in a.roles:
         if name in a.ADMIN:
             raise ApiError(404, "not_found", f"No user or role holds {name} in this snapshot. See People with admin "
-                                             "roles on Risks & fixes for who holds the other admin roles.")
+                                             "roles on Findings (Admin holders) for who holds the other admin roles.")
         raise ApiError(404, "not_found", f"{name} is not in this snapshot")
     limit = depth_of(p)
     key = ("role_ctx", name, limit, p.get("schema", ""), flag(p, "sensitive"), p.get("otype", ""), flag(p, "users"))
@@ -3978,6 +3997,48 @@ def objuse_csv(p, view):
     return f"object_activity_{c['tab']}_{c['days']}d.csv", csv_text(cols, out)
 
 
+WASTE_PARTS = ("overview", "writes", "copies", "loads", "people")
+
+
+def waste_page(p, view):
+    """Waste and savings: work spent on what nobody uses (a.waste: warehouse seconds and load bytes, no credits), and
+    access nobody uses (rule counts). part= writes | copies | loads sends that table, one page at offset= (limit=;
+    0 every row), q= searches names; writes: gone=1 the objects no longer in the inventory, else those still there."""
+    if view == "mine":
+        return dict(view=view, available=False, reason="Waste and savings needs the shared snapshot's activity: open it on the shared data.")
+    ok, why = a.act_state()
+    w, n = a.waste(), Counter(x["num"] for x in S["rows"])
+    part = p.get("part") if p.get("part") in WASTE_PARTS else "overview"
+    gone, q = flag(p, "gone"), p.get("q", "").strip().upper()
+    rows = {"writes": [r for r in w["writes"]["rows"] if r["gone"] == gone], "copies": w["copies"]["rows"], "loads": w["loads"]["rows"]}.get(part, [])
+    rows = [r for r in rows if not q or q in r["object"]]
+    k = p.get("sort") if p.get("sort") in ("object", "seconds", "queries", "bytes", "last") else None
+    if k and rows and k in rows[0]:  # most first by default (seconds or bytes); dir=1 turns it
+        rows = sorted(rows, key=lambda r: r[k] or 0 if k != "object" and k != "last" else r[k] or "", reverse=p.get("dir") != "1")
+    sl, off = window(p, "offset", len(rows))
+    x, c, ld = w["writes"], w["copies"], w["loads"]
+    top = lambda xs: [dict(name=k, seconds=round(v, 1)) for k, v in xs]
+    return dict(
+        view=view, available=ok, reason=why, part=part, gone=gone, q=q, days=a.ACTIVITY_DAYS, use_days=a.USE_DAYS,
+        writes=dict(written=x["written"], unread=x["unread"], gone=x["gone"], seconds=round(x["seconds"]), unread_seconds=round(x["unread_seconds"]),
+                    gone_seconds=round(x["gone_seconds"]), kinds={k: round(v) for k, v in x["kinds"].items()},
+                    warehouses=top(x["warehouses"]), warehouses_total=x["warehouses_total"], runs=top(x["runs"]), runs_total=x["runs_total"],
+                    people=x["people"]),
+        copies=dict(targets=c["targets"], unread=c["unread"], sources=c["sources"], fan=c["fan"], gone=sum(r["gone"] for r in c["rows"])),
+        loads=dict(bytes=ld["bytes"], unread_bytes=ld["unread_bytes"], targets=ld["targets"]),
+        apps=w["apps"], access=dict(dormant=n["16"], disabled=n["8"], orphans=n["13"], stale_sensitive=n["7"]),
+        rows=[r | dict(seconds=round(r["seconds"], 1)) if "seconds" in r else r for r in rows[sl]], total=len(rows), offset=off,
+        limit=int(p["limit"]) if p.get("limit", "").isdigit() else PAGE)
+
+
+def waste_csv(p, view):
+    d = waste_page(p | dict(limit="0"), view)
+    cols = {"writes": ["object", "type", "seconds", "queries", "last", "runs"], "copies": ["object", "type", "sources", "queries", "last"],
+            "loads": ["object", "type", "bytes"]}.get(d.get("part"), ["object"])
+    return f"waste_{d.get('part', 'overview')}.csv", csv_text(cols, [[", ".join(v) if isinstance(v := r.get(k), list) else "" if v is None else v
+                                                                      for k in cols] for r in d.get("rows", [])])
+
+
 NAMES = 20  # people, objects and subjects sent per What changed event
 
 
@@ -3990,13 +4051,10 @@ def changes_page(p, view):
     out = dict(view=view, subject=p.get("subject") or None, available=False, events=[], events_total=0, offset=0, counts=None)
     if view == "mine":
         return out | dict(reason="What changed compares two shared snapshots: open it on the shared snapshot.")
-    if MODE == "fake":
-        prev = twin.data_previous()
-    else:
-        got = None if a.INSIDE else cache.prev(KEY)
-        if not got:
-            return out | dict(reason=no_prev())
-        prev = got[0]
+    got = prev_data()
+    if not got:
+        return out | dict(reason=no_prev())
+    prev = got[0]
     d = diff_of(prev)
     ev = [e for e in d["events"] if not out["subject"] or out["subject"] in e["subjects"]]
     n, before = a.event_counts(ev), d["runs"]["before"]
@@ -4117,7 +4175,7 @@ def sensitive_page(p, view):
     q = p.get("t_q", "").strip().upper()  # a table or policy name
     rt = [(o, v) for o, v in a.row_tables().items() if not q or q in o.upper() or any(q in x.upper() for x in v)] if not mine else []
     tw, to = window(p, "t_offset", len(rt))
-    rows = dict(row_list=[row_policy_row(o, v) for o, v in rt[tw]], row_total=len(rt), row_offset=to)
+    rows = dict(row_list=[row_policy_row(o, v) for o, v in rt[tw]], row_total=len(rt), row_offset=to, **tag_cover())
     empty = dict(view=view, governance=gov, filters=dict(tag="", db="", people=False, tags=[], dbs=[]),
                  kpis=dict(objects=0, readers=0, columns=0, whole=0, people=0, admin=0, disabled=0, service=0, unmasked=0, stale=[],
                            stale_total=0),
@@ -4192,6 +4250,14 @@ def sensitive_page(p, view):
                  for r in cat] if p.get("show") == "catalog" else None, catalog_total=len(cat), **rows)  # only for its tab
 
 
+def tag_cover():
+    """Tags tab of Sensitive data: every column tag against masking (a.tag_coverage), and the SENSITIVE_TAGS value that
+    also counts the tags masking policies hang on, when some are missing (else None)."""
+    cov = a.tag_coverage()
+    miss = [r["name"] for r in cov if r["drives"] and not r["listed"]]
+    return dict(coverage=cov, suggest=",".join([a.SENSITIVE_TAGS] * bool(a.SENSITIVE_TAGS) + miss) if miss else None)
+
+
 def row_policy_row(o, names):
     """A table with row policies: sensitive or not, how many users read it, and from the policy text which roles see
     every row and which see some (all others see none); known False when a policy's logic is not plain role checks."""
@@ -4226,10 +4292,17 @@ def rule_index():
             g, os_ = a.uid(x["grantee"], user), a.finding_objects(x)
             out.append(dict(num=x["num"], sev=x["severity"], area=RULE_INFO.get(x["num"], ("", "Other"))[1], grantee=x["grantee"],
                             gid=g, kind=norm(x["kind"]), people=[x["grantee"]] if user else x["losers"],  # all: groups count them
-                            reach=1 if user else len(x["losers"]),
+                            reach=1 if user else len(x["losers"]), cause=cause_of(x, g),
                             objects=os_, text=" ".join((x["title"], g, x["detail"], x["num"], *os_)).lower()))  # an object's risk strip links q=<object>
         return out
     return a.cached("rule_index", make)
+
+
+def cause_of(x, gid):
+    """The cause a finding shares with others: its rule and the role behind it (the role a user gets it through for a
+    user -> role grant, else the role holding the grant), else its grantee: "7|ROLE"."""
+    via = sorted({e["to"] if e["user"] else e["grantee"] for e in x["edges"]})
+    return f'{x["num"]}|{", ".join(via) or gid}'
 
 
 def finding_row(i):
@@ -4256,12 +4329,14 @@ def rule_groups(ix, idx, by):
     m = {}
     for i in idx:
         x = ix[i]
-        for k in ([x["num"]] if by == "rule" else [x["gid"]] if by in ("grid", "grantee") else x["people" if by == "person" else "objects"] or [""]):
+        for k in ([x["num"]] if by == "rule" else [x["gid"]] if by in ("grid", "grantee") else [x["cause"]] if by == "cause"
+                  else x["people" if by == "person" else "objects"] or [""]):
             m.setdefault(k, []).append(i)
     people = lambda its: len({u for i in its for u in ix[i]["people"]})
     sums = [dict(key=k, findings=len(its), severity=min((ix[i]["sev"] for i in its), key=lambda s: SEV_RANK.get(s, 9)),
                  people=people(its) if by == "rule" else None) for k, its in m.items()]
     order = {"rule": lambda g: (-g["people"], -g["findings"], int(g["key"])),
+             "cause": lambda g: (SEV_RANK.get(g["severity"], 9), -g["findings"], g["key"]),
              "grid": lambda g: (SEV_RANK.get(g["severity"], 9), -g["findings"], g["key"])}.get(
         by, lambda g: (not g["key"], -g["findings"], g["key"]))
     sums.sort(key=order)
@@ -4270,7 +4345,10 @@ def rule_groups(ix, idx, by):
         g.update(rules=len({ix[i]["num"] for i in its}), title=a.RULES[g["key"]][0] if by == "rule" else None,
                  sevs=dict(Counter(ix[i]["sev"] for i in its)),
                  kind=ix[its[0]]["kind"] if by in ("grid", "grantee") else None,
-                 people=people(its) if by in ("object", "grantee") else g["people"])
+                 people=people(its) if by in ("object", "grantee", "cause") else g["people"])
+        if by == "cause":  # "7|ROLE": the rule and what is behind every finding in it
+            num, _, via = g["key"].partition("|")
+            g.update(num=num, via=via, title=a.RULES[num][0])
         if by == "rule":  # who it is about, most people affected first
             top = sorted(its, key=lambda i: (SEV_RANK.get(ix[i]["sev"], 9), -ix[i]["reach"], ix[i]["gid"]))
             xs = list(dict.fromkeys(ix[i]["grantee"] for i in top))
@@ -4338,7 +4416,7 @@ def rules_page(p, view):
     group= when given). Filters: grantee, rule, sev (default the worst one with findings, all = every), q, area,
     people=1, off (rules turned off in the browser), by (rule | person | object | grid), offset, limit."""
     ix, who, mine, count, skipped, sel, off, q, area, ppl, sev_counts, sev, shown = rules_pool(p).values()
-    by = p.get("by") if p.get("by") in ("person", "object", "grid", "grantee") else "rule"
+    by = p.get("by") if p.get("by") in ("person", "object", "grid", "grantee", "cause") else "rule"
     groups, sums = rule_groups(ix, shown, by)
     group = p.get("group")
     items = sorted(groups.get(group, []), key=lambda i: (-ix[i]["reach"], ix[i]["gid"])) if group is not None else [i for g in groups.values() for i in g] if by == "rule" else shown
@@ -5089,10 +5167,31 @@ def renew(what):
         return tracked(KEY, "shared", work)
 
 
+PREV = {}  # the previous snapshot in memory: one, replaced when its file changes
+
+
+def prev_data():
+    """(data, fetched_at) of the previous snapshot, else None: fake data makes it once, otherwise .prev.pkl is read
+    once per file (its time) instead of on every What changed or History answer (seconds each on a big account)."""
+    if MODE == "fake":
+        if "fake" not in PREV:
+            PREV["fake"] = (twin.data_previous(), None)
+        return PREV["fake"]
+    if a.INSIDE:
+        return None
+    f = cache.file(KEY).with_suffix(".prev.pkl") if cache.local() else None
+    at = f.stat().st_mtime if f and f.is_file() else None
+    if at is None:  # no file: nothing to keep, and asking costs nothing
+        return cache.prev(KEY)
+    if PREV.get("at") != at:
+        PREV.update(at=at, got=cache.prev(KEY))
+    return PREV["got"]
+
+
 def compared(d):
     """What changed of new data set d against the previous snapshot, made while the one it replaced is still kept
     built with its rule findings (a.built), so its first open answers at once. A failure only leaves it to that open."""
-    prev = None if a.INSIDE else cache.prev(KEY)
+    prev = prev_data()
     if not prev or not any(k[0] == shared_key(prev[0]) for k in a.built):  # a same-run refresh keeps an older one:
         return  # building that again would hold every page behind LOCK, so its first open compares
     try:
@@ -5153,12 +5252,12 @@ def mkrefs(out):
 ROUTES = {"home": home_page, "access": access_page, "user": user_page, "privs": privs_page, "held": held_page, "grantees": grantees_page, "role": role_page, "object": object_page, "check": check_page, "sensitive": sensitive_page,
           "rules": rules_page, "review": review_page, "find": find_page, "list": list_page, "graph": graph_page,
           "whatif": whatif_page, "who": who_page, "request": request_page, "map": map_page, "see": see_page,
-          "compare": compare_page, "grid": grid_page, "flow": flow_page, "usage": usage_page, "objuse": objuse_page, "changes": changes_page,
+          "compare": compare_page, "grid": grid_page, "flow": flow_page, "usage": usage_page, "objuse": objuse_page, "waste": waste_page, "changes": changes_page,
           "activity": activity_page, "collineage": collineage_page, "sql": sql_page, "finding": finding_page}
 WITH_REFS = {"request", "who", "access", "user", "role", "object", "check", "sensitive", "rules", "review",
-             "whatif", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "finding", "collineage"}
+             "whatif", "map", "see", "compare", "grid", "flow", "usage", "objuse", "waste", "changes", "activity", "finding", "collineage"}
 CSV = {"rules": rules_csv, "review": review_csv, "whatif": whatif_csv, "privs": privs_csv, "access": access_csv,
-       "held": held_csv, "grantees": grantees_csv, "who": who_csv, "flow": flow_csv, "objuse": objuse_csv}
+       "held": held_csv, "grantees": grantees_csv, "who": who_csv, "flow": flow_csv, "objuse": objuse_csv, "waste": waste_csv}
 
 
 def data_key(view, sid):
@@ -5386,7 +5485,7 @@ def make_app():
         return h
 
     for n in ("home", "access", "user", "privs", "held", "grantees", "role", "object", "check", "sensitive", "rules", "review", "find", "list", "graph",
-              "whatif", "who", "request", "map", "see", "compare", "grid", "flow", "usage", "objuse", "changes", "activity", "sql", "finding", "collineage"):
+              "whatif", "who", "request", "map", "see", "compare", "grid", "flow", "usage", "objuse", "waste", "changes", "activity", "sql", "finding", "collineage"):
         app.get(f"/api/{n}")(route(n))
         app.post(f"/api/{n}")(post_route(n))
 

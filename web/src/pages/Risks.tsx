@@ -179,7 +179,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
           {top > 0 && (topRules ? ` across ${plural(topRules, "rule")}.` : ".")} Fixes go into a plan you can test before touching Snowflake.
         </p>
         <FilterChips label="Group findings by" value={by} onPick={(k) => { c.set({ by: k === "rule" ? null : k }); setOpen(null); }}
-          items={[{ key: "rule", label: "By rule" }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
+          items={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause" }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
       </div>
       <div className="ae-tiles">
         {SEVERITIES.map((s) => (
@@ -195,16 +195,18 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
           <button type="button" className="ae-link" onClick={() => setAll(!all)}>{all ? "Hide them" : "Show them"}</button>
         </p>
       )}
+      {by === "cause" && d.groups_total > 0 && <p className="ae-muted">{plural(d.total, "finding")} come from {plural(d.groups_total, "cause")}: findings of one rule that the same role (or the same grantee) is behind. Fixing a cause clears all of them.</p>}
       {by === "grid" ? <HeatGrid d={d} onRule={(num) => { c.set({ by: null }); setOpen(num); }} onOpen={o.open} /> : (
       <div className="ae-whogrid">
         <section className="ae-rlist" aria-label="Findings">
           <div className="ae-rrow-h">
-            <span>{by === "rule" ? `${sev || "All"} rules, most people affected first` : by === "person" ? "People, most findings first" : "Objects, most findings first"}</span>
+            <span>{by === "rule" ? `${sev || "All"} rules, most people affected first` : by === "cause" ? "Causes, worst then most findings first" : by === "person" ? "People, most findings first" : "Objects, most findings first"}</span>
             {by === "person" ? <><span>Rules</span><span>Findings</span></> : <><span>Findings</span><span>People affected</span></>}
           </div>
           {groups.map((g) => {
             const r = info(g.key);
             const head = by === "rule" ? <><span className="ae-rrow-num">#{g.key}</span>{r?.title ?? g.title}</>
+              : by === "cause" ? <><span className="ae-rrow-num">#{g.num}</span>{g.title} <span className="ae-muted">· </span><span className="ae-mono">{g.via}</span></>
               : <span className="ae-mono">{g.key || (by === "person" ? "No person affected" : "Not about one object")}</span>;
             return (
               <Row key={g.key} head={head} count={g.count} n={g.n} max={max} sevs={by === "person" ? g.sevs : undefined} open={open === g.key} onPick={() => pick(g.key)}>
@@ -213,12 +215,13 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
                   const v = visible(items, [], all ? {} : mute);
                   return (
                     <>
-                      {v.shown.map((f) => <FixLine key={f.id} f={f} rule={by !== "rule"} onOpen={open} note={all ? mute[findingKey(f)] : undefined} />)}
+                      {v.shown.map((f) => <FixLine key={f.id} f={f} rule={by !== "rule" && by !== "cause"} onOpen={open} note={all ? mute[findingKey(f)] : undefined} />)}
                       {v.muted > 0 && <p className="ae-muted">{v.muted} muted on this page.</p>}
                       <div className="ae-how-links">
                         {items[0] && <button type="button" className="ae-link" onClick={() => graph(items[0])}>See on the graph</button>}
                         {by === "rule" && <button type="button" className="ae-link" onClick={() => c.set({ show: "list", open: g.key, sev: null, by: null })}>Rule settings</button>}
-                        {by !== "rule" && g.key && <button type="button" className="ae-link" onClick={() => o.open(g.key)}>Open {g.key}</button>}
+                        {by === "cause" && g.via && !g.via.includes(", ") && <button type="button" className="ae-link" onClick={() => o.open(g.via!)}>Open {g.via}</button>}
+                        {by !== "rule" && by !== "cause" && g.key && <button type="button" className="ae-link" onClick={() => o.open(g.key)}>Open {g.key}</button>}
                         <Mute items={items.filter((f) => !(findingKey(f) in mute))} />
                       </div>
                     </>
@@ -345,7 +348,7 @@ export function RuleList({ d }: { d: RulesPage }) {
         <p className="ae-answer">{plural(rules.length, "check")} in {areas.length} areas, {rules.filter((r) => d.per_rule[r.num]).length} with a finding today. Click a rule to see what it checks and how to fix it.</p>
         <span className="ae-row">{sevs.map(([s, n]) => <span key={s} className={`ae-sevpill ae-sev-${s}`}>{n} {s.toLowerCase()}</span>)}</span>
       </div>
-      <p className="ae-muted">On / Off is saved in this browser: it only hides a rule's findings on Risks & fixes. The checks still run{off.length ? `; ${plural(off.length, "rule")} off` : ""}.</p>
+      <p className="ae-muted">On / Off is saved in this browser: it only hides a rule's findings on Findings. The checks still run{off.length ? `; ${plural(off.length, "rule")} off` : ""}.</p>
       {areas.map((a) => {
         const rs = rules.filter((r) => r.area === a).sort((x, y) => Number(x.num) - Number(y.num));
         return (

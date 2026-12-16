@@ -29,17 +29,18 @@ import { ColLineagePageView, TableLineagePageView } from "./pages/ColLineage";
 import { UsagePageView } from "./pages/Usage";
 import { WhatIfPageView } from "./pages/Whatif";
 import { UserPage } from "./pages/User";
+import { WastePageView } from "./pages/Waste";
 
 // server.SHARED_ONLY: pages about everyone, not in My access (home is in both)
-const SHARED_ONLY: Page[] = ["review", "flow", "changes", "objuse", "activity"];
+const SHARED_ONLY: Page[] = ["review", "flow", "changes", "objuse", "waste", "activity"];
 /** The page to show after switching to the shared view or My access. */
 export const viewPage = (page: Page, mine: boolean): Page => (mine && SHARED_ONLY.includes(page) ? "access" : page);
-const PAGES: Page[] = ["home", "access", "user", "role", "object", "tablelineage", "collineage", "check", "graph", "see", "compare", "request", "sensitive", "flow", "rules", "review", "whatif", "usage", "objuse", "activity", "changes"];
+const PAGES: Page[] = ["home", "access", "user", "role", "object", "tablelineage", "collineage", "check", "graph", "see", "compare", "request", "sensitive", "flow", "rules", "review", "whatif", "usage", "objuse", "waste", "activity", "changes"];
 const LABEL: Record<Page, string> = {
   home: "Home", access: "Access", user: "User paths", role: "Role paths", object: "Objects", tablelineage: "Table lineage", collineage: "Column lineage", check: "Check access", graph: "Access map",
   see: "What they see", compare: "Compare", request: "Request access",
   sensitive: "Sensitive data", flow: "How it flows", rules: "Findings", review: "Access review", whatif: "Change plan",
-  usage: "Grants to trim", objuse: "Objects", activity: "Activity log", changes: "What changed",
+  usage: "Grants to trim", objuse: "Unused objects", waste: "Overview", activity: "Activity log", changes: "What changed",
 };
 
 /** Old links to the new screens (docs/redesign-notes.md). No page: Home; an unknown page: Home. */
@@ -197,7 +198,7 @@ const MENU: [string, { label: string; pages: Page[]; role?: boolean; person?: bo
     { label: "Objects", pages: ["object"] }, { label: "Access map", pages: ["graph"] }, { label: "Compare roles", pages: ["compare", "request"] }]],
   ["Data flow", [{ label: "Table lineage", pages: ["tablelineage"] }, { label: "Column lineage", pages: ["collineage"] }, { label: "Activity log", pages: ["activity"] }]],
   ["Risk", [{ label: "Findings", pages: ["rules"] }, { label: "Sensitive data", pages: ["sensitive", "flow"] },
-    { label: "Unused access", pages: ["objuse", "usage"] }, { label: "Change plan", pages: ["whatif"] }]],
+    { label: "Waste and savings", pages: ["waste", "objuse", "usage"] }, { label: "Change plan", pages: ["whatif"] }]],
   ["Governance", [{ label: "Access review", pages: ["review"] }, { label: "What changed", pages: ["changes"] }]],
 ];
 const NAV_HIDDEN = new Set<Page>(["user", "role"]); // Access shows them; the pages still open from links
@@ -333,7 +334,7 @@ const VIEWS: Record<Page, () => JSX.Element> = {
   home: HomePageView, access: AccessPageView, user: UserPage, role: RolePageView, object: ObjectPageView, tablelineage: TableLineagePageView, collineage: ColLineagePageView, check: CheckPageView,
   graph: GraphPageView, see: SeePageView, compare: ComparePageView, request: RequestPageView,
   sensitive: SensitivePageView, flow: FlowPageView, rules: RulesPageView, review: ReviewPageView, whatif: WhatIfPageView,
-  usage: UsagePageView, objuse: ObjectUsePageView, activity: AllActivityPageView, changes: ChangesPageView,
+  usage: UsagePageView, objuse: ObjectUsePageView, waste: WastePageView, activity: AllActivityPageView, changes: ChangesPageView,
 };
 
 /** onUrl: the Streamlit wrapper mirrors the page's URL params into the browser address bar. */

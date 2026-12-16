@@ -445,6 +445,8 @@ def fake():
                 ("SHARED.LOGGING.TBL_LOGGING", "COLUMN", "CLIENT_IP", pc, "QUASI_IDENTIFIER", "CLASSIFIED"),
                 ("FINANCE", "DATABASE", None, sens, "CONFIDENTIAL", "MANUAL"),  # inherited by every FINANCE object
                 ("SALES.RAW.TBL_ORDER_RAW", "TABLE", None, sens, "INTERNAL", "MANUAL"),  # tagged, not sensitive
+                # masked through its tag, but SENSITIVE_TAGS does not count the tag (Sensitive data > Tags)
+                ("SALES.RAW.TBL_ORDER_RAW", "COLUMN", "SOURCE_IP", "SHARED.GOVERNANCE.NETWORK_DATA", "IP", "MANUAL"),
                 ("HR.PEOPLE", "SCHEMA", None, "SHARED.GOVERNANCE.OWNER", "HR data owner", "MANUAL")]]  # approver
     email = f"CASE WHEN IS_ROLE_IN_SESSION('{F}ENGINEER') THEN VAL ELSE '***MASKED***' END"
     policies = [dict(POLICY_NAME="SHARED.GOVERNANCE." + n, POLICY_KIND=k, OBJECT_NAME=o, COLUMN_NAME=c, ARG_COLUMNS=a,
@@ -459,7 +461,7 @@ def fake():
         ("RAP_ORDER_MAP", "ROW_ACCESS_POLICY", "SALES.RAW.TBL_ORDER_RAW", None, "REGION", None,  # mapping table: unknown
          "EXISTS (SELECT 1 FROM SHARED.GOVERNANCE.TBL_REGION_MAP M WHERE M.ROLE_NAME = CURRENT_ROLE() "
          "AND M.REGION = REGION)"),
-        ("MP_IP", "MASKING_POLICY", None, None, None, "SHARED.GOVERNANCE.NETWORK_DATA",  # on a tag nobody carries
+        ("MP_IP", "MASKING_POLICY", None, None, None, "SHARED.GOVERNANCE.NETWORK_DATA",  # on a tag only a raw column carries
          "CASE WHEN EXISTS (SELECT 1 FROM SHARED.GOVERNANCE.TBL_UNMASK U WHERE U.ROLE_NAME = CURRENT_ROLE()) "
          "THEN VAL ELSE '0.0.0.0' END")]]
     run = dict(RUN_ID="fake", FINISHED_AT="2026-11-02 07:00", SOURCES={}, NOTES={})
@@ -618,6 +620,16 @@ def fake_activity(end):
                      OBJECT_NAME="SALES.CLEAN.TBL_ORDER", ACTION="WRITE", QUERY_TYPE=qt, QUERIES=len(hs),
                      LAST_USED=f"{dd} {hs[-1]:02}:00", HOURS={str(h): 1 for h in hs}, APP=None, SOURCE=None, RUN_BY=proc,
                      RUN_KIND="procedure", RUN_TASK=None) for qt in ("TRUNCATE_TABLE", "INSERT")]
+    # waste (Waste and savings): every Sunday the procedure copies the clean orders into DW.ODS.TBL_ODS_01, which
+    # nobody reads, and builds a scratch table it drops again (not in the inventory)
+    for i in range(0, n, 7):
+        dd = (e - timedelta(days=i)).isoformat()
+        out += [dict(DAY=dd, USER_NAME="SVC_DEPLOY", ROLE_NAME=F + "DEPLOY", CLIENT="PythonConnector", OBJECT_NAME=o,
+                     ACTION=act, QUERY_TYPE=qt, QUERIES=1, LAST_USED=f"{dd} 03:00", HOURS={"3": 1}, APP=None, SOURCE=src,
+                     RUN_BY=proc, RUN_KIND="procedure", RUN_TASK=None)
+                for o, act, qt, src in [("DW.ODS.TBL_ODS_01", "MOVE", "INSERT", "SALES.CLEAN.TBL_ORDER"),
+                                        ("DW.ODS.TBL_ODS_01", "WRITE", "INSERT", None),
+                                        ("DW.STG.TMP_ORDER_SCRATCH", "WRITE", "CREATE_TABLE_AS_SELECT", None)]]
     for u, r, qt, days in [("SVC_DEPLOY", F + "DEPLOY", "REMOVE_FILES", range(3, n, 7)),
                            ("ENGINEER_01", F + "ENGINEER", "LIST_FILES", [2, 9])]:
         out += [dict(DAY=(e - timedelta(days=i)).isoformat(), USER_NAME=u, ROLE_NAME=r, CLIENT="Snowflake UI",
@@ -682,6 +694,9 @@ def fake_files(end):
         out += [dict(DAY=d, OBJECT_NAME=o, KIND=k, SOURCE="COPY", ACTION=act, TARGET_NAME=o, VIA=None, FILES=n,
                      BYTES=n * 400_000, ROWS_LOADED=n * 900, LAST_AT=f"{d} {9 if k == 'user stage' else h:02}:10",
                      HOURS={str(9 if k == "user stage" else h): n}) for o, k, act, n in loads]
+        if i % 7 == 1:  # a weekly load into a staging table nobody reads (Waste and savings)
+            out.append(dict(DAY=d, OBJECT_NAME=stg, KIND="stage", SOURCE="COPY", ACTION="LOADED", TARGET_NAME="DW.STG.TBL_STG_01",
+                            VIA=None, FILES=3, BYTES=3 * 2_000_000, ROWS_LOADED=3 * 5000, LAST_AT=f"{d} 04:10", HOURS={"4": 3}))
     return out
 
 
@@ -4282,6 +4297,28 @@ def sensitive_cols(obj):
     """Sensitive column names of obj, [] when the whole object is sensitive (or it is not)."""
     return sorted({c for c, *_ in sens.get(obj, []) if c})
 
+
+def tag_coverage():
+    """Column tags against masking, one row per tag, once per data set: [dict(tag, name, values, columns, masked,
+    sensitive, objects, listed, drives)], most columns first. masked = columns with a masking policy (on the column or
+    through a tag, as policies_of); sensitive = columns whose value SENSITIVE_TAGS counts; listed = SENSITIVE_TAGS names
+    the tag; drives = a policy is attached to the tag. A tag that masks columns but is not counted as sensitive leaves
+    those columns out of the Sensitive data pages and rule 6."""
+    def make():
+        rules, (_, by_tag), cols = tag_rules(), policy_index(), {}
+        for t in tags:
+            if t["DOMAIN"] == "COLUMN" and t["COLUMN_NAME"] and is_data(kinds.get(t["OBJECT_NAME"], "")):
+                cols.setdefault(t["TAG_NAME"], {}).setdefault(str(t["TAG_VALUE"]), set()).add((t["OBJECT_NAME"], t["COLUMN_NAME"]))
+        ps = {o: policies_of(o)["columns"] for o in {o for vs in cols.values() for cs in vs.values() for o, _ in cs}}
+        out = []
+        for t, vs in cols.items():
+            cs = set().union(*vs.values())
+            hit = set().union(*(c for v, c in vs.items() if tag_hit(rules, t, v)))
+            out.append(dict(tag=t, name=t.split(".")[-1], values=len(vs), columns=len(cs), masked=sum(c in ps[o] for o, c in cs),
+                            sensitive=len(hit), objects=len({o for o, _ in cs}), listed=t.split(".")[-1].upper() in rules,
+                            drives=t.upper() in by_tag))
+        return sorted(out, key=lambda r: (-r["columns"], r["tag"]))
+    return cached("tag_coverage", make)
 
 
 SQL_OK = {"IS_ROLE_IN_SESSION", "CURRENT_ROLE", "CURRENT_USER", "INVOKER_ROLE", "CURRENT_ACCOUNT", "IN", "AND", "OR",
@@ -8121,6 +8158,93 @@ def last_reads():
                 put(x["OBJECT_NAME"], x.get("LAST_AT") or x["DAY"])
         return out
     return cached("last_reads", make)
+
+
+def used_objects():
+    """Objects whose data someone uses, once per data set: read by anyone (people, procedures, tasks; object use,
+    activity, through a view), or upstream of such an object (a view built on it, column lineage or a copy out of it,
+    a stream on it). What is not in it was read by nobody in the windows read: the Waste and savings page."""
+    def make():
+        out = {x["OBJECT_NAME"] for xs in obj_use.values() for x in xs if x["ACTION"] == "READ"}
+        out |= {x["OBJECT_NAME"] for x in acts if x["ACTION"] == "READ"} | {o for x in thru for o in (x["OBJECT_NAME"], x.get("SOURCE"))}
+        todo = list(out)
+        while todo:
+            o = todo.pop()
+            for u in (*deps.get(o, ()), *(x["SOURCE_NAME"] for x in lin_in.get(o, ())), *moved_from.get(o, ()), streams.get(o)):
+                if u and u not in out:
+                    out.add(u)
+                    todo.append(u)
+        out.discard(None)
+        return out
+    return cached("used_objects", make)
+
+
+WRITE_KIND = {"EXTERNAL_TABLE_REFRESH": "refresh", "COPY": "load", "CREATE_TABLE_AS_SELECT": "create", "CREATE": "create",
+              "CREATE_TABLE": "create", "INSERT": "write", "MERGE": "write", "UPDATE": "write", "DELETE": "write",
+              "TRUNCATE_TABLE": "write"}  # statement type -> the Waste page's kind of work; other WRITE rows "other"
+TOP = 5  # top warehouses, runs and sources per waste card
+
+
+def waste():
+    """Work spent on objects nobody uses (used_objects), from what is already read: no credits, so warehouse seconds
+    of the writes (ACTIVITY SECONDS: a statement writing N objects counts N times) and bytes of the loads. Once per
+    data set. dict(writes, copies, loads, apps); writes: objects (written, unread, gone: no longer in the inventory),
+    seconds (all, unread, gone), kinds {kind: unread seconds}, warehouses / runs [(name, unread seconds)] top TOP, people
+    (unread objects people wrote by hand), rows (each unread object: object, kind, seconds, queries, last, runs, gone),
+    most seconds first."""
+    def make():
+        used, per, tot, written = used_objects(), {}, 0.0, 0
+        wh, runs, kinds_ = Counter(), Counter(), Counter()
+        for o, xs in writes_index().items():
+            xs = [x for x in xs if x["ACTION"] == "WRITE" or x.get("QUERY_TYPE") in WRITE_KIND]  # data written, no DDL
+            if not xs:
+                continue
+            s, written = sum(float(x.get("SECONDS") or 0) for x in xs), written + 1
+            tot += s
+            if o in used:
+                continue
+            r = per[o] = dict(object=o, type=kinds.get(o), gone=o not in kinds, seconds=s, last="", runs=set(), people=set(),
+                              queries=sum(int(x["QUERIES"] or 0) for x in xs))
+            for x in xs:
+                sec = float(x.get("SECONDS") or 0)
+                k = x.get("RUN_KIND") or "direct"
+                run_ = x["USER_NAME"] if k == "direct" else x.get("RUN_BY") or k
+                r["runs"].add(run_)
+                if k == "direct" and not is_service(x["USER_NAME"]):
+                    r["people"].add(x["USER_NAME"])
+                r["last"] = max(r["last"], str(x.get("LAST_USED") or x["DAY"])[:16])
+                wh[x.get("WAREHOUSE_NAME") or "?"] += sec
+                runs[run_] += sec
+                kinds_[WRITE_KIND.get(x.get("QUERY_TYPE"), "other")] += sec
+        rows = sorted(per.values(), key=lambda r: (-r["seconds"], r["object"]))
+        targets = set(moved_from)
+        cold = sorted(t for t in targets if t not in used)
+        fan = Counter(s for t in cold for s in moved_from[t])
+        loads, cold_bytes, into = 0, 0, Counter()
+        for x in file_rows:
+            t = x.get("TARGET_NAME")
+            if t and x["ACTION"] not in FILE_BAD:
+                b = int(x.get("BYTES") or 0)
+                loads += b
+                if t not in used:
+                    cold_bytes += b
+                    into[t] += b
+        opened = {x.get("APP") for x in acts if x.get("APP")}
+        return dict(
+            writes=dict(written=written, unread=len(rows), gone=sum(r["gone"] for r in rows), seconds=tot,
+                        unread_seconds=sum(r["seconds"] for r in rows), gone_seconds=sum(r["seconds"] for r in rows if r["gone"]),
+                        kinds=dict(kinds_),
+                        warehouses=wh.most_common(TOP), warehouses_total=len(wh), runs=runs.most_common(TOP), runs_total=len(runs),
+                        people=sum(bool(r["people"]) for r in rows),
+                        rows=[r | dict(runs=sorted(r["runs"]), people=sorted(r["people"])) for r in rows]),
+            copies=dict(targets=len(targets), unread=len(cold), sources=len(fan), fan=sum(n >= 3 for n in fan.values()),
+                        rows=[dict(object=t, type=kinds.get(t), gone=t not in kinds, sources=sorted(moved_from[t]),
+                                   last=max((e["last"] for e in moved_from[t].values()), default=""),
+                                   queries=sum(e["queries"] for e in moved_from[t].values())) for t in cold]),
+            loads=dict(bytes=loads, unread_bytes=cold_bytes, targets=len(into),
+                       rows=[dict(object=t, bytes=b, type=kinds.get(t)) for t, b in into.most_common()]),
+            apps=dict(total=len(app_runs), unused=sorted(set(app_runs) - opened)))
+    return cached("waste", make)
 
 
 def active(obj):

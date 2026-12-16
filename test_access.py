@@ -2180,7 +2180,7 @@ def test_data_view():
         got = a.row_terms(q)
         assert (got and [r for g in got[0]["roles"] for r, _ in g]) == want if want else got is None, body
     k = a.governance_kpis()
-    assert (k["row_tables"], k["masked_columns"]) == (3, 2) and k["text"]["Masking"] == "2 columns"
+    assert (k["row_tables"], k["masked_columns"]) == (3, 3) and k["text"]["Masking"] == "3 columns"  # SOURCE_IP through the NETWORK_DATA tag
     a.build(tiny([], [("R", "U")], [("R", "SELECT", "TABLE", "D.S.T"), ("R", "USAGE", "DATABASE", "D"),
                                     ("R", "USAGE", "SCHEMA", "D.S")]))
     assert set(a.governance_kpis()["text"].values()) == {"not used"} and a.data_view("U", "D.S.T")["summary"] == \

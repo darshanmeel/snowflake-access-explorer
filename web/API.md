@@ -779,6 +779,12 @@ compare: the functional roles reading the most sensitive objects), `a.reads([rol
 the end starts at 0) with `objects_total` / `readers_total` and the offsets used; `limit=0` sends every row (the CSV
 button asks it). The KPIs, tabs and catalog count every row.
 
+`coverage` (`a.tag_coverage()`, the Tags tab, also when nothing is sensitive): one row per tag on columns, most columns
+first: `{"tag", "name", "values", "columns", "masked", "sensitive", "objects", "listed", "drives"}` (`sensitive`:
+columns whose value `SENSITIVE_TAGS` counts; `listed`: `SENSITIVE_TAGS` names the tag; `drives`: a masking policy is
+attached to the tag). `suggest`: the `SENSITIVE_TAGS` value that also counts the tags masking hangs on, when some are
+missing, else null.
+
 ```jsonc
 {
   "state": "ok" | "mine" | "unavailable" | "no_tags" | "none_sensitive",   // why there is nothing (app.no_tags)
@@ -840,7 +846,9 @@ texts come from `/api/finding`. Filters and groups use `app.rule_index()`, built
 - Filters: `grantee`, `rule`, `q` (text in the title, grantee, detail or rule number), `area`, `people=1` (findings
   that reach a person), `off` (comma-separated rules turned off in the browser: left out, counted in `hidden_off`),
   `sev` (`High` | `Medium` | `Low`; none = the worst one with findings after the other filters, `all` = every one).
-- `by`: `rule` (default, most people affected first), `person`, `object` (most findings first, `""` = none) or `grid`
+- `by`: `rule` (default, most people affected first), `cause` (`"<rule>|<role>"`: a rule and the role behind its
+  findings, the role a user gets it through or the role holding the grant, else the grantee; worst then most findings
+  first; a group adds `num`, `via`, `title`), `person`, `object` (most findings first, `""` = none) or `grid`
   (one group per grantee, worst first). `groups` holds the first 200, `groups_total` counts all.
 - `group=<key>`: the page holds only that group's findings (a rule number, person, object or grantee) and the answer
   leaves out `rows_unknown`, `admins` and `admins_total`. Without it the page holds every filtered finding, in rule
@@ -1059,6 +1067,31 @@ bucket does, so a row never contradicts itself.
  "total": 5, "offset": 0, "limit": 50, "source": "ACCOUNT_USAGE", "refs": {}}
 ```
 `GET /api/objuse.csv` with the same params: every row of the tab.
+
+### GET /api/waste?view=&part=overview|writes|copies|loads&gone=1&q=&sort=&dir=1|-1&offset=0&limit=50
+
+Waste and savings, shared only. Producers: `a.waste()` over `a.used_objects()` (read by anyone, directly, through a
+view, or upstream of something read: views, column lineage, copies, streams), rule counts from `S["rows"]`. No credits
+are read: writes are measured in warehouse seconds (ACTIVITY `SECONDS` of data writes, no DDL), loads in bytes (FILES).
+`rows` is one page of `part` (`writes`: tables still there, `gone=1` those dropped since; most seconds, queries or
+bytes first; `sort` = object | seconds | queries | bytes | last), empty for `overview`.
+
+```jsonc
+{
+  "available": true, "reason": null, "part": "overview", "gone": false, "q": "", "days": 60, "use_days": 180,
+  "writes": {"written": 4, "unread": 2, "gone": 1, "seconds": 5103, "unread_seconds": 27, "gone_seconds": 14,
+             "kinds": {"create": 14, "write": 14}, "warehouses": [{"name": "WH_SALES_XS", "seconds": 27.0}],
+             "warehouses_total": 1, "runs": [{"name": "SALES.CORE.SP_LOAD_CUSTOMER", "seconds": 27.0}], "runs_total": 1, "people": 0},
+  "copies": {"targets": 5, "unread": 1, "sources": 1, "fan": 0, "gone": 0},
+  "loads": {"bytes": 2187200000, "unread_bytes": 54000000, "targets": 1},
+  "apps": {"total": 2, "unused": ["SALES.PIPELINE.ST_ORDER_BOARD"]},
+  "access": {"dormant": 3, "disabled": 1, "orphans": 1, "stale_sensitive": 4},   // rules 16, 8, 13, 7
+  "rows": [{"object": "DW.ODS.TBL_ODS_01", "type": "TABLE", "gone": false, "seconds": 13.5, "queries": 9,
+            "last": "2026-11-02 03:00", "runs": ["SALES.CORE.SP_LOAD_CUSTOMER"], "people": []}],
+  "total": 1, "offset": 0, "limit": 50, "refs": {}
+}
+```
+`GET /api/waste.csv` with the same params: every row of the part.
 
 ### GET /api/changes?view=&subject=&f=&offset=&limit=
 

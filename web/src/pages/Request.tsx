@@ -24,7 +24,7 @@ export function RequestPageView() {
     <>
       <div className="ae-headrow">
         <div>
-          {p.role && <button type="button" className="ae-link ae-crumb" onClick={() => c.nav("check", { ...back, obj: p.obj ?? "" })}>← Can they?</button>}
+          {p.role && <button type="button" className="ae-link ae-crumb" onClick={() => c.nav("check", { ...back, obj: p.obj ?? "" })}>← Check access</button>}
           <h2 className="ae-sr">Request access</h2>
         </div>
       </div>
@@ -72,7 +72,7 @@ function Body({ d }: { d: RequestPage & { object: string } }) {
         </div>
         {d.has ? (
           <EmptyState title={d.via_admin?.length ? `${d.user} already reaches it through admin role ${d.via_admin.join(", ")}` : `${d.user} already has ${d.privileges.join(", ")} on it`}>
-            <button type="button" className="ae-link" onClick={() => c.nav("check", { ...subjectLink(d.subject), obj: d.object })}>See how on Can they?</button>
+            <button type="button" className="ae-link" onClick={() => c.nav("check", { ...subjectLink(d.subject), obj: d.object })}>See how on Check access</button>
           </EmptyState>
         ) : choices.length ? (
           <div className="ae-req-roles" role="radiogroup" aria-label="Suggested role">
@@ -80,7 +80,7 @@ function Body({ d }: { d: RequestPage & { object: string } }) {
               <label key={x.role} className={`ae-req-role${pick === x.role ? " on" : ""}`}>
                 <input type="radio" name="role" checked={pick === x.role} onChange={() => setPick(x.role)} />
                 <span><b className="ae-mono">{x.role}</b>{x.to && <> to <span className="ae-mono">{x.to}</span></>}
-                  <span className="ae-muted"> · picked on Can they?{x.to ? `: everyone holding ${x.to} gets it too (${a?.people ?? 0} ${a?.people === 1 ? "person" : "people"})` : ""}</span>
+                  <span className="ae-muted"> · picked on Check access{x.to ? `: everyone holding ${x.to} gets it too (${a?.people ?? 0} ${a?.people === 1 ? "person" : "people"})` : ""}</span>
                   {a?.broad && <span className="ae-warn-word ae-block">Too broad: it reaches {a.people} people. Not recommended.</span>}
                   {a?.rule1 && <span className="ae-warn-word ae-block">A technical role on a user or group role breaks rule 1.</span>}</span>
               </label>

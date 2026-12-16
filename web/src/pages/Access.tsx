@@ -211,7 +211,7 @@ function Body({ d }: { d: AccessPage }) {
       </div>
       <Risks list={d.risks} />
       <div className="ae-actions">
-        <button type="button" className="ae-btn" onClick={() => c.nav("check", user ? { name: w.name } : { role: w.name })}>Can they?</button>
+        <button type="button" className="ae-btn" onClick={() => c.nav("check", user ? { name: w.name } : { role: w.name })}>Check access</button>
         <button type="button" className="ae-btn" onClick={() => c.nav("graph", user ? { user: w.name } : { role: w.name })}>Show as graph</button>
         <details className="ae-more"><summary className="ae-btn">More</summary>
           <button type="button" className="ae-btn" onClick={() => c.nav("see", user ? { user: w.name } : { role: w.name })}>What they see</button>

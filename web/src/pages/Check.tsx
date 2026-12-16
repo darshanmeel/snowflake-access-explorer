@@ -21,7 +21,7 @@ export function CheckPageView() {
   const s = useApi<CheckPage>(name ? "check" : null, { ...apiParams(c), ...(asked.role ? { role: name } : { name }) });
   return (
     <>
-      <h2 className="ae-sr">Can they?</h2>
+      <h2 className="ae-sr">Check access</h2>
       <div className="ae-ask" role="group" aria-label="Question">
         <span className="ae-ask-w">Can</span>
         {mine ? <span className="ae-mono ae-ask-w">{s.data?.user ?? "you"}</span>

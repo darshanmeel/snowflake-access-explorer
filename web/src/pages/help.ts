@@ -500,6 +500,30 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["One row per user, with the shortest path to a sensitive object"],
     use: ["Check each reader should be there"],
   },
+  "home.posture": {
+    shows: ["Four figures for the whole account: the causes behind the findings, how much sensitive data is masked, warehouse time on tables nobody reads, and inactive people still holding roles"],
+    use: ["See how exposed and how wasteful the account is; each figure opens where it is acted on"],
+  },
+  "waste.writes": {
+    shows: ["Tables written in the activity window that nobody read: not directly, not through a view, not through anything built from them", "Warehouse seconds of those writes, by warehouse and by the procedure, task or user that ran them"],
+    use: ["Find pipelines that fill tables nobody uses, and stop or slow them"],
+  },
+  "waste.copies": {
+    shows: ["Tables data is copied into (COPY, INSERT ... SELECT, MERGE, CTAS) that nobody read"],
+    use: ["Find copies to drop, and sources copied to many places"],
+  },
+  "waste.loads": {
+    shows: ["Bytes loaded from stages and pipes into tables nobody read"],
+    use: ["Find loads to stop, and files nobody needs"],
+  },
+  "waste.access": {
+    shows: ["Access nobody uses: dormant and disabled people holding roles, roles nobody holds, Streamlit apps nobody opened"],
+    use: ["Trim roles and grants; each line opens its finding or page"],
+  },
+  "sens.tags": {
+    shows: ["Every tag on columns: how many columns carry it, how many are masked, and whether SENSITIVE_TAGS counts it as sensitive"],
+    use: ["Find tags that masking policies use but this app does not count, and add them to SENSITIVE_TAGS"],
+  },
   "sens.rows": {
     shows: ["Row access policies and the objects they filter"],
     use: ["Check which rows each role gets"],
