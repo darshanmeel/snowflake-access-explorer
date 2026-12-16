@@ -24,8 +24,11 @@ const ACTS = ["WRITE", "READ", "DDL"] as const;
 type Work = { start: number; end: number; tz: number }; // business hours, local; tz: local = UTC + tz hours
 type Open = (k: ActivityKey, v: string) => void;
 /** Off-hours queries of a row: weekends, plus weekday hours outside [start, end) local time (UTC + tz). */
-export const offOf = (r: Pick<ActivityRow, "hours" | "weekend">, w: Work) =>  // rows already in business time (localize)
-  r.weekend + r.hours.reduce((n, v, h) => n + (h < w.start || h >= w.end ? v : 0), 0);
+/** Queries outside business hours by people by hand: a service user, an app, a procedure or task run is scheduled
+ * work, not off-hours use (on a big account most rows are). Rows already in business time (localize). */
+export const offOf = (r: Pick<ActivityRow, "hours" | "weekend"> & Partial<Pick<ActivityRow, "kind" | "run_by">>, w: Work) =>
+  (r.kind && r.kind !== "person") || r.run_by?.length ? 0
+    : r.weekend + r.hours.reduce((n, v, h) => n + (h < w.start || h >= w.end ? v : 0), 0);
 
 /** Rows moved from UTC to business time (UTC + tz hours): each query to its local day and hour (dh), weekends by the
  * local day; queries shifted out of the window at either end drop out, and those before day `from`. */
@@ -263,7 +266,7 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
       <div className="ae-fig4">
         <Tile label="read it" value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no reads in the period"} />
         <Tile label="writes" value={fmt(n("WRITE"))} cap={cb.length ? `by ${cb.slice(0, 2).map(who).join(" and ")}${cb.length > 2 ? ` and ${cb.length - 2} more` : ""}` : `${fmt(n("DDL"))} definition changes`} />
-        <Tile label={`outside business hours (${tzl(work)})`} value={fmt(off)} tone={off ? "warn" : null} cap={`${total ? Math.round((100 * off) / total) : 0}% of ${fmt(total)} queries`} />
+        <Tile label={`outside business hours (${tzl(work)})`} value={fmt(off)} tone={off ? "warn" : null} cap={`${total ? Math.round((100 * off) / total) : 0}% of ${fmt(total)} queries · people by hand, not scheduled runs`} />
         <Tile label={f.length === 1 ? "check to look at" : "checks to look at"} value={fmt(f.length)} tone={f.length ? "bad" : null} cap={f.length ? <button type="button" className="ae-link" onClick={() => go("checks")}>{f[0].title}</button> : "none on this object"} />
       </div>
       <div className="ae-two">
@@ -301,7 +304,7 @@ function Brief({ d, work, days, thru = 0 }: { d: ActivityPage; work: Work; days:
     <div className="ae-log-tiles ae-log-three">
       <Tile label={`queries in ${days} days`} value={fmt(total)} cap={`${fmt(n("READ"))} reads, ${fmt(n("WRITE"))} writes, ${fmt(n("DDL"))} definition changes${thru ? `; reads through views (${fmt(thru)}) are not in this total` : ""}`} />
       <Tile label={`is the main client${cl[0] ? `, ${pc(sum(cl[0]))}` : ""}`} value={cl[0]?.key ?? "–"} cap={cl[0] ? (cl[1] ? `then ${cl.slice(1, 4).map((x) => x.key).join(", ")}` : "the only one") : ""} />
-      <Tile label="outside business hours" value={fmt(off)} cap={`${pc(off)} of all`} tone={off ? "warn" : null} />
+      <Tile label="outside business hours" value={fmt(off)} cap={`${pc(off)} of all · people by hand`} tone={off ? "warn" : null} />
     </div>
   );
 }

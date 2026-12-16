@@ -5,7 +5,7 @@ import { scoped } from "./changeplan";
 import { useEffect, useRef, useState } from "react";
 import { get, useApi } from "../api/client";
 import type { FindItem, HomeCards, HomePage, Page, Severity } from "../api/types";
-import { AgeBars, Card, EmptyState, FilterChips, NameList, own, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
+import { AgeBars, Banner, Card, EmptyState, FilterChips, NameList, own, SEVERITIES, StackBar, Tabs, type BarPart } from "../components";
 import { action, areaTakeaway, attention, busiest, depthRows, depthTakeaway, dots, effort, headline, peopleTakeaway, readers, severityTakeaway, weekend, why } from "./homedata";
 import { useApp } from "../ctx";
 import { Load, unread } from "./common";
@@ -300,6 +300,8 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
 
       {tab === "glance" && <section className="ae-home-sec" aria-labelledby="ae-glance-h">
         <h2 id="ae-glance-h" className="ae-home-sec-h">Your Snowflake at a glance</h2>
+        {prefixOff(d.skipped) && <Banner tone="warn" title={`Rules 1 and 2 did not run: ${prefixOff(d.skipped)}`}
+          lines={["They check the role model (technical roles under functional ones). Set ROLE_PREFIXES in .env to this account's functional and technical role prefixes, e.g. ROLE_PREFIXES=FR_,TR_, then read again."]} />}
       <Card help={HELP["home.risks"]} title={severityTakeaway(risks)} sub={grantsOff ? `${grantsOff.title}: not read` : `${plural(total, "finding")} in ${plural(ruleN, "rule")}`}
         right={<button type="button" className="ae-link" onClick={() => c.nav("rules", {})}>All {grantsOff ? "" : `${total.toLocaleString("en-US")} `}findings</button>}>
         <StackBar label={`Findings: ${sevParts(risks).map((p) => `${p.label} ${p.value}`).join(", ")}`} parts={sevParts(risks)} onPick={(s) => c.nav("rules", { sev: s })} />
@@ -568,4 +570,10 @@ function Areas({ ruleSev }: { ruleSev: Partial<Record<Severity, Record<string, n
     <p className="ae-muted ae-home-say">{areaTakeaway(rows)}</p>
     </>
   );
+}
+
+/** Why rules 1 and 2 did not run when no role matches ROLE_PREFIXES, else "". */
+function prefixOff(skipped?: Record<string, string> | null) {
+  const why = skipped?.["1"] ?? "";
+  return why.includes("ROLE_PREFIXES") ? why : "";
 }

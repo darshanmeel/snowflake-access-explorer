@@ -4283,6 +4283,7 @@ def sensitive_cols(obj):
     return sorted({c for c, *_ in sens.get(obj, []) if c})
 
 
+
 SQL_OK = {"IS_ROLE_IN_SESSION", "CURRENT_ROLE", "CURRENT_USER", "INVOKER_ROLE", "CURRENT_ACCOUNT", "IN", "AND", "OR",
           "NOT", "IFF", "IFNULL", "NVL", "NVL2", "COALESCE", "NULLIF", "SHA2", "SHA1", "MD5", "HASH", "LEFT", "RIGHT",
           "SUBSTR", "SUBSTRING", "CONCAT", "REGEXP_REPLACE", "REPLACE", "LENGTH", "LEN", "REPEAT", "TO_VARCHAR",
@@ -7357,7 +7358,8 @@ def activity_cube(days):
             k = (x["USER_NAME"], x["ROLE_NAME"] or "–", client_label(x["CLIENT"]), x["OBJECT_NAME"])
             q, act, last = int(x["QUERIES"] or 0), {"READ": 1, "WRITE": 2, "DDL": 3}[x["ACTION"]], str(x["LAST_USED"] or "")[:16]
             hours = x.get("HOURS") or {}
-            off = q if weekend else sum(int(n) for h, n in hours.items() if not WORK_HOURS[0] <= int(h) < WORK_HOURS[1])
+            off = (0 if x.get("RUN_KIND", "direct") != "direct" or is_service(x["USER_NAME"])  # scheduled work: people by hand only
+                   else q if weekend else sum(int(n) for h, n in hours.items() if not WORK_HOURS[0] <= int(h) < WORK_HOURS[1]))
             w = when.setdefault(dd, [0, 0, [0] * 24])
             w[0] += q
             w[1] += off
@@ -9938,9 +9940,10 @@ def rules_activity():
                 r = Counter(x["ROLE_NAME"] for x in ch).most_common(1)[0][0]
                 out.append(find("24", u, ", ".join(f"{t} {q}" for t, q in n.most_common()) + f" on {o} as {r}, last "
                                 + max(str(x["LAST_USED"] or "")[:10] for x in ch), [u, r, o], user=True, fix=review))
-        ds = min(day(x["DAY"]) for x in xs)
-        if seen[u] < cut - timedelta(days=NEW_DAYS) and ds >= cut:  # the user was active before: not a new user
-            q = sum(int(x["QUERIES"] or 0) for x in xs)
+        by_hand = [x for x in xs if x.get("RUN_KIND", "direct") == "direct"]  # a procedure or task's first read is a new pipeline
+        ds = min((day(x["DAY"]) for x in by_hand), default=None)
+        if by_hand and not is_service(u) and seen[u] < cut - timedelta(days=NEW_DAYS) and ds >= cut:  # active before: not a new user
+            q = sum(int(x["QUERIES"] or 0) for x in by_hand)
             out.append(find("27", u, f"{o} first on {ds} ({q} quer{'y' if q == 1 else 'ies'}" + (", sensitive" if o in sens else "")
                             + f"), none in the {ACTIVITY_DAYS - NEW_DAYS} days before", [u, o], user=True, fix=review))
         per_day = Counter()
