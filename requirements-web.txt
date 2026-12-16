@@ -2,4 +2,4 @@
 snowflake-connector-python>=3.12,<6
 fastapi==0.135.3
 uvicorn==0.46.0
-duckdb>=1.0  # the rule checks' role walk (access.duck) and the SQL copy .cache/access.duckdb (README > Query the data with SQL)
+duckdb>=2.0.1,<3  # the rule checks' role walk (access.duck) and the SQL copy .cache/access.duckdb (README > Query the data with SQL)
