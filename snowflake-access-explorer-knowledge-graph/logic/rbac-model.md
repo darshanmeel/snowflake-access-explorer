@@ -19,12 +19,12 @@ flowchart LR
 ## Prefixes
 - `FUNC, TECH` from `ROLE_PREFIXES` (default `F_,T_`) (`access.py:76-79`).
 - `role_kind(name)`: admin -> database -> `FUNC` prefix = functional -> `TECH` prefix = technical -> object -> else group (PUBLIC included) (`access.py:2929-2941`); `kind_of()` adds user (`access.py:2916-2921`).
-- Tests rerun with `ROLE_PREFIXES=ZF_,ZT_` (`test_access.py:3132-3134`).
+- Tests rerun with `ROLE_PREFIXES=ZF_,ZT_` (`test_access.py:3142-3144`).
 
 ## Role links
 - A GRANT row with `GRANTED_ON` in `ROLE_ON` = (`ROLE`, `DATABASE_ROLE`) and `PRIVILEGE = USAGE` is a role link (`access.py:2622`, `1856`).
 - OWNERSHIP on a role is a privilege, not a link; the role stays a role, not an object (`access.py:2669`, `1863-1867`).
-- Links granted to admin roles are dropped ("every custom role is also granted to SYSADMIN") (`access.py:2670-2673`); same in `facts()` (`access.py:9224-9225`).
+- Links granted to admin roles are dropped ("every custom role is also granted to SYSADMIN") (`access.py:2670-2673`); same in `facts()` (`access.py:9237-9238`).
 
 ## Database roles
 - Named `DB.ROLE`; added to `db_roles` when granted on (`GRANTED_ON = DATABASE_ROLE`) or when a grantee has a dot (`access.py:2681-2684`).
@@ -35,7 +35,7 @@ flowchart LR
 ## Default links / technical roles
 - Schema roles `<TECH><DB>_<SCHEMA>_OWNER|READ|WRITE|EXECUTE`, DB `<TECH><DB>_OWNER`; default links OWNER -> DB OWNER, READ -> WRITE (CLAUDE.md; fake schemas `access.py:231-239`). The link logic itself is data, not code: unclear where fake() builds the default links (not opened: `access.py:246-531`).
 - Rule 18 maps the capability suffix to standard privileges `CAP_PRIVS` (`access.py:156-160`).
-- Never parse names for DB/schema: rule 3 uses grant data only (`access.py:9705-9706`).
+- Never parse names for DB/schema: rule 3 uses grant data only (`access.py:9718-9719`).
 
 ## Admin roles and account privileges (red)
 - `ADMIN = {ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN}` (`access.py:61`).
@@ -51,11 +51,11 @@ flowchart LR
 - Object types have one spelling (`spell()`, `access.py:2819-2822`): `EXTERNAL TABLE`, never `EXTERNAL_TABLE`; role links keep `ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`.
 
 ## Built-ins (hidden)
-- `BUILTIN` fnmatch patterns `SNOWFLAKE.*,SYSTEM_COMPUTE_POOL_*,SYSTEM$*` (`access.py:69-71`). `SNOWFLAKE_LEARNING_*` is no built-in: it counts in walks; only its PUBLIC > `SNOWFLAKE_LEARNING_ROLE` link is no rule 9 finding (`access.py:9764`).
+- `BUILTIN` fnmatch patterns `SNOWFLAKE.*,SYSTEM_COMPUTE_POOL_*,SYSTEM$*` (`access.py:69-71`). `SNOWFLAKE_LEARNING_*` is no built-in: it counts in walks; only its PUBLIC > `SNOWFLAKE_LEARNING_ROLE` link is no rule 9 finding (`access.py:9777`).
 - `builtin_grant(g)`: held by a built-in role, or PUBLIC's grant on a built-in (`access.py:2639-2641`); `build(builtin=False)` moves them to `hidden` (`access.py:2665-2668`).
 - `builtin_info()`: label, grants, roles, objects for the fold box (`access.py:2889-2897`). Fake: 367 hidden grants, 353 objects (verified).
 - Graph: one `BUILTIN_NODE` fold box under PUBLIC (`access.py:5561-5564`, `builtin_info` `access.py:2889-2897`).
 - Default PUBLIC account privileges `DEFAULT_PUBLIC` are not rule 9 (`access.py:62-64`, `7370`).
 - `builtin=1` shows them: `session(view, sid, builtin)` -> `a.build(d, key, builtin)` (`server.py:331-357`, `server.py:345`).
-- Test: `test_builtin` (`test_access.py:1816`).
-- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2900-2906`, `server.py:3245`, `server.py:3534`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2555-2559`). Tests: `test_builtin_on` (`test_access.py:1880`), `test_builtin_hidden` (`test_server.py:2388`).
+- Test: `test_builtin` (`test_access.py:1826`).
+- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2900-2906`, `server.py:3245`, `server.py:3534`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2555-2559`). Tests: `test_builtin_on` (`test_access.py:1890`), `test_builtin_hidden` (`test_server.py:2388`).

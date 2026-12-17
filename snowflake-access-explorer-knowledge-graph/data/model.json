@@ -2600,7 +2600,7 @@
    ],
    "cardinality": "N:1 (sensitive source table, rule 22)",
    "status": "logical",
-   "evidence": "access.py:9956-9973"
+   "evidence": "access.py:9969-9986"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2626,7 +2626,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:9093-9097"
+   "evidence": "access.py:9106-9110"
   },
   {
    "from": "TBL_ACCESS_FINDING",
@@ -2678,7 +2678,7 @@
    ],
    "cardinality": "N:1",
    "status": "inferred",
-   "evidence": "access.py:10076 (u in profile)"
+   "evidence": "access.py:10089 (u in profile)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2691,7 +2691,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:10076 (o in kinds), access.py:7759-7777"
+   "evidence": "access.py:10089 (o in kinds), access.py:7759-7777"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2704,7 +2704,7 @@
    ],
    "cardinality": "N:M",
    "status": "inferred",
-   "evidence": "access.py:10077-10078 (data_use(role) walks the role grants)"
+   "evidence": "access.py:10090-10091 (data_use(role) walks the role grants)"
   },
   {
    "from": "TBL_ACCESS_APP",

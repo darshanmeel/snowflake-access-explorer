@@ -85,8 +85,8 @@ erDiagram
 - Role link: `GRANTED_ON IN ('ROLE','DATABASE_ROLE') AND PRIVILEGE='USAGE'`, grantee not an admin role: `sql/1_setup.sql:2047-2051`, `access.py:2669-2673`.
 - Tag inheritance: a tag row counts for an object when its `OBJECT_NAME` equals the object (own or column tag), or equals the object's `DB.SCHEMA` (SCHEMA row) or `DB` (DATABASE row) from `split_name(obj)`: exact matches, not a prefix match (`access.py:4271-4287`).
 - Tag-based policy (`OBJECT_NAME` empty) joins by `TAG_NAME`: `access.py:4384`, `access.py:4395`.
-- Stream → sensitive source (rule 22): `access.py:9956-9968`.
-- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:10076`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:7759-7777`).
+- Stream → sensitive source (rule 22): `access.py:9969-9981`.
+- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:10089`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:7759-7777`).
 - Lineage (inferred): `build()` keeps a DEPENDENCY row only for a referencing object known from the grants (`access.py:2711-2715`); `bases()` walks REFERENCED_NAME -> OBJECT_NAME level by level (`access.py:7882-7892`); `column_lineage()` follows LINEAGE hops SOURCE -> OBJECT to both ends (`access.py:8643-8695`); ACTIVITY MOVE rows give the copied hops, BASE rows the reads through a view (`access.py:2730-2755`); `view_chain` finds the views between a BASE row's view and the table from the dependencies (`access.py:7292-7311`). Stage links (STAGE_LOCATION, PIPE_SOURCE, PIPE_TARGET) in TBL_ACCESS_DEPENDENCY tie TBL_ACCESS_FILES rows to the tables they load (`file_link`, `access.py:2616`; `files_index`, `access.py:8280-8294`). See [TBL_ACCESS_DEPENDENCY.md](TBL_ACCESS_DEPENDENCY.md), [TBL_ACCESS_LINEAGE.md](TBL_ACCESS_LINEAGE.md).
 - Full list with evidence: `data/model.json` → `relationships`.
 

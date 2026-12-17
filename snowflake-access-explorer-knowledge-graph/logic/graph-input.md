@@ -24,7 +24,7 @@ flowchart TD
 - Built-in fold box under PUBLIC (`access.py:5561-5564`, `builtin_info` `access.py:2889-2897`).
 - Returns lanes, edges, notes, info, kinds, header, level, shown, total, groups, types (`access.py:5581-5584`).
 - Example (fake, verified): `graph_input("ANALYST_01", user=True)` -> header `6 objects`, level `object`, lanes User 1, Depth 1-3 (2 each), Objects 7 (incl. built-in box), `too_big` False.
-- `lean=True`: rows go through `lean_rows(rows, start, user)` (`access.py:5451-5487`): databases and schemas themselves, future grants and what only PUBLIC gives are left out of the first drawing (unless start is PUBLIC); rows also reached through PUBLIC keep only paths without it; the left-out part comes back in words; all rows when none would stay. Server: `input_graph(..., lean)` (`server.py:1063-1071`, role graph `server.py:2131`). Test: `test_lean` (`test_access.py:1693`).
+- `lean=True`: rows go through `lean_rows(rows, start, user)` (`access.py:5451-5487`): databases and schemas themselves, future grants and what only PUBLIC gives are left out of the first drawing (unless start is PUBLIC); rows also reached through PUBLIC keep only paths without it; the left-out part comes back in words; all rows when none would stay. Server: `input_graph(..., lean)` (`server.py:1063-1071`, role graph `server.py:2131`). Test: `test_lean` (`test_access.py:1703`).
 
 ## summary (`access.py:5587-5659`)
 - `SUMMARY_ROLES, SUMMARY_LANES = 30, 6` (`access.py:5587`).
@@ -34,8 +34,8 @@ flowchart TD
 - Holders picked round-robin so every object/group keeps a line (`access.py:5637-5639`).
 - Returns `kinds[fold] = "fold"`, `folded` = hidden role count (`access.py:5658-5659`).
 - Server: `full=1` skips the summary with note "Full chain of a big graph." (`server.py:1080-1088`).
-- No fake user triggers the summary (checked all users: `too_big` False) - example only via `test_summary` (`test_access.py:2286`), not opened.
-- Tests: `test_graph_inputs` (`test_access.py:2267`), `test_summary` (`test_access.py:2286`).
+- No fake user triggers the summary (checked all users: `too_big` False) - example only via `test_summary` (`test_access.py:2296`), not opened.
+- Tests: `test_graph_inputs` (`test_access.py:2277`), `test_summary` (`test_access.py:2296`).
 
 ## Lazy boxes and folded lanes (server, `server.py:757-1007`)
 - `LAZY = 300`: when a graph has a `src` (the graph endpoint params that draw it again, `gsrc()` `server.py:1357-1359`) and its combined boxes plus lane boxes hold more than 300 members, it is big (`server.py:62`, `server.py:900`).

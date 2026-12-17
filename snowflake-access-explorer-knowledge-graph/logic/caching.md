@@ -49,7 +49,7 @@ flowchart TD
 - `memo`: results per data set, cleared by `build()`; `cached(name, fn)` (`access.py:2623`, `access.py:2909-2913`).
 - `build(d, key, builtin)`: same `(key, builtin)` as loaded -> no work; the loaded one is saved to `built`, at most `KEEP_BUILT` (3) kept (oldest dropped); a key in `built` is restored instead of rebuilt (`access.py:2626-2657`).
 - Shared build key: `("shared", RUN_ID, FINISHED_AT, _read)` (`_read`: when it was read, so a re-read of the same run gets a new key and rule check; `shared_key`, `server.py:186-188`, `_read` set at `server.py:182`, used at `server.py:338`); My access gets a random key per load (`server.py:322-324`).
-- Test: `test_built` (`test_access.py:1779`), `test_cache` (`test_access.py:2301`).
+- Test: `test_built` (`test_access.py:1789`), `test_cache` (`test_access.py:2311`).
 
 ## Rule results across restarts
 - `server.kept_rules(view, key, builtin, save)`: shared data in Snowflake mode, disk allowed: `findings`, `rows`, `ro`, `breaks` of `a.memo` in `.cache/<key>.rules.pkl` with the stamp `(build key, builtin, a.rules_stamp(), SERVER_STAMP)`; restored while the stamp matches (`server.py:360-383`); `built()` works out and saves all four in the load (`server.py:213-220`). `rules_stamp()` hashes `access.py` and every `environ.get` setting it names with its value (`access.py:5800-5804`); `SERVER_STAMP` hashes `server.py` (`server.py:361`).

@@ -58,7 +58,7 @@ sequenceDiagram
 
 - First read, now 2026-11-03: the activity SELECT carries the default tag `'access-explorer'`, `'2026-09-04'::DATE` and SESSIONS (`test_access.py:813-814`).
 - Second read with earlier rows up to 2026-10-19: the SELECT starts at `'2026-10-18'::DATE` and the kept rows come first (`test_access.py:839-843`).
-- Other names (`test_tag_settings`, `test_access.py:3063-3068`): `QUERY_TAG=it's`, `STREAMLIT_APP=ST_OTHER` -> the SELECT has `<> 'it''s'` and `NOT LIKE '%.ST_OTHER%'`.
+- Other names (`test_tag_settings`, `test_access.py:3073-3078`): `QUERY_TAG=it's`, `STREAMLIT_APP=ST_OTHER` -> the SELECT has `<> 'it''s'` and `NOT LIKE '%.ST_OTHER%'`.
 - SP on DuckDB (no ACCESS_HISTORY): `("UNAVAILABLE", "...ACCESS_HISTORY...")`, no rows for the run (`test_sql.py:375-378`).
 - Shared read (`test_history_shared`, `test_sql.py:1055-1095`): `inspect.getsource(a.history_sql)` is in the setup text; one INSERT ALL fills both tables; when it fails each step runs its own INSERT; a skipped step leaves the other reading alone.
 - Widened window (`test_window_head`, `test_access.py:978-1033`; `test_sql.py:891-971`): ACTIVITY_DAYS 30 -> 60 reads the head [window start, first day covered) once, merged with the kept rows; object use 90 -> 180 the same by week.

@@ -46,7 +46,7 @@ flowchart TD
 ## Shortest (BFS)
 - `bfs(path)`: shortest path to every role held (`access.py:3356-3367`); `shortest()` same over `dag` links with hop cap (`access.py:3566-3581`); starts are sorted by length and a longer start (a default role's route) joins the BFS only at its own hop, so a shorter route found meanwhile wins (`access.py:3569-3573`); `paths_from()` BFS without hop cap (`access.py:6908-6918`).
 - `first_short()`: first of the shortest paths in `down()` order (`access.py:3715-3736`).
-- Admin path (`admin_via`, `access.py:3989-4001`): among equally short paths to a holder, the holder whose grant gives the highest level wins, then the path itself, never set order (`access.py:3993-3998`; `test_admin_tie` `test_access.py:1688`).
+- Admin path (`admin_via`, `access.py:3989-4001`): among equally short paths to a holder, the holder whose grant gives the highest level wins, then the path itself, never set order (`access.py:3993-3998`; `test_admin_tie` `test_access.py:1698`).
 
 ## Cycle guard
 - `down()` / `up()` skip roles already on the path (`access.py:3337`, `2435`).
@@ -69,7 +69,7 @@ flowchart TD
 - `duck()`: role links `E` (parent, child, `K` = grant rows, as `dag()` counts duplicates), start roles `S` per user (plus PUBLIC), path counts `RP` (role, reached role, paths, itself included) from one `INSERT ... GROUP BY` per hop; a user's paths to a role are the sum over its start roles (= `fast(user, True)`'s counts) — `access.py:5824-5861`.
 - Not used (Python walk instead) without duckdb, with a role loop (`loops()`), when paths are longer than `MAX_HOPS`, or on a DuckDB error (e.g. a count past HUGEINT); `DUCKS` is a WeakSet, so a dropped data set's connection goes with it — `access.py:5831-5836`, `access.py:5847-5854`.
 - `lose_all(edges)` and `read_shares()` query it for the rule checks ([rules.md](rules.md) > Speed on big accounts); `below(role)` caches `bfs([role])` per data set — `access.py:5864-5930`, `access.py:3370-3372`.
-- Equal to the Python walk on every fix edge of the fake data and `big()` — `test_duck_reach`, `test_access.py:1659-1676`.
+- Equal to the Python walk on every fix edge of the fake data and `big()` — `test_duck_reach`, `test_access.py:1669-1686`.
 
 ## Page walks
 - `can(user, priv, obj)`: paths (<= MAX_PATHS), exact `count`, `shortest`, `choke` (roles on every path), `owner` paths, `options` = `removal()`, `ask` / `closest` when no path (`access.py:6118-6156`).
@@ -78,4 +78,4 @@ flowchart TD
 - `cut_points()`: per link on every path: `people` who lose it, `lost` other privileges (`access.py:6171-6192`). Example: revoking `GRP_ANALYSTS` from ANALYST_01 -> people `[ANALYST_01]`, lost 9.
 - `loses(user, grantee, role)`: `(privilege, object)` lost when role is revoked from grantee (`access.py:5113-5115`). Example `loses("ANALYST_01","GRP_ANALYSTS","F_ANALYST")` starts `('SELECT','SALES.CORE.<TABLE>'), ('SELECT','SALES.CORE.TBL_CUSTOMER'), ...`.
 - `lose(e)` / `losing(e)`: users who lose access when one edge goes, cached per edge (`access.py:5770-5787`); `losers()` for several edges (`access.py:5933-5944`).
-- Tests: `test_counted` (`test_access.py:1716`), `test_perf` (`test_access.py:2003`).
+- Tests: `test_counted` (`test_access.py:1726`), `test_perf` (`test_access.py:2013`).

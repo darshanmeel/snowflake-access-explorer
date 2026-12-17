@@ -66,7 +66,7 @@ sequenceDiagram
 18a. Streamlit apps: `SHOW GRANTS ON STREAMLIT` per app adds the grants the grant read lacks (`app_grants`, note `app_grants`), then `DESCRIBE STREAMLIT` per app fills `APP` (`app_info`, note `apps`) — access.py:2021-2031, access.py:1325-1377.
 19. Returns `run = dict(RUN_ID="direct", FINISHED_AT=now, SOURCES, NOTES)`; says `done in N s` — access.py:2034-2035.
 20. Kept with `cache.get` -> `store()` (memory + file) under the key's own lock; SQL copy in a thread — cache.py:127-146.
-21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1508-1511; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:766, test_access.py:1036, test_access.py:586, test_access.py:3071, test_access.py:1090; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:940-958.
+21. Must stay in step with `SP_ACCESS_SNAPSHOT` (docstring) — access.py:1508-1511; checked by `test_live` (all three levels), `test_live_inside`, `test_switches`, `test_progress`, `test_inventory` — test_access.py:766, test_access.py:1036, test_access.py:586, test_access.py:3081, test_access.py:1090; a session lost halfway or no warehouse: `test_lost_session` — test_server.py:940-958.
 
 ## Example (mock query that answers everything empty; no Snowflake)
 

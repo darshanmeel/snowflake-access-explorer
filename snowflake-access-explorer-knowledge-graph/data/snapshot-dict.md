@@ -45,7 +45,7 @@ flowchart LR
 
 ## Shape guaranteed by `tidy()` (`access.py:2825-2886`)
 
-- Once per data set and code version: tidy() returns early when d["_tidy"] equals tidy_stamp() (`access.py:2831`) and sets `_tidy` before it returns (`access.py:2885`), so a rebuild of the same set (restart, What if) skips the row scan; `test_missing_names` checks it (`test_access.py:1303-1306`).
+- Once per data set and code version: tidy() returns early when d["_tidy"] equals tidy_stamp() (`access.py:2831`) and sets `_tidy` before it returns (`access.py:2885`), so a rebuild of the same set (restart, What if) skips the row scan; `test_missing_names` checks it (`test_access.py:1304-1307`).
 - `run` is a dict with dict `SOURCES` and `NOTES`; every table key is a list of dicts with every column of `sql/1_setup.sql` (`COLUMNS`, `access.py:86-117`; missing columns None; `GRANT_OPTION`, `GRANTED_BY` filled without a note, `QUIET` `access.py:2772`); an `OPTIONAL` table that is None stays None.
 - A missing table -> `[]`, its source `UNAVAILABLE`, a note (`access.py:2838-2844`).
 - ACTIVITY rows are usable with ACTION READ, WRITE, DDL, BASE or FILE, or MOVE / JOIN with a SOURCE; FILES rows need a parseable DAY (`usable`, `access.py:2805-2816`).

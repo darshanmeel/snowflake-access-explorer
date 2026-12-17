@@ -74,11 +74,11 @@
 {"from": "function:access.py:build", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:2644", "status": "verified"}
 {"from": "function:access.py:cached", "to": "flow:web_request", "type": "part_of", "evidence": "access.py:2909", "status": "verified"}
 {"from": "function:access.py:cached", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:2909", "status": "verified"}
-{"from": "function:access.py:loaded", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9202", "status": "verified"}
-{"from": "function:access.py:facts", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9216", "status": "verified"}
-{"from": "function:access.py:diff", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9455", "status": "verified"}
-{"from": "function:access.py:grant_events", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9387", "status": "verified"}
-{"from": "function:access.py:event_counts", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9439", "status": "verified"}
+{"from": "function:access.py:loaded", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9215", "status": "verified"}
+{"from": "function:access.py:facts", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9229", "status": "verified"}
+{"from": "function:access.py:diff", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9468", "status": "verified"}
+{"from": "function:access.py:grant_events", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9400", "status": "verified"}
+{"from": "function:access.py:event_counts", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9452", "status": "verified"}
 {"from": "function:access.py:fake_previous", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:725", "status": "verified"}
 {"from": "function:st_react.py:answer", "to": "flow:streamlit_in_snowflake", "type": "part_of", "evidence": "st_react.py:23", "status": "verified"}
 {"from": "function:st_react.py:answer", "to": "flow:my_access", "type": "part_of", "evidence": "st_react.py:23", "status": "verified"}
@@ -117,10 +117,10 @@
 {"from": "function:server.py:make_app", "to": "function:server.py:allowed_hosts", "type": "calls", "evidence": "server.py:5362", "status": "verified"}
 {"from": "function:server.py:make_app", "to": "function:server.py:same_site", "type": "contains", "evidence": "server.py:5369", "status": "verified"}
 {"from": "function:server.py:changes_page", "to": "function:cache.py:prev", "type": "calls", "evidence": "server.py:4059", "status": "verified"}
-{"from": "function:access.py:diff", "to": "function:access.py:facts", "type": "calls", "evidence": "access.py:9464", "status": "verified"}
-{"from": "function:access.py:diff", "to": "function:access.py:loaded", "type": "calls", "evidence": "access.py:9466", "status": "verified"}
-{"from": "function:access.py:diff", "to": "function:access.py:grant_events", "type": "calls", "evidence": "access.py:9473", "status": "verified"}
-{"from": "function:access.py:diff", "to": "function:access.py:event_counts", "type": "calls", "evidence": "access.py:9534", "status": "verified"}
+{"from": "function:access.py:diff", "to": "function:access.py:facts", "type": "calls", "evidence": "access.py:9477", "status": "verified"}
+{"from": "function:access.py:diff", "to": "function:access.py:loaded", "type": "calls", "evidence": "access.py:9479", "status": "verified"}
+{"from": "function:access.py:diff", "to": "function:access.py:grant_events", "type": "calls", "evidence": "access.py:9486", "status": "verified"}
+{"from": "function:access.py:diff", "to": "function:access.py:event_counts", "type": "calls", "evidence": "access.py:9547", "status": "verified"}
 {"from": "function:st_react.py:answer", "to": "function:server.py:serve", "type": "calls", "evidence": "st_react.py:48", "status": "verified"}
 {"from": "function:st_react.py:answer", "to": "function:server.py:meta", "type": "calls", "evidence": "st_react.py:31", "status": "verified"}
 {"from": "function:st_react.py:answer", "to": "function:server.py:load_mine", "type": "calls", "evidence": "st_react.py:40", "status": "verified"}
@@ -161,9 +161,9 @@
 {"from": "function:access.py:activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:7167", "status": "verified"}
 {"from": "function:access.py:activity_graph", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:7780", "status": "verified"}
 {"from": "function:access.py:used_path", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:7759", "status": "verified"}
-{"from": "function:access.py:activity_sensitive", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:8930", "status": "verified"}
-{"from": "function:access.py:mark_sensitive", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:8905", "status": "verified"}
-{"from": "function:access.py:rules_activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:10060", "status": "verified"}
+{"from": "function:access.py:activity_sensitive", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:8943", "status": "verified"}
+{"from": "function:access.py:mark_sensitive", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:8918", "status": "verified"}
+{"from": "function:access.py:rules_activity", "to": "flow:activity_tab", "type": "part_of", "evidence": "access.py:10073", "status": "verified"}
 {"from": "flow:activity_read", "to": "flow:activity_tab", "type": "triggers", "evidence": "access.py:7194", "status": "verified"}
 {"from": "test_case:test_server.py:test_activity", "to": "flow:activity_tab", "type": "illustrates", "evidence": "test_server.py:1495-1518", "status": "verified"}
 {"from": "test_case:test_sql.py:test_activity", "to": "flow:activity_read", "type": "illustrates", "evidence": "test_sql.py:362-379", "status": "verified"}
@@ -223,7 +223,7 @@
 {"from": "function:server.py:prev_findings", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4099", "status": "verified"}
 {"from": "function:server.py:kept_rules", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:375", "status": "verified"}
 {"from": "function:server.py:window", "to": "flow:what_changed", "type": "part_of", "evidence": "server.py:4076", "status": "verified"}
-{"from": "function:access.py:moved_blocks", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9469", "status": "verified"}
+{"from": "function:access.py:moved_blocks", "to": "flow:what_changed", "type": "part_of", "evidence": "access.py:9482", "status": "verified"}
 {"from": "function:cache.py:store", "to": "flow:what_changed", "type": "part_of", "evidence": "cache.py:160", "status": "verified"}
 {"from": "function:server.py:compared", "to": "flow:background_refresh", "type": "part_of", "evidence": "server.py:5165", "status": "verified"}
 {"from": "flow:background_refresh", "to": "flow:what_changed", "type": "triggers", "evidence": "server.py:5165", "status": "verified"}
@@ -290,13 +290,13 @@
 {"from": "endpoint:GET /api/objuse", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:5491", "status": "verified"}
 {"from": "function:server.py:objuse_page", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3967-3983", "status": "verified"}
 {"from": "function:server.py:objuse_rows", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:3887-3923", "status": "verified"}
-{"from": "function:access.py:object_activity", "to": "flow:object_activity", "type": "part_of", "evidence": "access.py:9057-9167", "status": "verified"}
+{"from": "function:access.py:object_activity", "to": "flow:object_activity", "type": "part_of", "evidence": "access.py:9070-9180", "status": "verified"}
 {"from": "function:server.py:home_cards", "to": "flow:object_activity", "type": "part_of", "evidence": "server.py:2040-2045", "status": "verified"}
 {"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "flow:object_activity", "type": "part_of", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
 {"from": "function:server.py:objuse_page", "to": "function:server.py:objuse_rows", "type": "calls", "evidence": "server.py:3973", "status": "verified"}
 {"from": "function:server.py:objuse_rows", "to": "function:access.py:object_activity", "type": "calls", "evidence": "server.py:3895", "status": "verified"}
 {"from": "component:web/src/pages/ObjectUse.tsx:ObjectUsePageView", "to": "endpoint:GET /api/objuse", "type": "calls", "evidence": "web/src/pages/ObjectUse.tsx:17", "status": "verified"}
-{"from": "test_case:test_access.py:test_object_activity", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_access.py:2738", "status": "verified"}
+{"from": "test_case:test_access.py:test_object_activity", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_access.py:2748", "status": "verified"}
 {"from": "test_case:test_server.py:test_objuse", "to": "flow:object_activity", "type": "illustrates", "evidence": "test_server.py:1557", "status": "verified"}
 {"from": "endpoint:GET /api/check", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:5491", "status": "verified"}
 {"from": "function:server.py:check_page", "to": "flow:can_they", "type": "part_of", "evidence": "server.py:3346-3372", "status": "verified"}
@@ -314,7 +314,7 @@
 {"from": "function:server.py:check_object", "to": "function:access.py:narrowest", "type": "calls", "evidence": "server.py:3499", "status": "verified"}
 {"from": "test_case:test_server.py:test_check_inside", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:476", "status": "verified"}
 {"from": "test_case:test_server.py:test_check_narrow", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:439", "status": "verified"}
-{"from": "test_case:test_access.py:test_blocked", "to": "flow:can_they", "type": "illustrates", "evidence": "test_access.py:2388", "status": "verified"}
+{"from": "test_case:test_access.py:test_blocked", "to": "flow:can_they", "type": "illustrates", "evidence": "test_access.py:2398", "status": "verified"}
 {"from": "test_case:test_server.py:test_answer_first", "to": "flow:can_they", "type": "illustrates", "evidence": "test_server.py:2302", "status": "verified"}
 {"from": "function:server.py:build_graph", "to": "flow:graph_focus", "type": "part_of", "evidence": "server.py:891-900", "status": "verified"}
 {"from": "function:server.py:narrow", "to": "flow:graph_focus", "type": "part_of", "evidence": "server.py:821-878", "status": "verified"}

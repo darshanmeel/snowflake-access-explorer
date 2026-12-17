@@ -27,5 +27,5 @@ flowchart LR
 - Big accounts: What changed made at refresh from the kept previous snapshot (README.html:595); lazy combined boxes over 300 members (README.html:638); long tables paged on the server, 50 rows, Risks & fixes 100 (README.html:639).
 
 ## Relates to
-- Generated parts: docs/make_readme.py — `rules()` docs/make_readme.py:125, `inject()` docs/make_readme.py:142; checked by test_readme_rules — test_access.py:3019-3030.
+- Generated parts: docs/make_readme.py — `rules()` docs/make_readme.py:125, `inject()` docs/make_readme.py:142; checked by test_readme_rules — test_access.py:3029-3040.
 - The daily task SQL is also in README.md:303-305 (Objects in Snowflake); no setup script creates the task.

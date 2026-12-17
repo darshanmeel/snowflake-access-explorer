@@ -40,4 +40,4 @@ sequenceDiagram
 - `test_inventory`: a notebook and a Streamlit app with no grant row appear, owned by their role; no duplicate OWNERSHIP row; an app-owned object has no holder; a refused read leaves a note — test_access.py:1090.
 - `test_objects`: the procedure's copy of the functions gives the same — test_sql.py:486.
 - `test_type_spelling`: `EXTERNAL_TABLE` and `EXTERNAL TABLE` are one kind — test_access.py:1075.
-- `test_object_activity` counts the Streamlit app the inventory adds — test_access.py:2738.
+- `test_object_activity` counts the Streamlit app the inventory adds — test_access.py:2748.

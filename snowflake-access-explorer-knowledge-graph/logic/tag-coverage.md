@@ -16,4 +16,4 @@
 - Home's posture band: `masked_not_sensitive` = `tag_gap()`, `sens_tags` = the counted tags; the masked share turns amber, not red, when the gap is not 0 ([risks-home](risks-home.md)).
 
 ## Example
-- Fake data: `SALES.RAW.TBL_ORDER_RAW.SOURCE_IP` carries `SHARED.GOVERNANCE.NETWORK_DATA`, the tag the masking policy `MP_IP` hangs on, which `SENSITIVE_TAGS` does not count (access.py:448-449, access.py:464). Expected: Sensitive `gap` 1, posture `masked_not_sensitive` 1, `sens_tags` equal to `using` and `tag_rules()` (`test_server.py:1438-1458`); governance KPIs count 3 masked columns (`test_access.py:2183`).
+- Fake data: `SALES.RAW.TBL_ORDER_RAW.SOURCE_IP` carries `SHARED.GOVERNANCE.NETWORK_DATA`, the tag the masking policy `MP_IP` hangs on, which `SENSITIVE_TAGS` does not count (access.py:448-449, access.py:464). Expected: Sensitive `gap` 1, posture `masked_not_sensitive` 1, `sens_tags` equal to `using` and `tag_rules()` (`test_server.py:1438-1458`); governance KPIs count 3 masked columns (`test_access.py:2193`).

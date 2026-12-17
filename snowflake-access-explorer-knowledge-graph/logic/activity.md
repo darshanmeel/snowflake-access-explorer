@@ -11,9 +11,9 @@ flowchart LR
   SQLA --> T[(TBL_ACCESS_ACTIVITY<br/>or ACTIVITY key<br/>HOURS, APP)]
   T --> HO["hours_of()<br/>access.py:807-810"]
   HO --> ACTS["build(): acts<br/>access.py:2720"]
-  ACTS --> TAB["activity() / query_sql() / activity_graph() / activity_sensitive()<br/>access.py:7167-8953"]
-  ACTS --> R["rules_activity() 24-28<br/>access.py:10060-10112"]
-  G[grants: OWNERSHIP / USAGE on a STREAMLIT] --> AX["app_exposure() / rule29()<br/>access.py:7813-8902"]
+  ACTS --> TAB["activity() / query_sql() / activity_graph() / activity_sensitive()<br/>access.py:7167-8966"]
+  ACTS --> R["rules_activity() 24-28<br/>access.py:10073-10125"]
+  G[grants: OWNERSHIP / USAGE on a STREAMLIT] --> AX["app_exposure() / rule29()<br/>access.py:7813-8915"]
 ```
 
 ## Read window (incremental)
@@ -22,7 +22,7 @@ flowchart LR
 - Head fill (a widened window, e.g. `ACTIVITY_DAYS` 30 -> 60): each read records the first day its step covered in `SOURCES <step>_from` (`activity_from`, `object_use_from`, `lineage_from`, `files_from`); `head_end(first, since, frm, kept)` gives the first day not read of the head `[first, it)` the earlier read lacks (from `frm`, else the earliest kept row), None when it lacks none; that head is read once as a read of its own (`until`), before the rest — `access.py:2505-2511`, `access.py:1629`, `access.py:1919`, `access.py:1932`, `access.py:1944`; procedure: `FROM` / `covered()` / `keep()`, `sql/1_setup.sql:338`, `sql/1_setup.sql:393-411`, `sql/1_setup.sql:1740-1743`, `sql/1_setup.sql:1929-1932` ([business_rule:window_head_fill](activity.md); `test_window_head`, `test_access.py:978-1033`, `test_sql.py:891-971`).
 - A read finished before `BASE_SINCE` (2026-12-16) has no BASE, run-by, warehouse, rows or FILE rows: it is read again whole (`hops_ok(at, BASE_SINCE)`; the procedure's `last_ok(session, BASE_SINCE)`) — `access.py:2529-2541`, `access.py:2578`, `sql/1_setup.sql:1713-1717`, `sql/1_setup.sql:1730`.
 - SP_ACCESS_SNAPSHOT does the same in SQL: previous OK run (`last_ok(session, BASE_SINCE)`, `sql/1_setup.sql:1713-1717`), its `MAX(DAY)`, rows `DAY >= first AND DAY < since` copied under the new `RUN_ID` (all columns, `HOURS` and `APP` included, `sql/1_setup.sql:1735`), then `activity_sql(since)` inserted — `sql/1_setup.sql:1730-1746`.
-- Example (`test_access.py:2956-2960`): earlier rows on 2026-08-01, 10-20, 10-30, 10-31, now 2026-11-02 -> keep only 10-20, read from 2026-10-30; no earlier read -> read from 2026-09-03; a read older than the window -> all again.
+- Example (`test_access.py:2966-2970`): earlier rows on 2026-08-01, 10-20, 10-30, 10-31, now 2026-11-02 -> keep only 10-20, read from 2026-10-30; no earlier read -> read from 2026-09-03; a read older than the window -> all again.
 - Object use (Granted vs used) is read the same way by week: `use_start(old, now)` keeps an earlier read's ISO weeks but its last two, which are read again from that Monday (`use_sql(since)`); the SP's `object_use` step does the same in SQL — `access.py:2264-2524`, `sql/1_setup.sql:1554-1585` ([business_rule:object_use_incremental](rules.md); `test_object_use_weeks`, `test_sql.py:830-888`).
 - One ACCESS_HISTORY read for both: `history_sql(use_since, act_since, client)` scans ACCESS_HISTORY once (`A0`, from the earlier cut) and returns `PART = 'USE'` rows with `use_sql`'s columns and `PART = 'ACT'` rows with `activity_sql`'s; Direct mode splits them with `history_rows`, the SP fills both tables with one `INSERT ALL` (`history`). If the shared read fails each step reads alone; not after a timeout (same rows, same limit) — `access.py:2231-2261`, `access.py:1658-1672`, `sql/1_setup.sql:1873-1903` ([business_rule:shared_history_read](rules.md); `test_history_shared`, `test_sql.py:1055-1095`).
 - `ACTIVITY=0` reads none of it: sources `SKIPPED`, note `skipped (ACTIVITY=0)`, rules 24-28 skipped, the tabs say so (`server.note_info`, `server.py:602-605`) — [business_rule:activity_off](rules.md).
@@ -41,7 +41,7 @@ flowchart LR
 - `G`: per UTC day (`L::DATE`), user, role, client, object, action, statement, app and UTC hour: `N = COUNT(DISTINCT QUERY_ID)`, `LAST_USED = MAX(T)`; the `TBL_ACCESS_` tables are left out — `access.py:2174-2182`.
 - Final: one row per day .. app, `QUERIES = SUM(N)`, `HOURS = OBJECT_AGG(hour, N)` ({"13": 12, "22": 3}) — `access.py:2184-2186`.
 - The same text sits in SP_ACCESS_SNAPSHOT (`sql/1_setup.sql:1588-1708`); `test_sql.test_activity` checks it is identical (`test_sql.py:366`).
-- Query tag: `sf.connect` sets `session_parameters={"QUERY_TAG": access.QUERY_TAG}` — `sf.py:35`. `QUERY_TAG` is env `QUERY_TAG` (default `access-explorer`) and `APP_ST` env `STREAMLIT_APP` (default `ST_ACCESS_EXPLORER`) — `access.py:129-130`; SP_ACCESS_SNAPSHOT takes them from `&QUERY_TAG` / `&STREAMLIT_APP` (`sql/1_setup.sql:323-324`), so `.env`, `sis/.env` and settings.local.sql must agree (`settings.sql:16-19`, `sis.env.example:16-21`, `.env.example:33-35`). Example: `test_tag_settings` (`test_access.py:3063-3068`).
+- Query tag: `sf.connect` sets `session_parameters={"QUERY_TAG": access.QUERY_TAG}` — `sf.py:35`. `QUERY_TAG` is env `QUERY_TAG` (default `access-explorer`) and `APP_ST` env `STREAMLIT_APP` (default `ST_ACCESS_EXPLORER`) — `access.py:129-130`; SP_ACCESS_SNAPSHOT takes them from `&QUERY_TAG` / `&STREAMLIT_APP` (`sql/1_setup.sql:323-324`), so `.env`, `sis/.env` and settings.local.sql must agree (`settings.sql:16-19`, `sis.env.example:16-21`, `.env.example:33-35`). Example: `test_tag_settings` (`test_access.py:3073-3078`).
 - `HOURS` comes back from Snowflake (and DuckDB `JSON`) as text: `hours_of(rows)` parses it to a dict on load, in `snapshot()` and `live()` — `access.py:807-810`, `access.py:804`, `access.py:1930`.
 
 ## Business hours and off-hours
@@ -49,7 +49,7 @@ flowchart LR
 - The Activity tab keeps `{start, end, tz}`; the "Business time" slider sets `tz` from UTC-12 to UTC+14, and a stored UTC hour `h` counts as local hour `(h + tz) mod 24` — `web/src/pages/Activity.tsx:24`, `web/src/pages/Activity.tsx:138`, `web/src/pages/Activity.tsx:647-654`.
 - Business time: `activity()` also sends each row's `dh` = [day index, UTC hour, queries] (`access.py:7233-7238`); the tab moves every query to its local day and hour (UTC + the slider, `localize`), weekends by the local day, before any section draws, so per-day charts, day grids, active and busiest days, hours of use and off-hours all follow the slider — `web/src/pages/Activity.tsx:33-59` (`localize`), `web/src/pages/Activity.tsx:139-147` (the `useMemo` that applies it).
 - Off-hours queries count people working by hand only: 0 for a service user or a procedure / task / app run (`activity_cube`, `access.py:7417-7418`; `offOf` 0 for another kind or with `run_by`, `web/src/pages/Activity.tsx:29-31`); otherwise a row's (already in business time) = its weekend queries + weekday queries whose hour is outside `[start, end)` (`offOf`) — `web/src/pages/Activity.tsx:27-28`. The section SQL's `TZ_HOURS` shifts day and hour the same way; the card fills in the slider's value — `access.py:7555`, `web/src/pages/Activity.tsx:204-206`.
-- Example (`test_access.py:2876-2878`): every row's `sum(hours) + weekend == queries`; ENGINEER_01's INSERT rows sit at UTC hours 13 and 22 (22:00 = off-hours at UTC+0).
+- Example (`test_access.py:2886-2888`): every row's `sum(hours) + weekend == queries`; ENGINEER_01's INSERT rows sit at UTC hours 13 and 22 (22:00 = off-hours at UTC+0).
 - Rows from a snapshot without `HOURS` keep all-zero hours (`access.py:7206`), so only their weekend queries count as off-hours.
 
 ## Availability (`act_state`)
@@ -58,7 +58,7 @@ flowchart LR
 - Else the run note (e.g. ACCESS_HISTORY not readable) (`access.py:7160`). My access never reads ACCESS_HISTORY: `activity_page` says so (`server.py:3801-3802`). Health notes: `server.py:643-646`.
 
 ## Reads through a view (`through`, `readers_of`, `view_chain`, `used_through`)
-- `build()` keeps BASE rows in `thru`, FILE rows in `file_cmds`, both out of `acts`, so rules 24-28 and the direct counts never include them — `access.py:2734-2739` ([business_rule:base_rows_apart](activity.md); `test_through`, `test_access.py:2964-2990`).
+- `build()` keeps BASE rows in `thru`, FILE rows in `file_cmds`, both out of `acts`, so rules 24-28 and the direct counts never include them — `access.py:2734-2739` ([business_rule:base_rows_apart](activity.md); `test_through`, `test_access.py:2974-3000`).
 - `through(name, what, user, kinds, days)`: reads through a view of an object / user / role / app / scope / the whole account (`all`), per object + via + user + role with queries, days, last, daily; `via` totals per named object; `MAX_THRU` (200) rows — `access.py:7250`, `access.py:7254-7286`. A read through a view counts as a read for the `kinds` filter.
 - `readers_of(name, user, kinds)`: one row per user who read the object directly (READ) or through a view (BASE), with `direct` / `through` queries, `via` [view, `between` = `view_chain`], `marks` ("direct", "through VIEW > MIDDLE VIEW", "through a procedure or task"), `daily` / `tdaily`; headline `readers_head(n, m)` = "N read it (M through a view)" — `access.py:7314-7353`.
 - `view_chain(top, base)`: the views between the view a query named and the table it read, by the shortest chain over `dep_of` walked up from base, `INFER_MAX` (200) objects at most — `access.py:7251`, `access.py:7292-7311`.
@@ -71,18 +71,18 @@ flowchart LR
 - `by` user / role / client (label, `client_label`) / type / object: read, write, ddl totals, last, daily — `access.py:7209-7217`; empty role or type shows "–".
 - `rows`: one per user + role + client + type + object + action with queries, distinct days, `first_day`, last, daily, `hours` (weekday queries per UTC hour), `weekend`, `weekend_hours`, `kind` (system for `SYSTEM`, service for `is_service`, else person), `interactive` (client in `INTERACTIVE`); most queries first; `ddl` = the DDL rows newest first — `access.py:7218-7247`.
 - Counts are per action: a MERGE that reads and changes a table counts in both READ and WRITE (`access.py:7175-7182`).
-- Example (`test_access.py:2895`): `activity("SALES.CORE", "scope")` -> the busiest object starts with `SALES.CORE.`.
+- Example (`test_access.py:2905`): `activity("SALES.CORE", "scope")` -> the busiest object starts with `SALES.CORE.`.
 
 ## View by object type (`activity_page`)
 | Object kind | `what` | Data | Code |
 |---|---|---|---|
 | STREAMLIT | app | `activity(name, "app")` + `app_use` (who can open, opened, never, saw); no grant-path graph | `server.py:3796-3797`, `server.py:3829` |
 | DATABASE, SCHEMA | scope | every object under the name; no grant-path graph | `server.py:3797`, `server.py:3817` |
-| WAREHOUSE | warehouse | no ACCESS_HISTORY rows: `warehouse_use(name)` from the usage read (QUERY_HISTORY `USAGE` rows, KIND WAREHOUSE), source and reason of `usage` | `server.py:3803-3807`, `access.py:8878-8884` |
+| WAREHOUSE | warehouse | no ACCESS_HISTORY rows: `warehouse_use(name)` from the usage read (QUERY_HISTORY `USAGE` rows, KIND WAREHOUSE), source and reason of `usage` | `server.py:3803-3807`, `access.py:8891-8897` |
 | anything else | object | `activity(name, "object")`, graph, sensitive, mark text | `server.py:3817-3828` |
 
 - Every view also gets `query_sql`, `objects` ({object: kind, sensitive}) and the rule >= 24 findings that name it — `server.py:3824-3835`.
-- `warehouse_use(wh)`: used = users with queries on it, most first; unused = users reaching USAGE, OPERATE or OWNERSHIP on it with no queries — `access.py:8878-8884`. Example (`test_access.py:2911-2912`): WH_SALES_XS -> used sorted by queries, used and unused disjoint.
+- `warehouse_use(wh)`: used = users with queries on it, most first; unused = users reaching USAGE, OPERATE or OWNERSHIP on it with no queries — `access.py:8891-8897`. Example (`test_access.py:2921-2922`): WH_SALES_XS -> used sorted by queries, used and unused disjoint.
 
 ## Streamlit app exposure (`app_exposure`, `app_use`)
 - A Streamlit app runs with its owner's rights, so whoever opens it sees what the owner role reads (`access.py:7813-7816`).
@@ -91,15 +91,15 @@ flowchart LR
 - Where it runs (`app_run(app, owner)`, `access.py:7828-7839`): warehouse, compute pool, runtime, source and main file from TBL_ACCESS_APP (`app_info`, DESCRIBE STREAMLIT, `access.py:1355-1377`); `missing` = the warehouse or pool the owner roles (and PUBLIC) cannot use, Snowflake's own pools excepted: shown red, the app fails to start or query. `None` when DESCRIBE was not read.
 - What viewers work with (`app_rights(app)`, `access.py:8736-8762`): the owner roles' readable / changeable data objects, queries naming the app per action, users; shown on Can they? for an app.
 - Who has access page of an app carries `app = app_exposure(o)` — `server.py:2616`; the Object page shows it in `AppNote` — `web/src/pages/Object.tsx:96`, `web/src/pages/Object.tsx:175-567`.
-- Example (`test_access.py:2927-2943`): ST_CUSTOMER_LOOKUP -> owner T_SALES_MART_OWNER, exposed `{SUPPORT_01: [SALES.MART.VW_CUSTOMER]}`, app view `by.user = [SUPPORT_01]`.
+- Example (`test_access.py:2937-2953`): ST_CUSTOMER_LOOKUP -> owner T_SALES_MART_OWNER, exposed `{SUPPORT_01: [SALES.MART.VW_CUSTOMER]}`, app view `by.user = [SUPPORT_01]`.
 
 - Runtime users: Snowflake's users that run a container-runtime app (`RUNTIME_USERS`, default `STPLATSTREAMLIT*`) count as service users and as `kind = "app"` rows, never as viewers; an app's Activity names them with their role and the people who opened the app in the same UTC hour (`app_use`: an opener's (day, hour)s of their rows for this app meet the runtime user's; what else they ran does not count, `access.py:8765-8792`, `access.py:8785-8788`; column "Opened the app in the same hour", `web/src/pages/Activity.tsx:412-421`); the app's own housekeeping (the app itself and its `versioned_STREAMLIT_` stage, `app_self`) is counted apart, not listed (`access.py:4183-4195`, `access.py:4179`, `access.py:7202-7203`, `access.py:7221`, `access.py:8777`).
 
 ## Use without a grant (`used_anyway`, `used_by`)
-- `used_rows(rows, obj, priv)`: ACTIVITY rows on obj, inside a database/schema, naming an app, or likely an owner's-rights query of the app (`app_owner_run`: an owner role the user does not reach, no app named), whose action needs priv: READ for read privileges, WRITE for write privileges (another write privilege's statement type skipped), DDL for OWNERSHIP / CREATE; USAGE or none = any — `access.py:8824-8839`.
-- `used_anyway(name, user, obj, priv)`: that use per (app, role) with how = app | role (a role reached now) | owner (a role not reached now: an app, owner's-rights code, or a role held then), most queries first — `access.py:8842-8850`, `use_add` `access.py:8862-8871`.
-- `used_by(obj, people)`: users no grant reaches who used it, SYSTEM left out — `access.py:8853-8859`.
-- Evidence beside the answer, never a grant: Can they? on No / blocked (`server.py:3367-3371`), Who has access `used` (`server.py:2615`). Tests: `test_used_anyway` (`test_access.py:2805`, `test_server.py:447`).
+- `used_rows(rows, obj, priv)`: ACTIVITY rows on obj, inside a database/schema, naming an app, or likely an owner's-rights query of the app (`app_owner_run`: an owner role the user does not reach, no app named), whose action needs priv: READ for read privileges, WRITE for write privileges (another write privilege's statement type skipped), DDL for OWNERSHIP / CREATE; USAGE or none = any — `access.py:8836-8851`.
+- `used_anyway(name, user, obj, priv)`: that use per (app, role) with how = app | role (a role reached now) | owner (a role not reached now: an app, owner's-rights code, or a role held then), most queries first — `access.py:8854-8862`, `use_add` `access.py:8875-8884`.
+- `used_by(obj, people)`: users no grant reaches who used it, SYSTEM left out; scans only the ACTIVITY rows in the object's database (`acts_in_db()`, `access.py:8824-8833`), every row for a Streamlit app (its owner's runs name other objects) — `access.py:8865-8872`.
+- Evidence beside the answer, never a grant: Can they? on No / blocked (`server.py:3367-3371`), Who has access `used` (`server.py:2615`). Tests: `test_used_anyway` (`test_access.py:2815`, `test_server.py:447`).
 
 ## Whole account (`activity_cube`, `activity_all`)
 - `activity_cube(days)`: one pass over ACTIVITY fills every period of `ACT_PERIODS`: {(user, role, client, object): [queries, reads, writes, ddl, off-hours, last]}, kept per data set — `access.py:7399-7433`.
@@ -108,7 +108,7 @@ flowchart LR
 
 ## Copy-only SQL (`query_sql`)
 - `query_sql(name, what, first, last)`: read-only SELECT over ACCESS_HISTORY (all three object lists via `ARRAY_CAT`) x QUERY_HISTORY x SESSIONS, every query id, start time, user, role, statement, object and client in the window, newest first; no query text; filter per `what` (object name, user, role, app by `StreamlitName`, scope by `LIKE '<name>.%'`); single quotes doubled — `access.py:7478-7498`. The app never runs it; the tab offers it to copy (`web/src/pages/Activity.tsx:1170-1179`).
-- Example (`test_access.py:2896-2897`): scope SALES.CORE -> `LIKE 'SALES.CORE.%'`; user `O'BRIEN` -> `O''BRIEN`.
+- Example (`test_access.py:2906-2907`): scope SALES.CORE -> `LIKE 'SALES.CORE.%'`; user `O'BRIEN` -> `O''BRIEN`.
 - Per section: `activity_section_sql(name, what, first, last, key)` gives the SQL behind each Activity section (`ACT_SECTIONS`), sent as `section_sql` and shown on each section's SQL button — `access.py:7617-7627`, `server.py:3825`; details in [page-sql.md](page-sql.md).
 - All sections from one read: `activity_once_sql(name, what, first, last, keys)` runs the base (`ACT_BASE`) once, pins its id (`SET BASE_ID = LAST_QUERY_ID()`) and each section reads `RESULT_SCAN($BASE_ID)` instead of the history views; it is the first entry of the Activity SQL list — `access.py:7630-7645`, `access.py:7687-7688`.
 - `ACT_FILTER` puts the filter inside X's own WHERE on `H.` / `Q.` columns (`Q.ROLE_NAME`, `APP_OF` for an app), not `X.`; `APP_OF` = StreamlitName from `QUERY_TAG`; QUERY_HISTORY and SESSIONS get an upper date bound (`$TO_DAY` + 1 day) — `access.py:7544-7550`, `access.py:7564-7575`.
@@ -117,29 +117,29 @@ flowchart LR
 - `used_path(u, r, o, action)`: `u` -> shortest `data_use` chain from a role the user holds (or PUBLIC) to the role used `r` -> shortest chain from `r` to a holder of a privilege on `o` that fits the action (READ: `READ_PRIVS`; WRITE/DDL: `WRITE_PRIVS` or OWNERSHIP) -> `o` — `access.py:7759-7777`. `None` when the role reaches no such grant now (an admin role, or the grant is gone).
 - `activity_graph`: at most `MAX_OBJECTS` objects (most queries first), one path per (user, role, object, action); object page -> `object_graph`, person / role page -> `down_graph`; uses without a path go to `gone` (shown in the Paths section) — `access.py:7780-7804`. Not built for app and scope views (`server.py:3817`).
 - A row with role `(unknown role)` (no QUERY_HISTORY row) or no role is drawn with no path and never counts as gone — `access.py:7787`.
-- Example (`test_access.py:2913-2918`): TBL_CUSTOMER -> users ANALYST_01, ENGINEER_01, SVC_DEPLOY, no gone rows; SYSADMIN role page -> no graph, gone = OPS_01 read of TBL_REVENUE.
+- Example (`test_access.py:2923-2928`): TBL_CUSTOMER -> users ANALYST_01, ENGINEER_01, SVC_DEPLOY, no gone rows; SYSADMIN role page -> no graph, gone = OPS_01 read of TBL_REVENUE.
 
 ## Sensitive view (`activity_sensitive`, `mark_sensitive`)
-- Per data object used that is sensitive or has a masking / row policy: sensitive columns, masking per column, row policies; per user and role used: can read, sensitive columns in clear, masked columns, row state, from `data_view(role, obj)` — `access.py:8930-8953`.
-- An untagged data object gets text to tag it (never run): `ALTER <kind> <obj> SET TAG <tag> = '<value>'`, Terraform `snowflake_tag_association`, a ticket; tag = first `SENSITIVE_TAGS` rule other than Snowflake's own categories, as tagged in the account — `access.py:8905-8927`, sent by `server.py:3828`.
+- Per data object used that is sensitive or has a masking / row policy: sensitive columns, masking per column, row policies; per user and role used: can read, sensitive columns in clear, masked columns, row state, from `data_view(role, obj)` — `access.py:8943-8966`.
+- An untagged data object gets text to tag it (never run): `ALTER <kind> <obj> SET TAG <tag> = '<value>'`, Terraform `snowflake_tag_association`, a ticket; tag = first `SENSITIVE_TAGS` rule other than Snowflake's own categories, as tagged in the account — `access.py:8918-8940`, sent by `server.py:3828`.
 
-## Rules 24-28 (`rules_activity`, `access.py:10060-10112`)
-All per user and object unless noted; fix is a review ("Ask the user and the role's owner why ..."), no SQL (`access.py:10063`). Added to `findings()` through `cached("activity", rules_activity)` (`access.py:10120`).
+## Rules 24-28 (`rules_activity`, `access.py:10073-10125`)
+All per user and object unless noted; fix is a review ("Ask the user and the role's owner why ..."), no SQL (`access.py:10076`). Added to `findings()` through `cached("activity", rules_activity)` (`access.py:10133`).
 
 | # | Sev. | Input -> output | Code | Fake-data finding |
 |---|---|---|---|---|
-| 24 | Medium | A person (in USER, not `is_service`) has WRITE or DDL rows on a known object with a role whose `data_use` reach lacks "own" on it -> statement counts, the most used role, last day | `access.py:10075-10085` | ENGINEER_01 as F_ENGINEER on SALES.CORE.TBL_CUSTOMER (`test_access.py:2872`) |
-| 25 | High | A service user has rows from a client in `INTERACTIVE` (Snowflake UI, SnowSQL, Snowflake CLI; env INTERACTIVE_CLIENTS) -> queries per client, tables, last day; one per service user | `access.py:10070-10071`, `access.py:10100-10106` | SVC_DEPLOY from Snowsight (`test_access.py:2873`) |
-| 26 | High | Rows with a role in `ADMIN` on a known object -> objects read and changed; one per user and admin role | `access.py:10072-10073`, `access.py:10107-10111` | OPS_01 as SYSADMIN (`test_access.py:2873`) |
-| 27 | Low | By-hand rows only (`RUN_KIND` direct, not a service user: a pipeline's first read is not a person's, `access.py:10086-10088`); first day on the object within the last `NEW_DAYS` (7) days and the user's first row more than `NEW_DAYS` days before that window (not a new user) -> first day, queries, "sensitive" if tagged | `access.py:10064`, `access.py:10086-10090` | ENGINEER_01 on HR.PEOPLE.TBL_EMPLOYEE (`test_access.py:2874`) |
-| 28 | Medium | At least 5 active days; busiest day >= `SPIKE[1]` (50) and > `SPIKE[0]` (3) x the median day -> queries that day, how many times the usual day, the median | `access.py:10092-10099` | REPORT_01: 400 queries on VW_CUSTOMER, 19x the usual day (`test_access.py:2874`) |
+| 24 | Medium | A person (in USER, not `is_service`) has WRITE or DDL rows on a known object with a role whose `data_use` reach lacks "own" on it -> statement counts, the most used role, last day | `access.py:10088-10098` | ENGINEER_01 as F_ENGINEER on SALES.CORE.TBL_CUSTOMER (`test_access.py:2882`) |
+| 25 | High | A service user has rows from a client in `INTERACTIVE` (Snowflake UI, SnowSQL, Snowflake CLI; env INTERACTIVE_CLIENTS) -> queries per client, tables, last day; one per service user | `access.py:10083-10084`, `access.py:10113-10119` | SVC_DEPLOY from Snowsight (`test_access.py:2883`) |
+| 26 | High | Rows with a role in `ADMIN` on a known object -> objects read and changed; one per user and admin role | `access.py:10085-10086`, `access.py:10120-10124` | OPS_01 as SYSADMIN (`test_access.py:2883`) |
+| 27 | Low | By-hand rows only (`RUN_KIND` direct, not a service user: a pipeline's first read is not a person's, `access.py:10099-10101`); first day on the object within the last `NEW_DAYS` (7) days and the user's first row more than `NEW_DAYS` days before that window (not a new user) -> first day, queries, "sensitive" if tagged | `access.py:10077`, `access.py:10099-10103` | ENGINEER_01 on HR.PEOPLE.TBL_EMPLOYEE (`test_access.py:2884`) |
+| 28 | Medium | At least 5 active days; busiest day >= `SPIKE[1]` (50) and > `SPIKE[0]` (3) x the median day -> queries that day, how many times the usual day, the median | `access.py:10105-10112` | REPORT_01: 400 queries on VW_CUSTOMER, 19x the usual day (`test_access.py:2884`) |
 
 - Titles and why: `access.py:190-198`; severity `access.py:204-207`; UI area "Activity", plain-word text and fix hint: `server.py:577-594`; short labels `server.py:1514-1515`.
-- Owner role on the table -> no rule 24 (`test_access.py:2949-2953`).
+- Owner role on the table -> no rule 24 (`test_access.py:2959-2963`).
 - Activity tab findings: rows with number >= 24 whose grantee or path names the page (`server.py:3829-3835`), so rule 29 shows on the app's tab.
 
-## Rule 29 (`rule29`, `access.py:8887-8902`)
-Grant-based, from `app_exposure`: per Streamlit app with sensitive owner data, one finding per role holding USAGE on it whose users include someone who cannot read that data themselves; drawn on the USAGE edge, so the What-if fix is revoking that USAGE (`access.py:8901`). Details in [rules.md](rules.md).
+## Rule 29 (`rule29`, `access.py:8900-8915`)
+Grant-based, from `app_exposure`: per Streamlit app with sensitive owner data, one finding per role holding USAGE on it whose users include someone who cannot read that data themselves; drawn on the USAGE edge, so the What-if fix is revoking that USAGE (`access.py:8914`). Details in [rules.md](rules.md).
 
 ## Object activity page
 Last use per object (buckets, 30 / 90 / 180-day windows, read-only and write-only tables) is a separate page: [object-activity.md](object-activity.md).

@@ -37,7 +37,7 @@ flowchart LR
 
 ## Lookups (build)
 - `deps[o][r]` / `dep_of[r][o]`: only objects in this data's grants (OBJECT_DEPENDENCIES keeps dropped objects), self-references skipped — access.py:2711-2715.
-- `lin_in[object]` / `lin_out[source]`: LINEAGE rows, INFORMATION_SCHEMA objects left out unless `INFO_SCHEMA` — access.py:2722-2725.
+- `lin_in[object]` / `lin_out[source]`: LINEAGE rows, INFORMATION_SCHEMA objects (`in_info_schema`) left out unless `INFO_SCHEMA` — access.py:2722-2725.
 - Stage and pipe links: DEPENDENCY rows of `LINK_TYPES` (STAGE_LOCATION, PIPE_SOURCE, PIPE_TARGET) from the files read join `deps` / `dep_of` and are kept in `file_link[(from, to)]` in data-flow order, so stages, external tables, pipes and loaded tables sit in the lineage as defined lines with their own words (`link_tip`) — access.py:2715-2717, access.py:8149-8152 ([files logic](files.md)).
 - `copy_via[(source, target)]`: who ran each copy (RUN_KIND, RUN_BY, RUN_TASK) with queries, days and last — access.py:2750-2755.
 - `moved_from[target][source]` / `moved_to[source][target]`: the same dict per copy: queries summed, last run, query types, roles; MOVE rows never reach `acts` — access.py:2730-2750.
@@ -64,14 +64,14 @@ flowchart LR
 - `sens_col` / `sens_mark`: a whole tagged object makes every column sensitive; mark `sensitive` | `maybe` | None — access.py:8633-8640. UI colour `maybe_bg` / `maybe_ink` (ui.py:17, web/src/components/theme.ts:21, web/src/app.css:264).
 
 ## Rule 30: view on sensitive data readable without the data (Medium)
-- Input: every object with dependencies that is a data object but not a stream (streams are rule 22); a hit is a sensitive base (`bases`) with `bare_cols` not None — access.py:9976-9984.
-- Per role reading the view: the shortest path (as rule 22), only consumer roles (functional or group, not BUILD); one finding per sensitive base the role cannot read: "reads V, built on sensitive B through X, but cannot read B (in clear: cols)", fix = remove the edge to the view — access.py:10011-10027.
-- In `findings()` only with the role walks on, in `SENS_RULES` and `WALKS`; source `dependencies` (`RULE_SOURCES`) — access.py:10121, access.py:9446, access.py:10136-10142.
-- Not read is not passing: without dependencies `skipped_rules()` reports 30 as "not read (object dependencies unavailable)" — access.py:10155-10156.
+- Input: every object with dependencies that is a data object but not a stream (streams are rule 22); a hit is a sensitive base (`bases`) with `bare_cols` not None — access.py:9989-9997.
+- Per role reading the view: the shortest path (as rule 22), only consumer roles (functional or group, not BUILD); one finding per sensitive base the role cannot read: "reads V, built on sensitive B through X, but cannot read B (in clear: cols)", fix = remove the edge to the view — access.py:10024-10040.
+- In `findings()` only with the role walks on, in `SENS_RULES` and `WALKS`; source `dependencies` (`RULE_SOURCES`) — access.py:10134, access.py:9459, access.py:10149-10155.
+- Not read is not passing: without dependencies `skipped_rules()` reports 30 as "not read (object dependencies unavailable)" — access.py:10168-10169.
 - Fake data: `SALES.MART.VW_CUSTOMER` on sensitive `SALES.CORE.TBL_CUSTOMER`, read by `F_LEGACY_REPORTING` — `fake_deps` access.py:514-525, `test_lineage` test_access.py:744-762.
 
-- Speed (one walk down): instead of walking up from every view, rule 30 walks down `dep_of` once from each bare sensitive object (`below[b]`: steps to every object built on it, `built_on[v]`: the bare objects under v), then `way_up(v, b)` rebuilds the shortest chain from v keeping only objects one step nearer b — the same chain `bases(v)[b]` gave; the grant's kind comes from the `on` rows (`priv_edge`) instead of scanning every grant of the holder — access.py:9985-10009, access.py:10011-10027 ([business_rule:rule30_walk_down](lineage.md); `test_lineage_perf`, test_server.py:2448-2475).
-- Speed: the unmasked columns of every sensitive object are worked out once (`bare`) and each base's reading roles once (`reads`), not once per view and role; `bases()` walks its queue without `pop(0)`; `test_perf` covers deep view chains — access.py:7882-7892, access.py:9976-10027.
+- Speed (one walk down): instead of walking up from every view, rule 30 walks down `dep_of` once from each bare sensitive object (`below[b]`: steps to every object built on it, `built_on[v]`: the bare objects under v), then `way_up(v, b)` rebuilds the shortest chain from v keeping only objects one step nearer b — the same chain `bases(v)[b]` gave; the grant's kind comes from the `on` rows (`priv_edge`) instead of scanning every grant of the holder — access.py:9998-10022, access.py:10024-10040 ([business_rule:rule30_walk_down](lineage.md); `test_lineage_perf`, test_server.py:2448-2475).
+- Speed: the unmasked columns of every sensitive object are worked out once (`bare`) and each base's reading roles once (`reads`), not once per view and role; `bases()` walks its queue without `pop(0)`; `test_perf` covers deep view chains — access.py:7882-7892, access.py:9989-10040.
 
 ## Table and Column lineage pages (`tablelineage`, `collineage`)
 - Pages `tablelineage` "Table lineage" and `collineage` "Column lineage" in the access group, one endpoint `GET /api/collineage` (`tables=1` for Table lineage: no columns read) — server.py:39, server.py:44, server.py:2817-2820.
