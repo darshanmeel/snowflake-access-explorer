@@ -577,7 +577,7 @@ def test_request():  # screen 15: suggested role, approver, read / change, alrea
     get("/api/request?obj=NOPE", 404)
     m = a.FUNC + "MARKETING"  # a role as the subject: GRANT ROLE x TO ROLE y, everyone holding it gets it too
     r = js(f"/api/request?for_role={m}&obj=HR.PEOPLE.TBL_EMPLOYEE", keys)
-    assert r["user"] == m and r["subject"] == dict(kind="functional", name=m, id=m, user=False, people=1, database=None) and not r["has"]
+    assert r["user"] == m and r["subject"] == dict(kind="functional", name=m, id=m, user=False, people=1, database=None, status=None, login=None) and not r["has"]
     assert r["database"] == "HR"
     dr = js("/api/request?for_role=DW.SC_C_CORE&obj=HR.PEOPLE.TBL_EMPLOYEE")  # a database role: its database, no suggestions
     assert dr["subject"]["database"] == "DW" and dr["subject"]["kind"] == "database_role" and dr["suggestions"] == []
