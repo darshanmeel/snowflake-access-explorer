@@ -2736,7 +2736,8 @@ def test_usage_changes():  # screens 13, 14: granted vs used (ACCESS_HISTORY), w
                                                                                          title=a.RULES["4"][0], fixed=True)
     assert ev["ANALYST_02 became dormant (no login for 90 days)"]["kind"] == "user"
     assert any(e["kind"] == "risk" and "#7" in e["text"] and "ANALYST_02" in e["subjects"] for e in d["events"])
-    assert d["counts"]["all"] == len(d["events"]) and d["counts"]["gain"] == 2 and d["counts"]["lose"] == 2 and d["high"] >= 1
+    assert d["counts"]["all"] == len(d["events"]) and d["counts"]["gain"] == 2 and d["counts"]["lose"] == 3 and d["high"] >= 1
+    assert ev["Role " + T + "SALES_CLEAN_READ was revoked from ANALYST_01"]["impact"] == "ANALYST_01 can no longer read SALES.CLEAN.TBL_ORDER"
     assert ("ANALYST_01", "SALES.MART.VW_CUSTOMER") in d["gained"] and ("MARKETING_01", "SALES.CORE.TBL_CUSTOMER") in d["lost"]
     assert not a.diff(a.fake())["events"]  # the same data: nothing changed
     a.build(a.only(a.fake(), "ENGINEER_01"))

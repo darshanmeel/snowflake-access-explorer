@@ -584,7 +584,6 @@ def fake_activity(end):
             ("OPS_01", "SYSADMIN", "Snowflake UI", "FINANCE.REPORT.TBL_REVENUE", rd, [5, 6], 3),
             ("SVC_DEPLOY", F + "DEPLOY", "PythonConnector", "SALES.CORE.TBL_CUSTOMER", wr, range(n), 24),
             ("SVC_DEPLOY", F + "DEPLOY", "PythonConnector", "SALES.RAW.TBL_ORDER_RAW", rd, range(n), 24),
-            ("SVC_DEPLOY", F + "DEPLOY", "PythonConnector", "SALES.CLEAN.TBL_ORDER", ("WRITE", "INSERT"), range(n), 24),
             ("SVC_DEPLOY", F + "DEPLOY", "Snowflake UI", "SALES.CORE.TBL_CUSTOMER", rd, [2, 9], 2),
             ("SUPPORT_01", T + "SALES_MART_OWNER", "Snowflake UI", "SALES.MART.VW_CUSTOMER", rd, range(0, 20, 3), 5)]
     out = []
@@ -611,10 +610,11 @@ def fake_activity(end):
                             OBJECT_NAME=o, ACTION="JOIN" if src.endswith("_CHANGES") else "MOVE", QUERY_TYPE=qt, QUERIES=24, LAST_USED=f"{dd.isoformat()} 06:15",
                             HOURS={"6": 24}, APP=None, SOURCE=src) | (dict(RUN_BY="SALES.CORE.SP_LOAD_CUSTOMER", RUN_KIND="procedure",
                                                                          RUN_TASK=None) if o == "SALES.CLEAN.TBL_ORDER" else {}))
-    # the procedure SP_LOAD_CUSTOMER truncates and fills the clean orders at 02, 10 and 18 UTC; SVC_DEPLOY removes the
+    # the procedure SP_LOAD_CUSTOMER truncates and fills the clean orders at 02, 10 and 18 UTC, and did not run the last
+    # two days before today (a missed load, Home's loads to look at); SVC_DEPLOY removes the
     # loaded files from the landing stage once a week (REMOVE: real files gone), ENGINEER_01 lists them (FILE rows)
     proc, tsk = "SALES.CORE.SP_LOAD_CUSTOMER", "SALES.PIPELINE.TSK_LOAD_CUSTOMER"
-    for i in range(n):
+    for i in (i for i in range(n) if i not in (1, 2)):
         dd, hs = (e - timedelta(days=i)).isoformat(), [h for h in (2, 10, 18) if i or h < day_hour(end)]
         out += [dict(DAY=dd, USER_NAME="SVC_DEPLOY", ROLE_NAME=F + "DEPLOY", CLIENT="PythonConnector",
                      OBJECT_NAME="SALES.CLEAN.TBL_ORDER", ACTION="WRITE", QUERY_TYPE=qt, QUERIES=len(hs),
@@ -723,18 +723,20 @@ def monday(v):
 
 
 def fake_previous():
-    """The demo's earlier snapshot (What changed): a week before fake(), GRP_ANALYSTS without F_ANALYST, the READ role
+    """The demo's earlier snapshot (What changed): a day before fake(), GRP_ANALYSTS without F_ANALYST, the READ role
     without its INSERT, F_MARKETING still holding SALES.CORE write, F_ANALYST holding an OWNER role (rule 4, fixed
-    since) and ANALYST_02 not dormant yet."""
+    since), ANALYST_01 still holding T_SALES_CLEAN_READ directly (rule 1; revoked since: no longer reads the clean orders) and ANALYST_02 not
+    dormant yet."""
     d, F, T = fake(), FUNC, TECH
     gone = {("GRP_ANALYSTS", "USAGE", F + "ANALYST"), (T + "SHARED_LOGGING_READ", "INSERT", "SHARED.LOGGING.TBL_LOGGING")}
     g = [x for x in d["GRANT"] if (x["GRANTEE_ROLE"], x["PRIVILEGE"], x["OBJECT_NAME"]) not in gone]
     g += [dict(GRANTEE_ROLE=r, PRIVILEGE="USAGE", GRANTED_ON="ROLE", OBJECT_NAME=c, IS_FUTURE=False, GRANTED_BY="SECURITYADMIN")
           for c, r in [(T + "SALES_CORE_WRITE", F + "MARKETING"), (T + "SALES_MART_OWNER", F + "ANALYST")]]
     us = [x | dict(LAST_SUCCESS_LOGIN="2026-10-20 10:05") if x["USER_NAME"] == "ANALYST_02" else x for x in d["USER"]]
-    return d | dict(GRANT=g, USER=us, run=dict(d["run"], RUN_ID="fake-previous", FINISHED_AT="2026-10-26 07:00"),
-                    OBJECT_USE=fake_use("2026-10-26 07:00"), ACTIVITY=fake_activity("2026-10-26 07:00"),
-                    FILES=fake_files("2026-10-26 07:00"))
+    ur = d["USER_ROLE"] + [dict(USER_NAME="ANALYST_01", ROLE_NAME=T + "SALES_CLEAN_READ", GRANTED_BY="USERADMIN")]
+    t = "2026-11-01 07:00"
+    return d | dict(GRANT=g, USER=us, USER_ROLE=ur, run=dict(d["run"], RUN_ID="fake-previous", FINISHED_AT=t),
+                    OBJECT_USE=fake_use(t), ACTIVITY=fake_activity(t), FILES=fake_files(t))
 
 
 def snapshot(query, where, tries=3, old=None):

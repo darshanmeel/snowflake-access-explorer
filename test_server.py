@@ -1476,7 +1476,7 @@ def test_usage_changes():  # screens 13, 14
     get("/api/usage?days=7", 400)
     get("/api/usage?user=NOPE", 404)
     ch = js("/api/changes", ["available", "events", "counts", "text", "before", "now", "refs"])
-    assert ch["available"] and ch["before"] == "2026-10-26 07:00" and ch["text"].startswith("Since the snapshot of 2026-10-26")
+    assert ch["available"] and ch["before"] == "2026-11-01 07:00" and ch["text"].startswith("Since the snapshot of 2026-11-01")
     assert {"gain", "lose", "user", "risk"} <= {e["kind"] for e in ch["events"]} and ch["counts"]["all"] == len(ch["events"])
     one = js("/api/changes?subject=SALES.CORE.TBL_CUSTOMER")
     assert 0 < len(one["events"]) < len(ch["events"]) and all("SALES.CORE.TBL_CUSTOMER" in e["subjects"] for e in one["events"])
