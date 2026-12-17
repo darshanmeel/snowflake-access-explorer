@@ -2627,7 +2627,7 @@ KEEP_BUILT = int(os.environ.get("KEEP_BUILT", "3"))  # data sets kept built besi
 built = {}  # (key, builtin) -> state() of a data set built before, with its cached results (memo)
 
 
-def info_schema(name):
+def in_info_schema(name):
     """An INFORMATION_SCHEMA view or the schema itself (DB.INFORMATION_SCHEMA[.VIEW])."""
     return ".INFORMATION_SCHEMA" in (name or "").upper()
 
@@ -2716,11 +2716,11 @@ def build(d, key=None, builtin=False):
             if x.get("DEPENDENCY_TYPE") in LINK_TYPES:
                 file_link[(r, o)] = x["DEPENDENCY_TYPE"]
     for x in d["OBJECT_USE"] or []:
-        if INFO_SCHEMA or not info_schema(x["OBJECT_NAME"]):
+        if INFO_SCHEMA or not in_info_schema(x["OBJECT_NAME"]):
             obj_use.setdefault(x["USER_NAME"], []).append(x)
     olds = []  # LINEAGE MOVE rows: copy hops over LINEAGE_DAYS, added after the activity's detailed ones
     for x in d["LINEAGE"] or []:
-        if not INFO_SCHEMA and (info_schema(x["OBJECT_NAME"]) or info_schema(x["SOURCE_NAME"])):
+        if not INFO_SCHEMA and (in_info_schema(x["OBJECT_NAME"]) or in_info_schema(x["SOURCE_NAME"])):
             continue
         if x["HOW"] in HOPS:
             olds.append(x)
@@ -2729,7 +2729,7 @@ def build(d, key=None, builtin=False):
         lin_out.setdefault(x["SOURCE_NAME"], []).append(x)
     for x in d["ACTIVITY"] or []:
         o = x["OBJECT_NAME"]
-        if not INFO_SCHEMA and info_schema(o):
+        if not INFO_SCHEMA and in_info_schema(o):
             continue
         if x["ACTION"] == "BASE":
             thru.append(x)

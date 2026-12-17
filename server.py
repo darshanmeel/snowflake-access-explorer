@@ -3997,7 +3997,7 @@ def objuse_csv(p, view):
     return f"object_activity_{c['tab']}_{c['days']}d.csv", csv_text(cols, out)
 
 
-WASTE_PARTS = ("overview", "writes", "copies", "loads", "people")
+WASTE_PARTS = ("overview", "writes", "copies", "loads")
 
 
 def waste_page(p, view):

@@ -1280,6 +1280,7 @@ def test_db_roles():
         m = a.mine(query, None)
         assert sum(c.startswith('SHOW GRANTS TO DATABASE ROLE "HR".') for c in calls) == (1 if bad else 2)  # each once
         src = m["run"]["SOURCES"]
+        assert "positional argument" not in json.dumps(m["run"]["NOTES"])  # a code error kept in a note, not Snowflake's
         assert (src["grants"] == src["user_roles"] == src["users"] == "ACCOUNT_USAGE") == au
         assert any(c.startswith("SHOW GRANTS TO ROLE") for c in calls) != au
         a.build(m)
@@ -1415,6 +1416,15 @@ def test_none_fuzz():
     assert a.run["SOURCES"]["streams"] == "UNAVAILABLE" and not a.streams
     a.build(a.fake())
     assert len({c[0] for c in a.checks()}) == 30  # good data: every rule as before
+
+
+def test_no_twice_defined():
+    """A second top-level def replaces the first silently: My access lost its INFORMATION_SCHEMA reads to a one-argument
+    info_schema() once, every call failing inside its try."""
+    import ast
+    for f in ("access.py", "server.py", "cache.py", "sf.py", "run.py", "ui.py", "app.py"):
+        names = Counter(x.name for x in ast.parse(open(f, encoding="utf-8").read()).body if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef)))
+        assert not [n for n, k in names.items() if k > 1], (f, [n for n, k in names.items() if k > 1])
 
 
 def test_pages():
