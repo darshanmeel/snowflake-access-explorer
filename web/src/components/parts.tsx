@@ -30,7 +30,7 @@ function SqlInline({ sql }: { sql: string }) {
 }
 
 /** A card's tip: what it shows and what to do with it, a few short bullets each. */
-export type CardHelp = { shows: string[]; use: string[] };
+export type CardHelp = { shows: string[]; use: string[]; how?: string[]; reads?: string[] }; // how: how it is worked out; reads: the views and their lag
 
 /** The (i) popover: one short list, what it shows then what to do with it (→); Esc or a click outside closes it. */
 function Tip({ help, onClose }: { help: CardHelp; onClose: () => void }) {
@@ -45,6 +45,8 @@ function Tip({ help, onClose }: { help: CardHelp; onClose: () => void }) {
   return (
     <div ref={box} className="ae-card-tip" role="dialog" aria-label="About this card">
       <ul>{help.shows.map((x) => <li key={x}>{x}</li>)}{help.use.map((x) => <li key={x} className="ae-tip-use">{x}</li>)}</ul>
+      {(help.how || help.reads) && <div className="ae-tip-how"><b>How it is worked out</b>
+        <ul>{help.how?.map((x) => <li key={x}>{x}</li>)}{help.reads && <li>Reads {help.reads.join(", ")}: newer events are not in yet</li>}</ul></div>}
     </div>
   );
 }

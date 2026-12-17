@@ -18,6 +18,8 @@ export const HELP: Record<string, CardHelp> = {
   "activity.readers": {
     shows: ["Everyone who read it, once per user: directly, through a view the query named (with the views between), or both", "A read whose query has no QUERY_HISTORY row counts with the role unknown"],
     use: ["See the real readers of a table that BI tools only read through views", "Check who would notice before you change or drop it"],
+    how: ["Queries that read the object, per user: directly, or through a view the query named (counted per view)"],
+    reads: ["ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "activity.inferred": {
     shows: ["Views built on this one that were read, with the chain down to it", "A guess from the dependencies: Snowflake never records views in between"],
@@ -30,6 +32,8 @@ export const HELP: Record<string, CardHelp> = {
   "activity.changed_by": {
     shows: ["Who wrote or changed it: each procedure, task or direct writer, with its statements, usual UTC hours, rows, role, warehouse and caller", "Taken from what Snowflake recorded as modified, never from query text"],
     use: ["Find the job behind a table before changing it", "Copy the session SQL to see the steps of its newest run in a worksheet"],
+    how: ["Writes grouped by what ran them (procedure, task or a person), from the objects each query modified, not from the query text"],
+    reads: ["ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "activity.files": {
     shows: ["Files per day: external table refreshes, COPY and Snowpipe loads, writes to a stage with a directory table", "The usual cadence, hour and volume, and a square per day marking missed, late, early, unusual or failed days"],
@@ -263,10 +267,14 @@ export const HELP: Record<string, CardHelp> = {
   "home.idle": {
     shows: ["Readers of sensitive data who did not use it in the window"],
     use: ["Revoke sensitive access nobody uses: the safest cut there is"],
+    how: ["Every user who reaches a sensitive object by any role path, each once, split by login status (90 days without a login: dormant)"],
+    reads: ["GRANTS_TO_ROLES / GRANTS_TO_USERS (about 2 h behind)", "TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)", "USERS (last login)"],
   },
   "home.todo": {
     shows: ["The changes with the biggest effect first, each with its steps"],
     use: ["Take the first line and copy its steps into a change request"],
+    how: ["Findings grouped by rule and severity: Critical first, then masking (rule 6), then High, biggest first"],
+    reads: ["GRANTS_TO_ROLES / GRANTS_TO_USERS (about 2 h behind)", "TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)"],
   },
   "home.risks": {
     shows: ["Findings by severity, and how many rules found them"],
@@ -403,6 +411,8 @@ export const HELP: Record<string, CardHelp> = {
   "rules.list": {
     shows: ["Findings: what broke the rule, where, and how bad"],
     use: ["Open a finding for its fix"],
+    how: ["Each rule walks every role path once; a finding is one grantee (and object) a rule fires on"],
+    reads: ["GRANTS_TO_ROLES / GRANTS_TO_USERS (about 2 h behind)", "TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)", "ACCESS_HISTORY (about 3 h behind)"],
   },
   "rules.who": {
     shows: ["Who is affected, and through which path"],
@@ -499,30 +509,44 @@ export const HELP: Record<string, CardHelp> = {
   "sens.readers": {
     shows: ["One row per user, with the shortest path to a sensitive object"],
     use: ["Check each reader should be there"],
+    how: ["Can read: a role path to SELECT on a sensitive object; did read: the last read of one in the activity and object use"],
+    reads: ["GRANTS_TO_ROLES / GRANTS_TO_USERS (about 2 h behind)", "TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)", "ACCESS_HISTORY (about 3 h behind)"],
   },
   "changes.recent": {
     shows: ["Tables and views created, altered or dropped in the last 7 days, by whom and with which role, from the activity"],
     use: ["Until an earlier copy exists: see what changed in the data's structure; grants need the earlier copy"],
+    how: ["CREATE, ALTER and DROP statements on tables and views in the activity's last 7 days"],
+    reads: ["ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "home.loads": {
     shows: ["Loads and writes that broke their usual pattern in the last 7 days: failed files, a missed day, late, early or odd volume"],
     use: ["At 2 am: the first place to see what did not arrive; each name opens its Files and loads"],
+    how: ["The last 4 weeks of each table, stage and pipe learnt as a pattern (time of day, files or runs a day); the last 7 days checked against it"],
+    reads: ["COPY_HISTORY / PIPE_USAGE_HISTORY (about 2 h behind)", "ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "all.loads": {
     shows: ["Every table, stage and pipe whose loads or writes broke their usual pattern in the last 7 days, failures first"],
     use: ["Find what did not arrive and since when; the pattern is learnt from the last 4 weeks"],
+    how: ["As on Home: the last 7 days of each load against its usual pattern of the last 4 weeks; one row per load chain"],
+    reads: ["COPY_HISTORY / PIPE_USAGE_HISTORY (about 2 h behind)", "ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "home.posture": {
     shows: ["Four figures for the whole account: the causes behind the findings, how much sensitive data is masked, warehouse time on tables nobody reads, and inactive people still holding roles"],
     use: ["See how exposed and how wasteful the account is; each figure opens where it is acted on", "Sensitive means the tags SENSITIVE_TAGS names; when masks hang on other tags the masked share shows amber, and other tags give a different result"],
+    how: ["Causes: findings of one rule behind the same role; masked share: sensitive columns with a masking policy; waste: warehouse seconds of writes to tables nobody read"],
+    reads: ["GRANTS_TO_ROLES / GRANTS_TO_USERS (about 2 h behind)", "TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)", "ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "waste.writes": {
     shows: ["Tables written in the activity window that nobody read: not directly, not through a view, not through anything built from them", "Warehouse seconds of those writes, by warehouse and by the procedure, task or user that ran them"],
     use: ["Find pipelines that fill tables nobody uses, and stop or slow them"],
+    how: ["Warehouse seconds per table written, from the queries' execution time; never read: no read of it, through a view or anything built from it"],
+    reads: ["ACCESS_HISTORY (about 3 h behind)", "QUERY_HISTORY (about 45 min behind)"],
   },
   "waste.copies": {
     shows: ["Tables data is copied into (COPY, INSERT ... SELECT, MERGE, CTAS) that nobody read", "Still there in red; dropped since in amber: the copy time was spent, but nothing is left to remove"],
     use: ["Find copies to drop, and sources copied to many places"],
+    how: ["Copy targets: tables filled from another table (column lineage); never read as above; dropped since: not in the inventory now"],
+    reads: ["ACCESS_HISTORY (about 3 h behind)"],
   },
   "waste.loads": {
     shows: ["Bytes loaded from stages and pipes into tables nobody read"],
@@ -535,6 +559,8 @@ export const HELP: Record<string, CardHelp> = {
   "sens.tags": {
     shows: ["Every tag on columns: how many columns carry it, how many are masked, and whether SENSITIVE_TAGS counts it as sensitive"],
     use: ["Find tags that masking policies use but this app does not count, and add them to SENSITIVE_TAGS"],
+    how: ["Every column tag, the columns carrying it, and whether a masking policy covers them (on the column or through the tag)"],
+    reads: ["TAG_REFERENCES / POLICY_REFERENCES (about 2 h behind)"],
   },
   "sens.rows": {
     shows: ["Row access policies and the objects they filter"],
