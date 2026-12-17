@@ -4256,7 +4256,7 @@ def tag_cover():
     """Tags tab of Sensitive data: every column tag against masking (a.tag_coverage), and the SENSITIVE_TAGS value that
     also counts the tags masking policies hang on, when some are missing (else None)."""
     cov = a.tag_coverage()
-    miss = [r["name"] for r in cov if r["drives"] and not r["listed"]]
+    miss = sorted({r["name"] for r in cov if r["drives"] and not r["listed"]})  # the same tag name in many schemas: once
     return dict(coverage=cov, gap=a.tag_gap(), using=sorted(a.tag_rules()), suggest=",".join([a.SENSITIVE_TAGS] * bool(a.SENSITIVE_TAGS) + miss) if miss else None)
 
 

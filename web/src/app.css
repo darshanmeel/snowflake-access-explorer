@@ -1350,3 +1350,9 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-tab.on:not(.ae-sevtab) .ae-tab-count:not(.ae-tone-bad):not(.ae-tone-warn) { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; }
 .ae-daybars { overflow: hidden; }
 .ae-csvrow { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+
+/* short facts as bullets in place of a long sentence; the lede ones read larger */
+.ae-points { margin: 4px 0 12px; padding-left: 20px; display: grid; gap: 2px; max-width: 980px; }
+.ae-points li::marker { color: var(--ae-muted); }
+.ae-points-lede { font-size: 17px; margin: 6px 0 16px; }
+.ae-points-lede b { font-weight: 600; }

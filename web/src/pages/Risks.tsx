@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { qs, useApi } from "../api/client";
 import type { FindingPage, FindingRow, Refs, RulesPage, Severity, WhatIfPage } from "../api/types";
-import { CodeOutput, copyText, EmptyState, FilterChips, MiniBar, Pager, PathText, SEVERITIES } from "../components";
+import { CodeOutput, copyText, EmptyState, MiniBar, Pager, PathText, SEVERITIES, Tabs } from "../components";
 import { useApp, useOpen } from "../ctx";
 import { Load } from "./common";
 import { changeText, findingKey, inPlan, muted, plan, planTexts, rulesOff, toggleFix, useSaved, visible } from "./changeplan";
@@ -173,14 +173,14 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
   const pick = (k: string) => setOpen(open === k ? null : k);
   return (
     <>
-      <div className="ae-headrow">
-        <p className="ae-answer">
-          {plural(rules.length - Object.keys(d.skipped).length, "rule")} checked{pass > 0 && `, ${pass} pass`}.{skipNote(d.skipped)} {top > 0 && <b className="ae-bad">{plural(top, "critical or high finding")}</b>}
-          {top > 0 && (topRules ? ` across ${plural(topRules, "rule")}.` : ".")} Fixes go into a plan you can test before touching Snowflake.
-        </p>
-        <FilterChips label="Group findings by" value={by} onPick={(k) => { c.set({ by: k === "rule" ? null : k, ...(k === "cause" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
-          items={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause" }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
-      </div>
+      <ul className="ae-points ae-points-lede">
+        {top > 0 && <li><b className="ae-bad">{plural(top, "critical or high finding")}</b>{topRules ? ` across ${plural(topRules, "rule")}` : ""}</li>}
+        <li>{plural(rules.length - Object.keys(d.skipped).length, "rule")} checked{pass > 0 && `, ${pass} pass`}</li>
+        {skipNote(d.skipped) && <li>{skipNote(d.skipped).trim().replace(/\.$/, "")}</li>}
+        <li>Fixes go into a plan you test before touching Snowflake</li>
+      </ul>
+      <Tabs nav={2} active={by} onChange={(k) => { c.set({ by: k === "rule" ? null : k, ...(k === "cause" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
+        tabs={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause", count: by === "cause" ? d.groups_total : undefined }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
       <div className="ae-tiles">
         {SEVERITIES.map((s) => (
           <button type="button" key={s} aria-pressed={sev === s} className={`ae-tile${sev === s ? " on" : ""}${s === "Critical" || s === "High" ? " ae-tile-bad" : s === "Medium" ? " ae-tile-warn" : ""}`}
@@ -195,7 +195,10 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
           <button type="button" className="ae-link" onClick={() => setAll(!all)}>{all ? "Hide them" : "Show them"}</button>
         </p>
       )}
-      {by === "cause" && d.groups_total > 0 && <p className="ae-muted">{plural(d.total, "finding")} come from {plural(d.groups_total, "cause")}: findings of one rule that the same role (or the same grantee) is behind. Fixing a cause clears all of them.</p>}
+      {by === "cause" && d.groups_total > 0 && <ul className="ae-points ae-muted">
+        <li>{plural(d.total, "finding")} from {plural(d.groups_total, "cause")}</li>
+        <li>A cause: one rule, the same role (or grantee) behind it; fixing it clears all its findings</li>
+      </ul>}
       {by === "grid" ? <HeatGrid d={d} onRule={(num) => { c.set({ by: null }); setOpen(num); }} onOpen={o.open} /> : (
       <div className="ae-whogrid">
         <section className="ae-rlist" aria-label="Findings">

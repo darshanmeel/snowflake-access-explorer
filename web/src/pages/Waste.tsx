@@ -31,7 +31,7 @@ export function WastePageView() {
         : <>
           <Answer d={d} />
           <Tabs nav={2} active={sub} onChange={(k) => c.set({ wsub: k === "overview" ? null : k })} tabs={[
-            { key: "overview", label: "Summary" },
+            { key: "overview", label: "Overview" },
             { key: "writes", label: "Writes nobody reads", count: d.writes.unread - d.writes.gone },
             { key: "copies", label: "Copies nobody reads", count: d.copies.unread - d.copies.gone },
             { key: "loads", label: "Loads nobody reads", count: d.loads.targets },
@@ -53,20 +53,23 @@ function Answer({ d }: { d: WastePage }) {
   const w = d.writes, kept = w.unread_seconds - w.gone_seconds;
   return (
     <>
-      <p className="ae-answer">
-        {hours(w.unread_seconds)} of warehouse time in {d.days} days went into {plural(w.unread, "table")} nobody read
-        {w.seconds > 0 && <> ({pct(w.unread_seconds, w.seconds)} of all write time)</>}{d.loads.unread_bytes > 0 && <>, and {size(d.loads.unread_bytes)} were loaded into tables nobody read</>}.
-      </p>
+      <ul className="ae-points ae-points-lede">
+        <li><b>{hours(w.unread_seconds)}</b> of warehouse time in {d.days} days on {plural(w.unread, "table")} nobody read{w.seconds > 0 && <> ({pct(w.unread_seconds, w.seconds)} of all write time)</>}</li>
+        {d.loads.unread_bytes > 0 && <li><b>{size(d.loads.unread_bytes)}</b> loaded into tables nobody read</li>}
+      </ul>
       <Figs items={[
         { key: "w", n: hours(kept), text: "on tables still there, never read", bad: kept >= 3600, go: () => c.set({ wsub: "writes" }),
-          note: plural(w.unread - w.gone, "table") + (w.gone ? `; ${hours(w.gone_seconds)} more on ${plural(w.gone, "table")} dropped since` : "") },
-        { key: "c", n: fmt(d.copies.unread - d.copies.gone), text: `of ${fmt(d.copies.targets)} copy targets never read, still there`, bad: d.copies.unread > d.copies.gone,
-          go: () => c.set({ wsub: "copies" }), note: [d.copies.gone && `${fmt(d.copies.gone)} more dropped since (low: nothing left to remove)`,
-            d.copies.fan && `${plural(d.copies.fan, "source")} copied to 3 or more`].filter(Boolean).join("; ") || undefined },
+          note: plural(w.unread - w.gone, "table") + (w.gone ? ` · +${hours(w.gone_seconds)} on ${fmt(w.gone)} dropped` : "") },
+        { key: "c", n: fmt(d.copies.unread - d.copies.gone), text: "copy targets never read, still there", bad: d.copies.unread > d.copies.gone,
+          go: () => c.set({ wsub: "copies" }), note: [`of ${fmt(d.copies.targets)}`, d.copies.gone && `+${fmt(d.copies.gone)} dropped (low)`,
+            d.copies.fan && `${fmt(d.copies.fan)} sources → 3+ copies`].filter(Boolean).join(" · ") },
         { key: "l", n: size(d.loads.unread_bytes), text: "loaded into tables never read", go: () => c.set({ wsub: "loads" }), note: `${pct(d.loads.unread_bytes, d.loads.bytes)} of ${size(d.loads.bytes)} loaded` },
         { key: "a", n: fmt(d.access.inactive), text: "inactive people still holding roles", bad: d.access.inactive > 0, go: () => c.set({ wsub: "access" }), note: `${plural(d.access.orphans, "role")} nobody holds` },
       ]} />
-      <p className="ae-muted ae-small">Warehouse seconds per object written (a statement writing two tables counts twice), not credits. Never read: by nobody, directly, through a view or through anything built from it, in the {d.days} days of activity and {d.use_days} days of object use read.</p>
+      <ul className="ae-points ae-muted ae-small">
+        <li>Warehouse seconds per table written, not credits (a statement writing two tables counts twice)</li>
+        <li>Never read: not directly, through a view or through anything built from it ({d.days} days of activity, {d.use_days} of object use)</li>
+      </ul>
     </>
   );
 }
@@ -89,7 +92,7 @@ function Overview({ d }: { d: WastePage }) {
         {top(w.warehouses, w.unread_seconds, w.warehouses_total, "warehouses")}
         <h4 className="ae-log-h4">By procedure, task or user</h4>
         {top(w.runs, w.unread_seconds, w.runs_total, "procedures, tasks or users")}
-        {w.people > 0 && <p className="ae-muted">{plural(w.people, "table")} of them written by people by hand.</p>}
+        {w.people > 0 && <ul className="ae-points ae-muted"><li>{plural(w.people, "table")} written by people by hand</li></ul>}
       </Card>
       <Card help={HELP["waste.copies"]} title="Copies and loads nobody reads"
         right={<button type="button" className="ae-link" onClick={() => c.set({ wsub: "copies" })}>Every copy</button>}>
@@ -97,9 +100,15 @@ function Overview({ d }: { d: WastePage }) {
           { key: "u", label: "Never read, still there", value: d.copies.unread - d.copies.gone, cls: "high", text: fmt(d.copies.unread - d.copies.gone) },
           { key: "g", label: "Never read, dropped since", value: d.copies.gone, cls: "medium", text: fmt(d.copies.gone) },
           { key: "r", label: "Read", value: d.copies.targets - d.copies.unread, cls: "low", text: fmt(d.copies.targets - d.copies.unread) }]} />
-        <p>{plural(d.copies.unread - d.copies.gone, "copy target")} never read and still there{d.copies.gone > 0 && <>; {fmt(d.copies.gone)} more were dropped since, so only their copy time was spent</>}. They come from {plural(d.copies.sources, "source")}.</p>
+        <ul className="ae-points">
+          <li><b>{fmt(d.copies.unread - d.copies.gone)}</b> never read, still there</li>
+          {d.copies.gone > 0 && <li><b>{fmt(d.copies.gone)}</b> dropped since: only their copy time was spent</li>}
+          <li>From {plural(d.copies.sources, "source")}</li>
+        </ul>
         <StackBar label="Bytes loaded" parts={[{ key: "u", label: "Into tables never read", value: d.loads.unread_bytes, cls: "high", text: size(d.loads.unread_bytes) }, { key: "r", label: "Into tables read", value: d.loads.bytes - d.loads.unread_bytes, cls: "low", text: size(d.loads.bytes - d.loads.unread_bytes) }]} />
-        <p>{size(d.loads.unread_bytes)} loaded into {plural(d.loads.targets, "table")} nobody read. <button type="button" className="ae-link" onClick={() => c.set({ wsub: "loads" })}>Every load</button></p>
+        <ul className="ae-points">
+          <li><b>{size(d.loads.unread_bytes)}</b> into {plural(d.loads.targets, "table")} nobody read · <button type="button" className="ae-link" onClick={() => c.set({ wsub: "loads" })}>Every load</button></li>
+        </ul>
       </Card>
       <Access d={d} />
     </div>

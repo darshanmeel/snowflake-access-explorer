@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../api/client";
 import type { SensitivePage, TagCover } from "../api/types";
-import { Rows, Fold, Figs, Banner, Card, DataTable, EmptyState, ListToolbar, MiniBar, own, Tabs, Waiting, type BarPart } from "../components";
+import { Rows, Fold, Figs, Banner, Card, copyText, DataTable, EmptyState, ListToolbar, MiniBar, own, Tabs, Waiting, type BarPart } from "../components";
 import { apiParams, useApp } from "../ctx";
 import { Catalog } from "./Catalog";
 import { col, Controls, Head, Load, NameLink, pathCol, Sel, Tog, unread } from "./common";
@@ -105,14 +105,16 @@ export function SensitivePageView() {
 /** Masking that hangs on tags SENSITIVE_TAGS does not count: those columns are protected, but this app does not see
  * them as sensitive (no row here, no rule 6), so the masked share above reads too low. */
 function TagGap({ d, onOpen }: { d: SensitivePage; onOpen?: () => void }) {
-  const miss = d.coverage.filter((t) => t.drives && !t.listed);
+  const miss = [...new Set(d.coverage.filter((t) => t.drives && !t.listed).map((t) => t.name))]; // one name in many schemas: once
   if (!d.suggest || !miss.length || !d.gap) return null;
   const cols = d.gap;
-  return <Banner tone="warn" title={`${cols.toLocaleString("en-US")} masked ${cols === 1 ? "column is" : "columns are"} not counted as sensitive`}
-    lines={[`Sensitive here means the tags ${d.using.join(", ") || "none"} (SENSITIVE_TAGS): other tags give other results on every page.`,
-      `Masking policies hang on ${miss.length === 1 ? "the tag" : `${miss.length} tags`} ${miss.slice(0, 4).map((t) => t.name).join(", ")}${miss.length > 4 ? ", ..." : ""}, which SENSITIVE_TAGS does not list.`,
-      `To count them, set SENSITIVE_TAGS=${d.suggest} in .env and read again.`]}>
-    {onOpen && <button type="button" className="ae-link" onClick={onOpen}>See every tag</button>}</Banner>;
+  return <Banner tone="warn" title={`${cols.toLocaleString("en-US")} masked ${cols === 1 ? "column" : "columns"} not counted as sensitive`}
+    lines={[`Counted: ${d.using.join(", ") || "no tag"} (SENSITIVE_TAGS)`,
+      `Not counted, but masks hang on: ${miss.slice(0, 3).join(", ")}${miss.length > 3 ? ` +${miss.length - 3}` : ""}`]}>
+    <span className="ae-row">
+      <button type="button" className="ae-btn ae-btn-s" title={`SENSITIVE_TAGS=${d.suggest}`} onClick={() => copyText(`SENSITIVE_TAGS=${d.suggest}`)}>Copy the SENSITIVE_TAGS line for .env</button>
+      {onOpen && <button type="button" className="ae-link" onClick={onOpen}>See every tag</button>}
+    </span></Banner>;
 }
 
 /** Every column tag: columns carrying it, the masked share as a bar, and whether it counts as sensitive. */

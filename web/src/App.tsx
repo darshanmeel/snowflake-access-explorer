@@ -40,7 +40,7 @@ const LABEL: Record<Page, string> = {
   home: "Home", access: "Access", user: "User paths", role: "Role paths", object: "Objects", tablelineage: "Table lineage", collineage: "Column lineage", check: "Check access", graph: "Access map",
   see: "What they see", compare: "Compare", request: "Request access",
   sensitive: "Sensitive data", flow: "How it flows", rules: "Findings", review: "Access review", whatif: "Change plan",
-  usage: "Grants to trim", objuse: "Unused objects", waste: "Overview", activity: "Activity log", changes: "What changed",
+  usage: "Grants to trim", objuse: "Unused objects", waste: "Wasted work", activity: "Activity log", changes: "What changed",
 };
 
 /** Old links to the new screens (docs/redesign-notes.md). No page: Home; an unknown page: Home. */
@@ -215,6 +215,7 @@ function Side({ meta, page, params, nav, onShut, foot, asked, onSlot }: { meta: 
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (menu.current) menu.current.open = wide; }, [wide, page]); // narrow: a pick folds the menu again
   const here = meta.pages.map((p) => p.key);
+  const fam = family(page, here);
   return (
     <aside className="side">
       {wide && <button type="button" className="side-hide" onClick={onShut} title="Hide the menu: the page takes the full width" aria-label="Hide the menu">«</button>}
@@ -229,7 +230,12 @@ function Side({ meta, page, params, nav, onShut, foot, asked, onSlot }: { meta: 
                 const on = e.pages.includes(page) && (e.role == null && !e.person ? true : !!e.role === (page === "role" || !!params.role || params.kind === "role"));
                 return <Fragment key={e.label}><button type="button" className={on ? "on" : ""} aria-current={on ? "page" : undefined}
                   onClick={() => nav(e.first!, e.role ? (asked.role ? { role: asked.role } : { kind: "role" }) : e.person ? (asked.user ? { user: asked.user } : {}) : undefined)}><span>{e.label}</span></button>
-                  {on && wide && <div className="side-slot" ref={onSlot} />}</Fragment>;
+                  {on && wide && (fam.length ? ( // the entry's pages nest in the menu (the audit app's look); the open one holds its tabs
+                    <div className="side-subs side-fam">
+                      {fam.map((p) => <Fragment key={p}><button type="button" className={p === page ? "on" : ""} aria-current={p === page ? "page" : undefined}
+                        onClick={() => { if (p !== page) nav(p); }}><span>{LABEL[p]}</span></button>
+                        {p === page && <div className="side-slot" ref={onSlot} />}</Fragment>)}
+                    </div>) : <div className="side-slot" ref={onSlot} />)}</Fragment>;
               })}
             </nav>
           ) : null;
@@ -527,7 +533,7 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
           {loadingShared && !busy && <p className="ae-muted" role="status">The shared data is being read from Snowflake: the pages open when it is done.</p>}
           {ctx && !needMine && !needShared && !loadingShared && (
             <AppCtx.Provider value={ctx}>
-              {fam.length > 0 && (
+              {fam.length > 0 && (shut || !slot) && ( // folded or narrow menu: the entry's pages above the page
                 <nav className="ae-family" aria-label={LABEL[loc.page]}>
                   {fam.map((p) => <button key={p} type="button" className={p === loc.page ? "on" : ""} aria-current={p === loc.page ? "page" : undefined}
                     onClick={() => { if (p !== loc.page) nav(p, startWith(p, loc.mine ? {} : asked.current)); }}>{LABEL[p]}</button>)}

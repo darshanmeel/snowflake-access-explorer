@@ -277,9 +277,14 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
               <button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>
               <span className="ae-readbar" aria-hidden><i style={{ width: `${(100 * x.dn) / top}%` }} /><i className="ae-readbar-thru" style={{ width: `${(100 * x.tn) / top}%` }} /></span>
               <b>{fmt(x.dn + x.tn)}</b>
-              <small className="ae-muted">{[x.dn > 0 && "direct", ...x.via.filter((v) => v.view).map((v) => `through ${tail2(v.view!)}`)].filter(Boolean).join(" · ")}{x.roles.length > 0 && ` · ${x.roles.join(", ")}`}</small>
+              {(() => { // one short line; the full views and roles on hover, in full under Who and how
+                const vs = x.via.filter((v) => v.view).map((v) => tail2(v.view!));
+                return <small className="ae-muted" title={[...vs.map((v) => `through ${v}`), ...x.roles].join("\n")}>
+                  {[x.dn > 0 && "direct", vs.length === 1 ? `through ${vs[0]}` : vs.length > 1 && `through ${vs.length} views`,
+                    x.roles.length === 1 ? x.roles[0] : x.roles.length > 1 && `${x.roles.length} roles`].filter(Boolean).join(" · ")}</small>;
+              })()}
             </li>))}</ul> : <p className="ae-muted">No reads in the period.</p>}
-          <p className="ae-muted ae-small">Light bar: read through a view. A query through two views counts for each.</p>
+          <p className="ae-muted ae-small">Light bar: through a view (counted per view)</p>
         </Card>
         <Card help={HELP["activity.changed_by"]} title="What changes it" right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run →</button>}>
           {cb.length ? cb.slice(0, 3).map((x) => (
