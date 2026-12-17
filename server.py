@@ -1930,7 +1930,19 @@ def home_page(p, view):
     return dict(view=view, me=mine, risks=h["risks"], counts=h["counts"], per_rule=h["per_rule"], subjects=h["subjects"],
                 act_first=h["act_first"], rule_sev=h["rule_sev"],
                 skipped=a.skipped_rules(),  # HIERARCHY=0 / ACTIVITY=0: not in the counts
-                protection=h["protection"], cards=home_cards(), posture=posture())
+                protection=h["protection"], cards=home_cards(), posture=posture(), loads=home_loads())
+
+
+def home_loads():
+    """Home's Loads to look at: the load_alerts counted by their worst flag, and the first few; None without activity."""
+    if not a.act_state()[0]:
+        return None
+    xs = a.load_alerts()
+    worst = lambda r: "failed" if "failed" in r["flags"] else "missed" if "missed" in r["flags"] else "other"  # noqa: E731
+    return dict(total=len(xs), days=a.RECENT, **{k: sum(worst(r) == k for r in xs) for k in ("failed", "missed", "other")}, top=xs[:TOP_LOADS])
+
+
+TOP_LOADS = 5  # Home's Loads to look at: rows named
 
 
 def posture():
@@ -2589,7 +2601,8 @@ def who_data(o, view):
                     sensitive=o in S["sens"], tags=[a.tag_label(tg, v) for c, tg, v, _ in a.tags_of(o) if not c],
                     columns=len(a.sensitive_cols(o)) if data else 0,
                     masking=sorted({x["name"] for xs in ps["columns"].values() for x in xs}),
-                    row_policies=[x["name"] for x in ps["rows"]], owners=s["owners"], owner_note=s["owner_note"])
+                    row_policies=[x["name"] for x in ps["rows"]], owners=s["owners"], owner_note=s["owner_note"],
+                    load=a.pattern_pill(o) if a.act_state()[0] else None)  # its loads against their usual pattern, in the header
     # active people first within a level: on a big account most holders never log in or are disabled
     w["people"] = sorted(w["people"], key=lambda x: (-a.OBJ_LEVELS.index(x["level"]), x["status"] != "active", x["name"]))
     for x in w["people"]:
@@ -3774,6 +3787,8 @@ def activity_page(p, view):
         ok, why = a.act_state()
         if view == "mine":
             ok, why = False, "My access reads no ACCESS_HISTORY: open Activity on the shared data."
+        if p.get("part") == "loads":  # the Loads to look at tab: its own call, the rest of the page does not wait on it
+            return dict(view=view, what="loads", available=ok, reason=why, days=a.RECENT, rows=a.load_alerts() if ok else [])
         days = p.get("days", "30")
         if not days.isdigit() or int(days) not in a.ACT_PERIODS:
             raise ApiError(400, "bad_param", f"days must be one of {a.ACT_PERIODS}")

@@ -75,6 +75,8 @@ function Who({ d }: { d: WhoPage }) {
   const save = () => saveCsv("who.csv", { view: c.view, builtin: c.params.builtin, ...(admin ? { preset: "admin" } : { name: o.id }) }, `${o.id ?? "admin_roles"}_who.csv`);
   const tags = [
     <span key="type" className="ae-otag">{o.type.toLowerCase()}</span>,
+    o.load && <button key="load" type="button" className="ae-otag-btn" title={`${o.load.text}: open Files and loads`}
+      onClick={() => c.set({ show: "activity", asub: "files", part: null, lsub: null })}><PatternTag p={o.load} /></button>,
     o.owners.length > 0 ? <span key="own" className="ae-otag">Owner {o.owners.join(", ")}</span>
       : o.owner_note && <span key="own" className="ae-otag ae-otag-warn">{o.owner_note[0].toUpperCase() + o.owner_note.slice(1)}</span>,
     o.columns > 0 && <span key="sens" className="ae-otag ae-sens-tag">Sensitive · {plural(o.columns, "column")}</span>,

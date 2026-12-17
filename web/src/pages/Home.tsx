@@ -12,6 +12,7 @@ import { useApp } from "../ctx";
 import { Load, unread } from "./common";
 import { skipNote } from "./Risks";
 import { HELP } from "./help";
+import { HomeLoads } from "./Loads";
 
 const RECENT = "ae-recent";
 /** Side menu groups (server.GROUP); Home has no heading. */
@@ -287,6 +288,7 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
         { key: "glance", label: "At a glance" }]} />}
       {tab === "risks" && <>
       <Attention d={d} />
+      {d.loads && <HomeLoads l={d.loads} />}
       <Card help={HELP["home.todo"]} title="What to do first" sub="Biggest effect first. Open a line for the steps. Nothing changes in Snowflake.">
         {d.act_first && d.act_first.length > 0 ? <div className="ae-act" aria-label="What to do first">{d.act_first.map((r) => <ActRow key={`${r.severity}${r.num}`} r={r} prot={prot} />)}</div>
           : <p className="ae-muted">No critical or high findings.</p>}

@@ -1238,7 +1238,16 @@ export interface HomePage {
    * on tables nobody reads (null: activity not read), inactive people holding roles */
   posture?: { findings: number; causes: number; causes_by: Partial<Record<Severity, number>>; causes_top: number; sens_columns: number; sens_masked: number;
     masked_not_sensitive: number; sens_tags: string[]; waste_seconds: number | null; waste_tables: number | null; inactive: number; users: number } | null;
+  /** Loads to look at (server.home_loads): counted by the worst flag, the first few; null without activity */
+  loads?: { total: number; days: number; failed: number; missed: number; other: number; top: LoadAlert[] } | null;
 }
+
+/** A load or write off its usual pattern in the last days (access.load_alerts); flags: kind -> days. */
+export interface LoadAlert { object: string; kind: string; state: "ok" | "warn" | "bad"; label: string; text: string;
+  flags: Partial<Record<"failed" | "missed" | "late" | "shifted" | "volume", number>>; last: string | null }
+
+/** Activity log > Loads to look at (/api/activity?part=loads). */
+export interface LoadsPage { view: string; what: "loads"; available: boolean; reason: string | null; days: number; rows: LoadAlert[] }
 
 /** Home's area cards (server.home_cards): first NAMES names, counts per part. */
 export interface HomeCards {
@@ -1309,6 +1318,7 @@ export interface WhoPage {
   object: {
     id: string | null; preset: "admin" | null; type: string; database: string | null; schema: string | null; name: string;
     sensitive: boolean; tags: string[]; columns: number; masking: string[]; row_policies: string[]; owners: string[]; owner_note: string;
+    load?: PatternPill | null; // its loads or writes against their usual pattern (a.pattern_pill)
   };
   by_role: boolean; // the Columns tab has By role (ObjectPage.sees)
   risks: RiskItem[] | null; // null for the admin preset

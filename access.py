@@ -8401,6 +8401,24 @@ def pattern_pill(obj):
     return dict(state=w["state"], text=f"{w['label']}: {w['text']}", label=w["label"])
 
 
+def load_alerts():
+    """Loads and writes off their usual pattern in the last RECENT days (file_patterns flags), one row per object still
+    in the inventory, its worst pattern: [dict(object, kind, state, label, text, flags {kind: days}, last)], failures
+    first, then missed days, then the most days flagged. Home's "Loads to look at" and the Activity log's tab."""
+    def make():
+        order = ("failed", "missed", "late", "shifted", "volume")
+        out = []
+        for o in {o for o in {*files_index(True), *writes_index()} & set(kinds) if is_data(kinds[o]) or kinds[o] in ("PIPE", "STAGE")}:
+            ps = [p for p in file_patterns(o) if p["flags"]]
+            if not ps:
+                continue
+            w = max(ps, key=lambda p: (p["state"] == "bad", sum(f["n"] for f in p["flags"])))
+            out.append(dict(object=o, kind=kinds[o], state=w["state"], label=w["label"], text=w["text"],
+                            flags={f["kind"]: f["n"] for f in w["flags"]}, last=last_loads().get(o)))
+        return sorted(out, key=lambda r: (min(order.index(k) for k in r["flags"]), -sum(r["flags"].values()), r["object"]))
+    return cached("load_alerts", make)
+
+
 def session_sql(sid, last):
     """The read-only worksheet SQL listing one session's statements (a run's steps are not kept in the snapshot): sid,
     the newest LAST_SESSION_ID of a writer; last, its last run, the day before and after kept in the time filter.

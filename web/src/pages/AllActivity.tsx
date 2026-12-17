@@ -8,6 +8,7 @@ import { useApp } from "../ctx";
 import { Heat, ThroughCard } from "./Activity";
 import { col, Head, Load } from "./common";
 import { HELP } from "./help";
+import { LoadsList } from "./Loads";
 
 const ONE: Record<ActDim, string> = { user: "User", role: "Role", client: "Client", object: "Object" };
 const TAB: Record<ActDim, string> = { user: "Users", role: "Roles", client: "Clients", object: "Objects" };
@@ -26,7 +27,7 @@ export function AllActivityPageView() {
     : k === "user" ? c.nav("access", { user: v, show: "activity" }) : k === "role" && v !== "–" && v !== "(unknown role)" ? c.nav("access", { role: v, show: "activity" }) : undefined;
   const gone = new Set(s.data?.gone ?? []);
   const subs = [{ key: "overview", label: "Overview" }, { key: "who", label: "Who did what" },
-    ...(s.data?.through?.rows.length ? [{ key: "through", label: "Through views" }] : []), { key: "when", label: "When" }];
+    ...(s.data?.through?.rows.length ? [{ key: "through", label: "Through views" }] : []), { key: "when", label: "When" }, { key: "loads", label: "Loads to look at" }];
   const sub = subs.some((t) => t.key === c.params.asub) ? c.params.asub! : "overview"; // the page's parts as tabs (URL asub=)
   const pick = (k: string) => c.set({ asub: k === "overview" ? null : k }, { stay: true });
   const link = (k: ActDim, v: string) => k === "client" || /^Other \(\d+\)$/.test(v) ? v
@@ -72,6 +73,7 @@ export function AllActivityPageView() {
             </Card>}
             {sub === "through" && d.through && <ThroughCard t={d.through} what="all" open={(k, v) => open(k as ActDim, v)} />}
             {sub === "when" && <When d={d} />}
+            {sub === "loads" && <LoadsList />}
             <p className="ae-muted">ACCESS_HISTORY with QUERY_HISTORY and SESSIONS, {d.days} days to {d.last}. No query text.</p>
           </>}
         </div>

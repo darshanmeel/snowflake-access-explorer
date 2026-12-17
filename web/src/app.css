@@ -1356,3 +1356,6 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-points li::marker { color: var(--ae-muted); }
 .ae-points-lede { font-size: 17px; margin: 6px 0 16px; }
 .ae-points-lede b { font-weight: 600; }
+/* a pill in the object header that opens its Files and loads */
+.ae-otag-btn { border: 0; background: none; padding: 0; cursor: pointer; }
+.ae-otag-btn:hover .ae-ptag { text-decoration: underline; }

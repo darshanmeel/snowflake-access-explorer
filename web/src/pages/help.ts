@@ -500,6 +500,14 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["One row per user, with the shortest path to a sensitive object"],
     use: ["Check each reader should be there"],
   },
+  "home.loads": {
+    shows: ["Loads and writes that broke their usual pattern in the last 7 days: failed files, a missed day, late, early or odd volume"],
+    use: ["At 2 am: the first place to see what did not arrive; each name opens its Files and loads"],
+  },
+  "all.loads": {
+    shows: ["Every table, stage and pipe whose loads or writes broke their usual pattern in the last 7 days, failures first"],
+    use: ["Find what did not arrive and since when; the pattern is learnt from the last 4 weeks"],
+  },
   "home.posture": {
     shows: ["Four figures for the whole account: the causes behind the findings, how much sensitive data is masked, warehouse time on tables nobody reads, and inactive people still holding roles"],
     use: ["See how exposed and how wasteful the account is; each figure opens where it is acted on", "Sensitive means the tags SENSITIVE_TAGS names; when masks hang on other tags the masked share shows amber, and other tags give a different result"],

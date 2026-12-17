@@ -1435,6 +1435,19 @@ def test_rule_by_cause():
     assert one["findings_total"] == 3 and {f["num"] for f in one["findings"]} == {"7"}
 
 
+def test_loads():
+    """Loads to look at: the failing pipe and its landing first, the clean orders' missed procedure runs; on Home, in the
+    Activity log (part=loads) and as the object header's pill."""
+    r = js("/api/activity?part=loads", ["rows", "days", "available"])["rows"]
+    names = [x["object"] for x in r]
+    assert r[0]["flags"].get("failed") and names.index("SALES.CLEAN.TBL_ORDER") > names.index("SALES.RAW.TBL_ORDER_RAW")
+    o = next(x for x in r if x["object"] == "SALES.CLEAN.TBL_ORDER")
+    assert o["flags"] == {"missed": 2} and o["state"] == "warn" and all(a.kinds.get(x) != "USER" for x in names)
+    h = js("/api/home")["loads"]
+    assert h["total"] == len(r) and h["failed"] + h["missed"] + h["other"] == h["total"] and h["top"] == r[:5] and h["failed"] >= 1
+    assert js("/api/who?name=SALES.CLEAN.TBL_ORDER")["object"]["load"]["state"] == "warn"
+
+
 def test_waste():
     """Waste and savings: the procedure's weekly copy into DW.ODS.TBL_ODS_01, which nobody reads, and its dropped scratch
     table; a weekly load into DW.STG.TBL_STG_01; access nobody uses from the rule counts."""
