@@ -891,6 +891,8 @@ export interface SensitivePage {
     roles: string[];
     path: Path | null;
     via_admin: boolean;
+    read_last?: string | null; // when they last did read a sensitive object (a.sens_reads), null: never in the windows read
+    read_objects?: number; // how many sensitive objects they did read
     admin_paths: Path[];
   }[]; // one page, as objects
   readers_total: number;

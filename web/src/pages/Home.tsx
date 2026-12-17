@@ -250,7 +250,8 @@ function ActRow({ r, prot }: { r: Act; prot: NonNullable<HomePage["protection"]>
         <b className="ae-act-t">{act.text}</b>
         <span className="ae-act-why">{reason}</span>
         <span className={`ae-act-kind ae-tone-${r.severity === "Critical" ? "bad" : "warn"}`}>{act.kind}</span>
-        <span className="ae-act-n">closes {r.findings.toLocaleString("en-US")} {r.severity.toLowerCase()} {r.findings === 1 ? "finding" : "findings"}</span>
+        <span className="ae-act-n">closes {r.findings.toLocaleString("en-US")} {r.severity.toLowerCase()} {r.findings === 1 ? "finding" : "findings"}
+          {!mask && r.subjects !== r.findings && <> on {r.subjects.toLocaleString("en-US")} {r.names.every((x) => x.kind === "user") ? (r.subjects === 1 ? "person" : "people") : r.subjects === 1 ? "name" : "names"}</>}</span>
         <span className="ae-act-eff" title="Work: by how many people, roles or columns it touches">{effort(mask ? cols : r.subjects, act.kind)}</span>
       </summary>
       <div className="ae-act-more">

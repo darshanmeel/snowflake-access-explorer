@@ -1448,6 +1448,13 @@ def test_loads():
     assert js("/api/who?name=SALES.CLEAN.TBL_ORDER")["object"]["load"]["state"] == "warn"
 
 
+def test_sens_did_read():
+    """Who can read them says who did read: the dormant ANALYST_02 last read sensitive data in July (object use)."""
+    rs = {r["user"]: r for r in js("/api/sensitive?part=readers&limit=0")["readers"]}
+    assert rs["ANALYST_02"]["read_last"].startswith("2026-07") and rs["ANALYST_02"]["read_objects"] == 1
+    assert rs["REPORT_01"]["read_objects"] >= 1 and any(r["read_last"] is None for r in rs.values())
+
+
 def test_waste():
     """Waste and savings: the procedure's weekly copy into DW.ODS.TBL_ODS_01, which nobody reads, and its dropped scratch
     table; a weekly load into DW.STG.TBL_STG_01; access nobody uses from the rule counts."""

@@ -77,13 +77,15 @@ export function SensitivePageView() {
                   col("cl", "See in clear", (r: O) => r.clear ?? "unknown", { wrap: "wrap", render: (r: O) => { const open = r.columns.filter((x) => !x.masked).map((x) => x.column); return <>{open.length > 0 && <Rows items={open} bad />}<span className={open.length ? "ae-bad" : undefined}>{r.clear ?? "unknown"}{typeof r.clear === "number" && open.length > 0 ? (r.clear === 1 ? " person sees them" : " people see them") : ""}</span></>; } }),
                 ]} />
             </Card>}
-            {part === "readers" && <Card help={HELP["sens.readers"]} title="Who can read them" sub="One row per user; the shortest path to a sensitive object" scroll>
+            {part === "readers" && <Card help={HELP["sens.readers"]} title="Who can read them" sub="One row per user: what they can read, what they did read, the shortest path" scroll>
               <PagedTable path="sensitive" at="r_offset" total={d.readers_total} offset={d.readers_offset} pick={(x: SensitivePage) => x.readers}
                 csv="sensitive_readers.csv" rows={d.readers} rowTone={(r: R) => (r.via_admin ? "bad" : r.status !== "active" ? "warn" : null)}
                 columns={[
                   col("u", "User", (r: R) => r.user, { render: (r: R) => <NameLink id={r.user} refs={d.refs} /> }),
                   col("t", "Type", (r: R) => r.type), col("s", "Status", (r: R) => r.status), col("l", "Last login", (r: R) => r.last_login_text),
-                  col("ob", "Objects", (r: R) => r.objects ?? "through an admin role", { num: true }),
+                  col("ob", "Can read", (r: R) => r.objects ?? "through an admin role", { num: true }),
+                  col("dr", "Did read", (r: R) => r.read_last ?? "", { wrap: "nowrap", help: "When they last read a sensitive object, and how many they read (activity and object use)",
+                    render: (r: R) => r.read_last ? <span className={r.status !== "active" ? "ae-bad" : ""}>{r.read_last.slice(0, 10)} · {r.read_objects}</span> : <span className="ae-muted">never</span> }),
                   col("ro", "Via roles", (r: R) => r.roles.join(", "), { wrap: "truncate" }),
                   pathCol<R>(d.refs),
                 ]} />

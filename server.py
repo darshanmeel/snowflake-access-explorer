@@ -4226,13 +4226,16 @@ def sensitive_page(p, view):
     ad = sorted(u for u in adm if not (people and (a.is_disabled(u) or a.is_service(u))))
     us = sorted(who, key=lambda u: (-len(who[u][0]), u)) + ad
 
+    did = a.sens_reads()
+
     def reader(u):
         pr, w = a.profile.get(u) or {}, who.get(u)
         first = None if w else next(r["object"] for r in rank if u in r["admin"])
         return dict(user=u, type=str(pr.get("TYPE") or "PERSON"), status=a.status(u), last_login_text=login(u)[0],
                     objects=len(w[0]) + by_adm[u] if w else by_adm[u], roles=sorted(w[1]) if w else admins[u],
                     path=a.sens_path(u, [o for o in order if o in w[0]]) if w else a.admin_ways_to(first, a.READ_PRIVS)[u][0],
-                    via_admin=not w, admin_paths=[] if w else a.admin_paths(u, True))
+                    via_admin=not w, admin_paths=[] if w else a.admin_paths(u, True),
+                    read_last=(did.get(u) or {}).get("last"), read_objects=(did.get(u) or {}).get("objects", 0))
 
     def parts(r):  # the bar of "Who can read": each reader once
         n = sum(u in idle for u in r["people"])

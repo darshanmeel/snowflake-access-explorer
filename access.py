@@ -8181,6 +8181,22 @@ def last_reads():
     return cached("last_reads", make)
 
 
+def sens_reads():
+    """{user: dict(last "YYYY-MM-DD HH:MM", objects)}: when each user last read a sensitive object, and how many they
+    read (activity reads, reads through a view, object use reads): who did read, next to who can."""
+    def make():
+        sens, out = cached("sens", sensitive), {}
+        rows = [x for x in acts + thru if x["ACTION"] in ("READ", "BASE")]
+        rows += [x for xs in obj_use.values() for x in xs if x["ACTION"] in ("READ", "BASE")]
+        for x in rows:
+            if x["OBJECT_NAME"] in sens and x.get("USER_NAME"):
+                r = out.setdefault(x["USER_NAME"], dict(last="", objects=set()))
+                r["last"] = max(r["last"], str(x.get("LAST_USED") or x.get("DAY") or x.get("WEEK") or "")[:16])
+                r["objects"].add(x["OBJECT_NAME"])
+        return {u: dict(last=r["last"], objects=len(r["objects"])) for u, r in out.items()}
+    return cached("sens_reads", make)
+
+
 def used_objects():
     """Objects whose data someone uses, once per data set: read by anyone (people, procedures, tasks; object use,
     activity, through a view), or upstream of such an object (a view built on it, column lineage or a copy out of it,

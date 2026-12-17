@@ -181,6 +181,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           {only != null && <button type="button" className="ae-link" onClick={() => setOnly(null)}>every ticked column</button>}
         </div>}
         {noSrc.size > 0 && <p className="ae-muted ae-small">"No source seen": no write filled the column from another one in the last {d.days} days. Usually it is computed in the load (a generated key, a constant, a CASE), or it is a view's column, whose base column ACCESS_HISTORY does not record; a view's base tables are drawn at table level, without numbers.</p>}
+        <Fold label={`Filters and display${filtered ? " · filtered" : ""}`} on={filtered || types.length > 0}>
         <div className="ae-colfind">
           {d.picks.length > 0 && d.whole && <label className="ae-field"><span>Tables</span><select className="ae-input" value={onlyCols ? "cols" : ""} onChange={(e) => setOnlyCols(e.target.value === "cols")}>
             <option value="">every table in their lineage</option><option value="cols">only where the ticked columns go</option></select></label>}
@@ -206,6 +207,7 @@ function Body({ d, tables, page }: { d: ColLineagePage; tables: boolean; page: P
           {typeN.map(([k, n]) => <label key={k}><input type="checkbox" checked={types.includes(k)} onChange={() => setTypes(types.includes(k) ? types.filter((x) => x !== k) : [...types, k])} />{k} <span className="ae-muted">{n}</span></label>)}
           {types.length > 0 && <button type="button" className="ae-link" onClick={() => setTypes([])}>untick all</button>}
         </fieldset>}
+        </Fold>
         {d.act && <p className="ae-muted ae-small">Faded: {d.act === "active" ? "not read" : "read"} in the last 6 months. They stay so the chains stay whole; the objects table below lists only the matches.</p>}
         <Graph graph={paint(g, lines)} theme={c.theme} legend={false} fade={path} onNodeClick={(n) => n.action?.kind === "page" && (n.kind === "fold" ? c.set({ between: "1" }) : open(n.action.params as Record<string, string>))} />
         <LevelNote value={lv} most={most} onAll={() => setLevels(null)} />

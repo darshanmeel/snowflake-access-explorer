@@ -350,7 +350,7 @@ function lead(d: ActivityPage, objs: number, total: number, days: number, from: 
   const n = d.name;
   const top = (k: ActivityKey) => { const b = d.by![k][0]; return b && total ? { key: b.key, pc: Math.round((100 * sum(b)) / total) } : null; };
   const u = top("user"), ob = top("object");
-  if (d.what === "object" && u) return <>{d.readers && <>{readersHead(d.readers, from)} · </>}{u.key} makes {u.pc}% of the queries on {own(d.name)}</>;
+  if (d.what === "object" && u) return <>{d.readers && <>{readersHead(d.readers, from)} · </>}{d.readers ? "most" : "Most"} queries by {u.key} ({u.pc}%)</>;
   if (d.what === "app") { const ppl = d.by!.user.filter((b) => !d.app?.runtime[b.key]).length;
     return <>The app {n} ran {fmt(total)} queries on {plural(objs, "object")}{ppl ? ` for ${ppl === 1 ? "1 person" : `${ppl} people`}` : ""} in {days} days, with its owner's rights.</>; }
   if (d.what === "scope") return <>{plural(objs, "object")} in {d.kind?.toLowerCase()} {n} {objs === 1 ? "was" : "were"} read or changed {fmt(total)} times in {days} days.</>;

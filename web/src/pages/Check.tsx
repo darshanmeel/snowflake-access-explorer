@@ -33,6 +33,7 @@ export function CheckPageView() {
         <Pick label="Object" value={c.params.obj ?? s.data?.object ?? ""} width={340} what="objects" onPick={(v) => c.set({ obj: v })} />
         <span className="ae-ask-w">?</span>
       </div>
+      {name && !c.params.obj && !c.params.on && s.data && <p className="ae-hint-pick">No object picked yet: showing <b className="ae-mono">{s.data.object}</b>, one they can read. Pick the object you mean above.</p>}
       {name ? <Load s={s}>{(d) => <Body key={`${d.subject.kind}:${d.user}:${d.object}:${d.priv}`} d={d} />}</Load> : <PickFirst />}
     </>
   );

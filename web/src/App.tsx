@@ -97,7 +97,10 @@ export function redirect(page: string | null, params: Params): { page: Page; par
     const { user, ...rest } = params;
     return { page, params: { ...rest, name: user } };
   }
-  if (!page || !PAGES.includes(page as Page)) return { page: "home", params };
+  if (page === "findings") return { page: "rules", params }; // the menu's word for it
+  if (page === "can") return redirect("check", params);
+  if (!page) return { page: "home", params };
+  if (!PAGES.includes(page as Page)) return { page: "home", params: { ...params, lost: page } }; // said on Home, never a silent fallback
   if ((page === "access" || page === "see" || page === "usage") && params.name) {
     const { name, ...rest } = params;
     return { page, params: { ...rest, user: name } };
@@ -233,7 +236,7 @@ function Side({ meta, page, params, nav, onShut, foot, asked, onSlot }: { meta: 
                   {on && wide && (fam.length ? ( // the entry's pages nest in the menu (the audit app's look); the open one holds its tabs
                     <div className="side-subs side-fam">
                       {fam.map((p) => <Fragment key={p}><button type="button" className={p === page ? "on" : ""} aria-current={p === page ? "page" : undefined}
-                        onClick={() => { if (p !== page) nav(p); }}><span>{LABEL[p]}</span></button>
+                        onClick={() => { if (p !== page) nav(p); }}><span>{LABEL[p] === e.label ? "Overview" : LABEL[p]}</span></button>
                         {p === page && <div className="side-slot" ref={onSlot} />}</Fragment>)}
                     </div>) : <div className="side-slot" ref={onSlot} />)}</Fragment>;
               })}
@@ -513,6 +516,7 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
           )}
           <LoadLog active={!!busy || m.loading || loadingShared || !!bg} open={logOpen} onClose={() => setLogOpen(false)} poll={poll} />
           {m.error && <ErrorBox e={m.error} />}
+          {loc.params.lost && <Banner tone="warn" title={`No page called "${loc.params.lost}"`} lines={["Home is shown instead; the menu on the left lists every page."]} />}
           {!meta && !m.error && <Waiting />}
           {needMine && (
             <Card title="My access">
