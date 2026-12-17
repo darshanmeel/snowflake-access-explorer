@@ -8424,13 +8424,18 @@ def load_alerts():
     def make():
         order = ("failed", "missed", "late", "shifted", "volume")
         out = []
-        for o in {o for o in {*files_index(True), *writes_index()} & set(kinds) if is_data(kinds[o]) or kinds[o] in ("PIPE", "STAGE")}:
+        fx, wx = files_index(True), writes_index()
+        for o in {o for o in {*fx, *wx} & set(kinds) if is_data(kinds[o]) or kinds[o] in ("PIPE", "STAGE")}:
+            if len({str(x["DAY"])[:10] for x in (*fx.get(o, ()), *wx.get(o, ()))}) < 3:  # learn needs 3 days: skip the walk
+                continue
             ps = [p for p in file_patterns(o) if p["flags"]]
             if not ps:
                 continue
             w = max(ps, key=lambda p: (p["state"] == "bad", sum(f["n"] for f in p["flags"])))
             out.append(dict(object=o, kind=kinds[o], state=w["state"], label=w["label"], text=w["text"],
-                            flags={f["kind"]: f["n"] for f in w["flags"]}, last=last_loads().get(o)))
+                            flags={f["kind"]: f["n"] for f in w["flags"]},  # its own rows: last_loads builds every object's
+                            last=max((str(x.get("LAST_AT") or x.get("LAST_USED") or x["DAY"])[:16] for x in (*fx.get(o, ()), *wx.get(o, ()))
+                                      if x.get("ACTION") not in FILE_BAD), default=None)))
         return sorted(out, key=lambda r: (min(order.index(k) for k in r["flags"]), -sum(r["flags"].values()), r["object"]))
     return cached("load_alerts", make)
 

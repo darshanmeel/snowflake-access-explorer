@@ -265,7 +265,7 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
   return (
     <>
       <div className="ae-fig4">
-        <Tile label="read it" value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no reads in the period"} />
+        <Tile label="read it" value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no one read it in the period; copies out of it are under Lineage"} />
         <Tile label="writes" value={fmt(n("WRITE"))} cap={cb.length ? `by ${cb.slice(0, 2).map(who).join(" and ")}${cb.length > 2 ? ` and ${cb.length - 2} more` : ""}` : `${fmt(n("DDL"))} definition changes`} />
         <Tile label={`outside business hours (${tzl(work)})`} value={fmt(off)} tone={off ? "warn" : null} cap={`${total ? Math.round((100 * off) / total) : 0}% of ${fmt(total)} queries · people by hand, not scheduled runs`} />
         <Tile label={f.length === 1 ? "check to look at" : "checks to look at"} value={fmt(f.length)} tone={f.length ? "bad" : null} cap={f.length ? <button type="button" className="ae-link" onClick={() => go("checks")}>{f[0].title}</button> : "none on this object"} />

@@ -1362,3 +1362,6 @@ summary:focus:not(:focus-visible) { outline: none; }
 /* Check access with no object picked: says which one it shows */
 .ae-hint-pick { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--ae-warn_ink); background: var(--ae-sunk); }
 .ae-linelist .ae-ptag { justify-self: start; width: max-content; max-width: 100%; }
+/* What to do first: the kind of fix is a label (coloured word), not a button-looking pill */
+.ae-act-row > summary .ae-act-kind, .ae-act-kind { background: none !important; border: 0; padding: 0; text-align: left; justify-self: start;
+  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }

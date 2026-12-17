@@ -17,7 +17,7 @@ export function col<R>(key: string, label: string, get: Column<R>["get"], more: 
 export function PickFirst({ what = "a person or role" }: { what?: string }) {
   return (
     <EmptyState title={`The data is ready: pick ${what}`}>
-      Search in the box above to see their access, or open any page on the left. The search at the top finds people, roles and objects.
+      Search in the box above to see {what.includes("table") ? "where its data comes from and goes" : "their access"}, or open any page on the left. The search at the top finds people, roles and objects.
     </EmptyState>
   );
 }

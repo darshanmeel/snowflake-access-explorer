@@ -1,5 +1,5 @@
 // Small building blocks: Card, Tabs, Chips, Banner, KpiRow. Colours only through --ae-* variables (themeVars).
-import { createContext, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { copyText } from "./kit";
 import { themeVars } from "./theme";
@@ -32,6 +32,23 @@ function SqlInline({ sql }: { sql: string }) {
 /** A card's tip: what it shows and what to do with it, a few short bullets each. */
 export type CardHelp = { shows: string[]; use: string[] };
 
+/** The (i) popover: one short list, what it shows then what to do with it (→); Esc or a click outside closes it. */
+function Tip({ help, onClose }: { help: CardHelp; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const out = (e: globalThis.MouseEvent) => { if (!box.current?.parentElement?.contains(e.target as Node)) onClose(); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [onClose]);
+  return (
+    <div ref={box} className="ae-card-tip" role="dialog" aria-label="About this card">
+      <ul>{help.shows.map((x) => <li key={x}>{x}</li>)}{help.use.map((x) => <li key={x} className="ae-tip-use">{x}</li>)}</ul>
+    </div>
+  );
+}
+
 export function Card({ title, sub, right, children, scroll = false, sql, help }: {
   title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; scroll?: boolean; sql?: string; help?: CardHelp;
 }) {
@@ -44,13 +61,11 @@ export function Card({ title, sub, right, children, scroll = false, sql, help }:
         <header className="ae-card-head">
           <div>
             {title && !help && <h3>{title}</h3>}
-            {title && help && <div className="ae-card-titlerow"><h3>{title}</h3><button type="button" className={`ae-card-info${tip ? " on" : ""}`} aria-expanded={tip}
-              aria-label="What this shows and what to use it for" title="What this shows and what to use it for" onClick={() => setTip(!tip)}>i</button></div>}
+            {title && help && <div className="ae-card-titlerow"><h3>{title}</h3><span className="ae-tipwrap">
+              <button type="button" className={`ae-card-info${tip ? " on" : ""}`} aria-expanded={tip}
+                aria-label="What this shows and what to use it for" title="What this shows and what to use it for" onClick={() => setTip(!tip)}>i</button>
+              {tip && <Tip help={help} onClose={() => setTip(false)} />}</span></div>}
             {sub && <p className="ae-muted">{sub}</p>}
-            {help && tip && <div className="ae-card-tip">
-              <div><b>Shows</b><ul>{help.shows.map((x) => <li key={x}>{x}</li>)}</ul></div>
-              <div><b>Use it to</b><ul>{help.use.map((x) => <li key={x}>{x}</li>)}</ul></div>
-            </div>}
           </div>
           {right && <div className="ae-card-right">{right}</div>}
         </header>
