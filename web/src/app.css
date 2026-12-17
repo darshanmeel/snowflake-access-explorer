@@ -1372,3 +1372,5 @@ summary:focus:not(:focus-visible) { outline: none; }
 /* the day bars' dates: a label every few days, under its bar */
 .ae-dayaxis { display: flex; gap: 1px; font-size: 11px; color: var(--ae-muted); }
 .ae-dayaxis span { flex: 1; min-width: 1px; overflow: visible; white-space: nowrap; }
+/* a quiet page head's buttons sit in their own row: absolute they covered the cards' own buttons */
+.ae-pagehead-quiet { position: static; gap: 8px; margin: 0 0 8px; }

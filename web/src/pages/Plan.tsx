@@ -1,4 +1,4 @@
-// Screen 11, What if (full page) on the change plan shared with Risks & fixes: one-line add form, plan chips, sentence and
+// Screen 11, What if (full page) on the change plan shared with Findings: one-line add form, plan chips, sentence and
 // impact tiles, Group by People / Objects / Roles / Findings, the text to apply. access.what_if simulates; nothing runs.
 import { useMemo, useState, type ReactNode } from "react";
 import { download, useApi } from "../api/client";
@@ -163,22 +163,24 @@ export function Gone({ d, onRemove }: { d: Pick<WhatIfPage, "gone">; onRemove?: 
 /** result: what a plan does (the page's own). */
 export function PlanTab({ fromUrl, result }: { fromUrl: WhatIfChange[]; result: (d: WhatIfPage, list: WhatIfChange[]) => ReactNode }) {
   const c = useApp();
-  const list = useSaved(plan);
+  const saved = useSaved(plan);
+  const linked = !saved.length && fromUrl.length > 0; // a plan opened from a link: its changes show until saved
+  const list = linked ? fromUrl : saved;
   const s = useApi<WhatIfPage>(list.length ? "whatif" : null, { view: c.view, changes: JSON.stringify(list) });
-  const extra = fromUrl.filter((x) => !list.some((y) => changeText(y) === changeText(x)));
+  const extra = fromUrl.filter((x) => !saved.some((y) => changeText(y) === changeText(x)));
   return (
     <>
       <Fold label="Add a change to the plan" on={!list.length}><AddForm /></Fold>
       <div className="ae-plan-chips">
-        <span className="ae-muted">In this plan:</span>
+        <span className="ae-muted">{linked ? "From the link, not saved yet:" : "In this plan:"}</span>
         {list.map((x) => <span key={changeText(x)} className="ae-chip ae-chip-plain">{changeText(x)}
           <button type="button" className="ae-link" aria-label="Remove" onClick={() => plan.set(list.filter((y) => y !== x))}>×</button></span>)}
         {!list.length && <span className="ae-muted">nothing yet</span>}
-        {extra.length > 0 && <button type="button" className="ae-btn" onClick={() => plan.set(addTo(list, extra))}>Add the {plural(extra.length, "change")} from the Changes tab</button>}
+        {extra.length > 0 && <button type="button" className="ae-btn" onClick={() => plan.set(addTo(saved, extra))}>{linked ? "Save them as the plan" : `Add the ${plural(extra.length, "change")} from the link`}</button>}
         {list.length > 0 && <button type="button" className="ae-link" onClick={() => plan.set([])}>Clear</button>}
       </div>
       {list.length > 0 ? <Load s={s}>{(d) => <><Gone d={d} onRemove={() => { const out = new Set(d.gone!.map((g) => changeText(g.change))); plan.set(list.filter((x) => !out.has(changeText(x)))); }} />{(d.changes.length > 0 || !d.gone?.length) && result(d, list)}</>}</Load>
-        : <EmptyState title="Add a change to see its impact" art="plan">Pick a change above, or add fixes from findings on Risks.</EmptyState>}
+        : <EmptyState title="Add a change to see its impact" art="plan">Pick a change above, or add fixes from Findings.</EmptyState>}
     </>
   );
 }

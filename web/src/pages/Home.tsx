@@ -59,7 +59,7 @@ const SHORT: [Page, string, ((w: Who) => Short | null)?][] = [
   ["check", "Can they read …?", (w) => (w.kind === "object" ? null : { page: "check", label: `Can ${w.name} read …?`, params: { [w.kind === "user" ? "name" : "role"]: w.kind === "user" ? w.name : w.id } })],
   ["graph", "Access graph", (w) => ({ page: "graph", label: `Graph of ${w.name}`, params: { [w.kind === "user" ? "user" : w.kind === "object" ? "table" : "role"]: w.kind === "user" ? w.name : w.id } })],
   ["compare", "Compare two people", (w) => (w.kind === "object" ? null : { page: "compare", label: `Compare ${w.name} with …`, params: { a: w.id } })],
-  ["request", "Request access"], ["rules", "Risks"], ["whatif", "What if a role goes?"], ["sensitive", "Sensitive data"],
+  ["request", "Request access"], ["rules", "Findings"], ["whatif", "What if a role goes?"], ["sensitive", "Sensitive data"],
   ["flow", "Sensitive data flow"], ["usage", "Grants to trim"], ["objuse", "Used or not"], ["changes", "What changed"]];
 
 /** The shortcuts to the pages in the nav (My access has no flow or changes), filled in with who (the first search hit

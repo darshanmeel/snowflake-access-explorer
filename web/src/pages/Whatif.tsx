@@ -203,7 +203,7 @@ export function WhatIfPageView() {
       <Head title="Change plan" quiet sub="Take grants away in a simulation and see who loses what. Nothing changes in Snowflake."
         right={<>
           {csvOn && list.length > 0 && <button className="ae-btn" onClick={() => download("whatif.csv", apiParams(c), "what_if.csv")}>Download CSV</button>}
-          <button className="ae-btn" onClick={() => c.nav("rules", { show: "fixes" })}>← Risks</button></>} />
+          <button className="ae-btn" onClick={() => c.nav("rules", { show: "fixes" })}>← Findings</button></>} />
       <Tabs nav active={show} onChange={(k) => c.set({ show: k, by: null, part: null })} tabs={[
         { key: "plan", label: "What happens", count: saved.length || null },
         { key: "changes", label: "Add a change", count: list.length || null },

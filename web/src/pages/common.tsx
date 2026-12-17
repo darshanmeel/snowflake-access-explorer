@@ -275,7 +275,7 @@ export function Findings({ list, total = list.length, sev, grantee, of, refs }: 
   const o = useOpen(refs);
   if (!list.length) return null;
   const more = total > list.length && (
-    <p className="ae-muted">The worst {list.length} of {total} findings.{grantee && <> <button type="button" className="ae-link" onClick={() => c.nav("rules", { grantee, ...(of && { of }), sev: "all" })}>All {total} on Risks &amp; fixes</button></>}</p>);
+    <p className="ae-muted">The worst {list.length} of {total} findings.{grantee && <> <button type="button" className="ae-link" onClick={() => c.nav("rules", { grantee, ...(of && { of }), sev: "all" })}>All {total} on Findings</button></>}</p>);
   return (
     <section className="ae-card ae-card-tight">
       <FindingList list={list} compact kinds={refs.kinds} onOpen={o.open} onRule={(num) => c.nav("rules", { rule: num })} sev={sev} more={more}
