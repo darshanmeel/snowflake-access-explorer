@@ -151,6 +151,8 @@ function Body({ d }: { d: AccessPage }) {
   );
   const figs = (
       <Figs items={[
+        user && adm.length ? { key: "read", n: "All", bad: true, text: `through ${adm.join(", ")}`, // an admin role reaches everything below it: 0 would read as safe
+          note: `${tb.read.toLocaleString("en-US")} tables and views without the admin ${adm.length === 1 ? "role" : "roles"}`, go: () => c.nav("rules", { part: "admins" }) } :
         user ? { key: "read", n: tb.read.toLocaleString("en-US"), text: `tables and views they can read${all > tb.read ? `, and ${all - tb.read} other ${all - tb.read === 1 ? "object" : "objects"}` : ""}`, note: nm.schemas.join(", ") || undefined }
           : { key: "held", n: (w.held_by?.users ?? 0).toLocaleString("en-US"), text: w.held_by?.users === 1 ? "person holds it" : "people hold it", note: w.held_by?.roles ? `and ${plural(w.held_by.roles, "role")}` : undefined, go: () => c.set({ show: "held" }) },
         user ? { key: "sens", n: tagsOff ? "not read" : tb.clear.toLocaleString("en-US"), text: "with sensitive columns seen in clear", bad: !tagsOff && tb.clear > 0, note: tagsOff ? `${tagsOff.title}: sensitivity unknown` : nm.clear.join(", ") || undefined }

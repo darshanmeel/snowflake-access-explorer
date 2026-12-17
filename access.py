@@ -4789,12 +4789,13 @@ def sensitive_rank():
 
 PII_TAGS = re.compile(os.environ.get("PII_TAGS", "IDENTIFIER|PII|PERSONAL"), re.I)  # catalog filter "PII / identifiers"
 CONF_TAGS = re.compile(os.environ.get("CONFIDENTIAL_TAGS", "CONFIDENTIAL|SECRET|RESTRICTED"), re.I)
-PROTECTION = ("not", "partly", "protected", "whole")  # most exposed first
+PROTECTION = ("not", "whole", "partly", "protected")  # most exposed first: a whole object nothing protects next to "not"
 
 
-def protection(cols, k):
-    """not (no sensitive column masked) | partly | protected | whole (tagged as a whole object, no columns)."""
-    return "whole" if not cols else "not" if not k else "partly" if k < len(cols) else "protected"
+def protection(cols, k, rows=()):
+    """not (no sensitive column masked) | partly | protected | whole (tagged as a whole object, no columns, and no row
+    policy: nothing protects it; with a row policy it is protected)."""
+    return ("protected" if rows else "whole") if not cols else "not" if not k else "partly" if k < len(cols) else "protected"
 
 
 def catalog():
@@ -4808,7 +4809,7 @@ def catalog():
             ps = policies_of(r["object"])["columns"]
             cols = [dict(column=c, masked=c in ps, policies=[p["name"] for p in ps.get(c, [])]) for c in r["cols"]]
             labs = list(dict.fromkeys(tag_label(t, v) for _, t, v, _ in r["tags"]))
-            out.append(r | dict(status=protection(r["cols"], r["masked"][0]), columns=cols,
+            out.append(r | dict(status=protection(r["cols"], r["masked"][0], r["row_policies"]), columns=cols,
                                 unmasked=sum(not c["masked"] for c in cols), labels=labs, readers=len(r["users"]),
                                 clear=clear_readers(r["users"], r["cols"], ps),
                                 groups=[g for g, rx in (("pii", PII_TAGS), ("confidential", CONF_TAGS))

@@ -29,6 +29,14 @@ const off = (x: WhoPerson) => x.status !== "active";
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const ago = (x: WhoPerson) => x.login.split(" · ").pop();
 
+/** Distinct objects in a lineage tree (an object reached by two routes counts once, as on Table lineage), plus the folded ones. */
+const lineageCount = (n: LineageNode): number => {
+  const seen = new Set<string>();
+  const walk = (x: LineageNode): number => x.children.reduce((t, y) => { seen.add(y.name); return t + walk(y); }, x.more);
+  const more = walk(n);
+  return seen.size + more;
+};
+
 export function ObjectPageView() {
   const c = useApp();
   const admin = c.params.preset === "admin";
@@ -223,7 +231,7 @@ function ExposedNote({ ln }: { ln: Lineage }) {
  * the full graph with every filter is on the Table lineage page, one place for it. */
 function LineageOverview({ ln, links, deep }: { ln: Lineage; links: FileLink[]; deep?: { at: string | null; ask: boolean } }) {
   const c = useApp();
-  const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
+  const count = lineageCount;
   const up = count(ln.up), down = count(ln.down);
   const full = () => c.nav("tablelineage", { names: ln.up.name });
   if (!up && !down) return <><BeforeDrop sql={ln.check_sql} /><EmptyState title="No lineage in this data">{ln.ok
@@ -341,7 +349,7 @@ function LineageTab({ ln, links, deep }: { ln: Lineage; links: FileLink[]; deep?
   const nodeOf = useMemo(() => new Map((ln.graph?.nodes ?? []).map((n): [string, GraphNode] => [n.id, n])), [ln.graph]);
   const runsOf = useMemo(() => new Map((ln.graph?.edges ?? []).filter((e) => e.runs?.length).map((e): [string, string[]] => [`${e.source}>${e.target}`, e.runs!])), [ln.graph]);
   const folded = useMemo(() => (shownGraph ? foldLanes(shownGraph) : null), [shownGraph]);
-  const count = (n: LineageNode): number => n.children.reduce((t, x) => t + 1 + count(x), n.more);
+  const count = lineageCount;
   const up = count(ln.up), down = count(ln.down);
   if (!up && !down) return <><BeforeDrop sql={ln.check_sql} /><EmptyState title="No lineage in this data">{ln.ok
     ? `Nothing is defined on it or built from it, and nothing was copied into or out of it in the last ${ln.days} days. Snowflake's own lineage may know more: see </> under Columns.`

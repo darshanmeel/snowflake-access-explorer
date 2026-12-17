@@ -109,11 +109,16 @@ function PlanText({ d }: { d: ComparePage }) {
   );
 }
 
-function SideCell({ x, who }: { x: CompareSide | null; who: "a" | "b" }) {
+/** One side of a row: its level, or its privileges when the object has no level (task, procedure, warehouse); B also
+ * says what differs from A (+ it has, − it lacks), so a "Different" row shows its difference. */
+function SideCell({ x, who, other }: { x: CompareSide | null; who: "a" | "b"; other?: CompareSide | null }) {
   if (!x) return <span className="ae-cmp-cell ae-muted">No access</span>;
+  const more = other ? x.privileges.filter((p) => !other.privileges.includes(p)) : [];
+  const less = other ? other.privileges.filter((p) => !x.privileges.includes(p)) : [];
   return (
     <span className={`ae-cmp-cell ae-cmp-cell-${who}`} title={x.privileges.join(", ")}>
-      <AccessPill level={x.level} />
+      <AccessPill level={x.level} privileges={x.level ? undefined : x.privileges} />
+      {(more.length > 0 || less.length > 0) && <span className="ae-small">{more.map((p) => <span key={p} className="ae-cmp-plus"> +{p}</span>)}{less.map((p) => <span key={p} className="ae-cmp-minus"> −{p}</span>)}</span>}
       {x.sees && <span className="ae-cmp-sees">{x.sees}</span>}
     </span>
   );
@@ -144,7 +149,7 @@ function Diffs({ d }: { d: ComparePage }) {
                   <span className="ae-muted ae-osub">{r.type.toLowerCase()}{r.schema ? ` · ${r.database}.${r.schema}` : r.database && r.database !== r.object ? ` · ${r.database}` : ""}</span></span>
                 <span><span className={`ae-cmp-pill ae-cmp-${r.diff}`}>{PILL[r.diff]}</span></span>
                 <SideCell x={r.a} who="a" />
-                <SideCell x={r.b} who="b" />
+                <SideCell x={r.b} who="b" other={r.a} />
               </div>
             ))}
           </div>

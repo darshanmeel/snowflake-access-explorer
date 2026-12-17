@@ -376,7 +376,7 @@ function Layers({ d }: { d: CheckPage }) {
       {d.layers && <Card help={HELP["check.layers"]} title="Three layers, checked in order" sub="The grant lets the query run; a row access policy decides the rows; masking policies decide the columns.">
         <div className="ae-layers">
           {(d.layers ?? []).map((l, i) => (
-            <div key={l.step} className={`ae-layer ${l.ok ? "ok" : l.result === "Not reached" ? "skip" : "bad"}`}>
+            <div key={l.step} className={`ae-layer ${l.ok ? "ok" : l.result === "Not reached" ? "skip" : l.result === "No rows" ? "bad" : "warn"}`}>
               <div className="ae-muted">{i + 1} · {l.step}</div>
               <b>{l.result}</b>
               <div className="ae-layer-why">{l.reason}</div>

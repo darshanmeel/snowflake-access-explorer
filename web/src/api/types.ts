@@ -828,6 +828,7 @@ export interface CheckPage {
 
 export interface RequestPage {
   view: View;
+  rows_blocked?: { policy: string | null; reason: string } | null; // the grant held, but its row policy returns no rows
   user: string; // the subject's name: a user, or a role (subject.user false)
   subject: Subject;
   object: string | null; // null: no obj= asked, the rest is not sent

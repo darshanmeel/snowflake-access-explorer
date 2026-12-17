@@ -1376,3 +1376,7 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-pagehead-quiet { position: static; gap: 8px; margin: 0 0 8px; }
 /* an empty picker's suggestions: where to start */
 .ae-starters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.ae-cmp-plus { color: var(--ae-ok_ink); }
+.ae-cmp-minus { color: var(--ae-bad_ink); }
+/* a masked column or filtered rows: a policy doing its job, amber; red only when no rows return */
+.ae-layer.warn { border-color: var(--ae-warn_bd); background: var(--ae-warn_bg); }

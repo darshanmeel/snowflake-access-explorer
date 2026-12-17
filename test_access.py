@@ -2658,10 +2658,11 @@ def test_plan():  # screens 5 and 11: every finding's fix as What if changes sim
 
 def test_review_catalog_flow():  # screens 6, 8, 16: review grid, sensitive catalog, sensitive data flow
     cat = {r["object"]: r for r in a.catalog()}
-    assert [r["status"] for r in a.catalog()] == ["not", "partly", "protected", "whole", "whole"]
+    # a whole object is protected only by a row policy (TBL_REVENUE's RAP_REGION); without one nothing protects it
+    assert [r["status"] for r in a.catalog()] == ["not", "whole", "partly", "protected", "protected"]
     c = cat["SALES.CORE.TBL_CUSTOMER"]
     assert c["unmasked"] == 2 and c["groups"] == ["pii"] and [x["column"] for x in c["columns"] if x["masked"]] == ["EMAIL"]
-    assert cat["FINANCE.REPORT.TBL_REVENUE"]["groups"] == ["confidential"] and a.protection([], 0) == "whole"
+    assert cat["FINANCE.REPORT.TBL_REVENUE"]["groups"] == ["confidential"] and a.protection([], 0) == "whole" and a.protection([], 0, ["P"]) == "protected"
     g = a.review_grid()
     assert {x["id"] for x in g["columns"]} == set(a.sensitive()) and g["total"] == 5
     rows = {r["user"]: r for r in g["rows"]}

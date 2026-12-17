@@ -3609,8 +3609,11 @@ def request_page(p, view):
                   change=a.with_sql(dict(op="grant", role=x["role"], to=u, toUser=user)))
     if asked:
         asked["change"] = a.with_sql(dict(op="grant", role=r, to=asked["to"] or u, toUser=not asked["to"]))
+    # the grant held, yet a row policy may return no rows: as Can they? says Partly, never "already has it"
+    rows = a.data_view(u, o, user)["rows"] if held and nd == "read" and a.is_data(k) else None
+    blocked = dict(policy=rows["policy"], reason=rows["reason"]) if rows and rows["state"] == "none" else None
     return dict(view=view, user=u, subject=who, object=o, type=k, database=a.split_name(o, k)[0], need=nd,
-                privileges=pvs, level=now, has=held, via_admin=adm if now == "admin" else [], asked=asked, suggestions=sug, approver=a.approver(o), owners=a.object_stats(o, k)["owners"])
+                privileges=pvs, level=now, has=held, rows_blocked=blocked, via_admin=adm if now == "admin" else [], asked=asked, suggestions=sug, approver=a.approver(o), owners=a.object_stats(o, k)["owners"])
 
 
 # ---------- access graph (screen 4) ----------

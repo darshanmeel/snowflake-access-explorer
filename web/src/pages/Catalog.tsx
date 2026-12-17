@@ -7,11 +7,11 @@ import { useApp } from "../ctx";
 import { catalogCsv, catalogOf, catalogSentence, protectionText, type CatFilter } from "./signoff";
 
 const STATUS: Record<CatalogRow["status"], [string, string]> = {
-  not: ["Not protected", "ae-pst-bad"], partly: ["Partly", "ae-pst-warn"], protected: ["Protected", "ae-pst-ok"], whole: ["Whole object", "ae-pst-plain"],
+  not: ["Not protected", "ae-pst-bad"], partly: ["Partly", "ae-pst-warn"], protected: ["Protected", "ae-pst-ok"], whole: ["Whole object, no row policy", "ae-pst-bad"],
 };
 
 const SIZE = 50; // rows drawn per page: a big account tags hundreds of objects
-const BAR: Record<CatalogRow["status"], string> = { not: "high", partly: "medium", protected: "keep", whole: "people" };
+const BAR: Record<CatalogRow["status"], string> = { not: "high", partly: "medium", protected: "keep", whole: "high" };
 const SORTS: Record<string, (a: CatalogRow, b: CatalogRow) => number> = {
   exposed: () => 0, readers: (a, b) => b.readers + b.admin - a.readers - a.admin, name: (a, b) => a.object.localeCompare(b.object),
 };
@@ -68,7 +68,7 @@ export function Catalog({ rows }: { rows: CatalogRow[] }) {
       <div className="ae-bar-legend">
         <span><span className="ae-colchip ae-colchip-bad">COL</span>column with no masking</span>
         <span><span className="ae-colchip ae-colchip-ok">COL</span>masked</span>
-        <span><span className="ae-dot2 ae-bar-high" />users: no column masked</span><span><span className="ae-dot2 ae-bar-medium" />partly masked</span><span><span className="ae-dot2 ae-bar-people" />all masked or whole object</span><span><span className="ae-dot2 ae-bar-admin" />through an admin role</span>
+        <span><span className="ae-dot2 ae-bar-high" />users: no column masked</span><span><span className="ae-dot2 ae-bar-medium" />partly masked</span><span><span className="ae-dot2 ae-bar-people" />all masked, or a row policy on the whole object</span><span><span className="ae-dot2 ae-bar-admin" />through an admin role</span>
       </div>
     </>
   );

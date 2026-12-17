@@ -205,7 +205,8 @@ function Group({ g, q, open }: { g: FindingGroup; q: Record<string, string | und
       <button className="ae-fg-head ae-fg-line" onClick={() => setOn(!on)} aria-expanded={on}>
         <span className={`ae-sevpill ae-sev-${g.severity}`}>{g.severity}</span>
         <span className="ae-fg-title">{g.title} <span className="ae-muted ae-fg-no">rule {g.key}</span></span>
-        <b className="ae-fg-n">{(g.sevs?.[g.severity] ?? g.findings).toLocaleString("en-US")}</b>
+        <b className="ae-fg-n" title={g.sevs ? SEVERITIES.filter((v) => g.sevs![v]).map((v) => `${g.sevs![v]} ${v.toLowerCase()}`).join(", ") : undefined}>{g.findings.toLocaleString("en-US")}
+          {g.sevs && Object.keys(g.sevs).filter((v) => g.sevs![v as keyof typeof g.sevs]).length > 1 && <small className="ae-muted"> ({SEVERITIES.filter((v) => g.sevs![v]).map((v) => `${g.sevs![v]} ${v.toLowerCase()}`).join(", ")})</small>}</b>
         <span className="ae-muted ae-fg-names">{(g.names ?? []).map((x) => x.replace(/ \(user\)$/, "")).join(", ")}{(g.subjects ?? 0) > (g.names?.length ?? 0) ? ` +${(g.subjects! - g.names!.length).toLocaleString("en-US")}` : ""}</span>
       </button>
       {on && (

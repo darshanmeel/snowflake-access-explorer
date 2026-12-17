@@ -57,7 +57,8 @@ function Body({ d }: { d: RequestPage & { object: string } }) {
   const now = d.level ? (LEVEL_WORD[d.level] ?? d.level).toLowerCase() : null;
   return (
     <>
-    <p className="ae-answer">{d.has ? `${d.user} already has it` : choices.length ? <><span className="ae-mono">{d.suggestions[0]?.role ?? choices[0].role}</span> is the smallest existing role that lets {d.user} {d.need === "change" ? "change" : "read"} it{(d.suggestions[0]?.here.length ?? 0) > 0 && <b className="ae-bad">, and it also gives {d.suggestions[0].here.join(", ")}</b>}</> : viaNew ? <><span className="ae-mono">{viaNew}</span> fits, but a database role can't be granted to a person: the text below wraps it in a new account role</> : "No existing role fits"}</p>
+    <p className="ae-answer">{d.has && d.rows_blocked ? <>{d.user} has the grant, <b className="ae-bad">but row policy {d.rows_blocked.policy?.split(".").pop()} returns no rows</b>: ask the policy's owner, not for a role</>
+      : d.has ? `${d.user} already has it` : choices.length ? <><span className="ae-mono">{d.suggestions[0]?.role ?? choices[0].role}</span> is the smallest existing role that lets {d.user} {d.need === "change" ? "change" : "read"} it{(d.suggestions[0]?.here.length ?? 0) > 0 && <b className="ae-bad">, and it also gives {d.suggestions[0].here.join(", ")}</b>}</> : viaNew ? <><span className="ae-mono">{viaNew}</span> fits, but a database role can't be granted to a person: the text below wraps it in a new account role</> : "No existing role fits"}</p>
     <div className="ae-req ae-req-one">
       <section className="ae-card ae-req-form" aria-label="Request">
         <h3>{d.suggestions[0] ? `${d.suggestions[0].role} brings least extra` : "The request"}</h3>

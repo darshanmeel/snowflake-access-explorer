@@ -69,7 +69,8 @@ export function PrivilegeTabs(p: PrivilegeTabsProps) {
   );
 }
 
-/** Account tab: admin roles first, then account privileges, then the ones every user has via PUBLIC. All red. */
+/** Account tab: admin roles first, then account privileges (red), then the ones every user has via PUBLIC (grey:
+ * Snowflake's defaults, the same for everyone, no risk of this person's own). */
 function AccountList({ account, rows, kinds, onOpen }: { account?: Account | null; rows: PrivRow[]; kinds: Record<string, string>; onOpen?: (id: string) => void }) {
   const admin = account?.admin ?? [];
   const privs = account ? account.privileges.filter((x) => !x.via_public) : rows.map((r) => ({ privilege: r.privilege, path: r.path.slice(0, -1), via_public: false }));
@@ -87,7 +88,7 @@ function AccountList({ account, rows, kinds, onOpen }: { account?: Account | nul
       {pub.length > 0 && (
         <div className="ae-public">
           <div className="ae-muted">Via PUBLIC: every user has these</div>
-          <Chips items={pub.map((x) => ({ id: x, kind: "admin", tone: "bad" }))} />
+          <Chips items={pub.map((x) => ({ id: x }))} />
         </div>
       )}
     </div>

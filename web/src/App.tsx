@@ -98,6 +98,10 @@ export function redirect(page: string | null, params: Params): { page: Page; par
     return { page, params: { ...rest, name: user } };
   }
   if (page === "findings") return { page: "rules", params }; // the menu's word for it
+  if (page === "sensitive" && !params.show && ["catalog", "rows", "tags"].includes(params.part ?? "")) { // part= of an old link: these tabs load with show=
+    const { part, ...rest } = params;
+    return { page, params: { ...rest, show: part! } };
+  }
   if (page === "can") return redirect("check", params);
   if (!page) return { page: "home", params };
   if (!PAGES.includes(page as Page)) return { page: "home", params: { ...params, lost: page } }; // said on Home, never a silent fallback

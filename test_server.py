@@ -1392,7 +1392,7 @@ def test_review_grid_catalog_flow():  # screens 6, 8, 16
         assert x.status == 400
     assert js("/api/sensitive")["catalog"] is None  # only for its tab
     s = js("/api/sensitive?show=catalog", ["catalog"])
-    assert [r["status"] for r in s["catalog"]][:2] == ["not", "partly"] and s["catalog"][0]["columns"]
+    assert [r["status"] for r in s["catalog"]][:3] == ["not", "whole", "partly"] and s["catalog"][0]["columns"]
     assert len(js("/api/sensitive?db=FINANCE&show=catalog")["catalog"]) == 2 == js("/api/sensitive?db=FINANCE")["catalog_total"]
     k = s["kpis"]
     assert len(k["stale"]) <= server.NAMES and k["stale_total"] >= len(k["stale"])
@@ -1457,6 +1457,13 @@ def test_sens_did_read():
     assert 0 < k["did"] <= k["readers"] and k["did_idle"] >= 1  # ANALYST_02
     r = server.recent_ddl()  # What changed with no earlier copy: ENGINEER_01's ALTER on TBL_CUSTOMER, if within 7 days
     assert all(x["op"] and x["object"] for x in r) and r == sorted(r, key=lambda x: x["last"], reverse=True)
+
+
+def test_request_rows_blocked():
+    """Request access never says "already has it" when the row policy returns no rows (Can they? says Partly)."""
+    r = js("/api/request?name=REPORT_01&obj=FINANCE.REPORT.TBL_REVENUE")
+    assert r["has"] and r["rows_blocked"]["policy"].endswith("RAP_REGION")
+    assert js("/api/request?name=FIN_01&obj=FINANCE.REPORT.TBL_REVENUE")["rows_blocked"] is None
 
 
 def test_starters():

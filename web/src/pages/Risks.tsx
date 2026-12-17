@@ -117,6 +117,8 @@ function Mute({ items }: { items: FindingRow[] }) {
   );
 }
 
+const one = (n: number, w: string) => (n !== 1 ? w : w === "people" ? "person" : w.replace(/s$/, ""));
+
 /** One group: a bar on a square-root scale, so thousands next to a few still shows both (the number is printed);
  * sevs: the bar split by severity (By person: which kind of findings, not only how many). */
 function Row({ head, count, n, max, sevs, open, onPick, children, units = ["findings", "people"] }: {
@@ -128,14 +130,14 @@ function Row({ head, count, n, max, sevs, open, onPick, children, units = ["find
     <div className={`ae-rrow${open ? " open" : ""}`}>
       <button type="button" className="ae-rrow-head" aria-expanded={open} onClick={onPick}>
         <span className="ae-rrow-name">{head}</span>
-        <span className="ae-rrow-n">{count} <small className="ae-muted">{units[0]}</small></span>
+        <span className="ae-rrow-n">{count} <small className="ae-muted">{one(count, units[0])}</small></span>
         <span className="ae-rrow-bar">
           <span className="ae-sbar" title={sevs ? SEVERITIES.filter((s) => sevs[s]).map((s) => `${s} ${sevs[s]}`).join(" · ") : undefined}>
             <span style={{ width: `${w}%` }}>
               {sevs ? SEVERITIES.filter((s) => sevs[s]).map((s) => <span key={s} className={`ae-bar-${s.toLowerCase()}`} style={{ flex: sevs[s] }} />)
                 : <span className="ae-bar-high" style={{ flex: 1 }} />}
             </span>
-          </span><b>{n}</b> <small className="ae-muted">{units[1]}</small>
+          </span><b>{n}</b> <small className="ae-muted">{one(n, units[1])}</small>
         </span>
       </button>
       {open && <div className="ae-rrow-body">{children}</div>}
@@ -180,7 +182,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
         <li>Fixes go into a plan you test before touching Snowflake</li>
       </ul>
       {skipNote(d.skipped) && <Banner tone="warn" title={skipNote(d.skipped).trim().replace(/\.$/, "")} lines={["Their findings are not counted. Set ROLE_PREFIXES (or the setting named) in .env, then read again."]} />}
-      <Tabs nav={2} active={by} onChange={(k) => { c.set({ by: k === "rule" ? null : k, ...(k === "cause" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
+      <Tabs nav={2} active={by} onChange={(k) => { c.set({ by: k === "rule" ? null : k, ...(k !== "rule" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
         tabs={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause", count: by === "cause" ? d.groups_total : undefined }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
       <div className="ae-tiles">
         {SEVERITIES.map((s) => (
