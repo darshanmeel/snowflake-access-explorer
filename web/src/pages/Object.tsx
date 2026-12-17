@@ -51,7 +51,7 @@ export function ObjectPageView() {
               options={[["", "any type"], ...(types.data?.items ?? []).map((i): [string, string] => [i.id, i.id.toLowerCase()])]} /></>}
         </div>
       </div>
-      {none ? <PickFirst what="a table, view or other object" /> : <Load s={s}>{(d) => <Who d={d} />}</Load>}
+      {none ? <PickFirst what="a table, view or other object" of="objects" onPick={(v) => c.nav("object", { name: v })} /> : <Load s={s}>{(d) => <Who d={d} />}</Load>}
     </>
   );
 }

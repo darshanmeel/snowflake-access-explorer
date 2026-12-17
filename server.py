@@ -4965,7 +4965,25 @@ def lineage_note(o):
     return f"{len(cols)} columns · {len(up)} up · {len(down)} down"
 
 
+def starters(of):
+    """Where an empty picker can start: the people or roles with the most findings, the sensitive objects most people
+    read, the tables that feed the most others (lineage), six each, with why."""
+    if of in ("users", "roles"):
+        n = Counter(x["grantee"] for x in S["rows"] if (x["kind"] == "user") == (of == "users") and x["kind"] != "object")
+        return [dict(id=g, name=g, kind="user" if of == "users" else nk(g), type=None, status=a.status(g) if of == "users" else None,
+                     note=plural(k, "finding")) for g, k in n.most_common(6)]
+    if of == "lineage":
+        down = {o: len(set(a.dep_of.get(o, {})) | set(a.moved_to.get(o, {}))) for o in a.objects if a.is_data(a.kinds[o])}
+        return [dict(id=o, name=o, kind="object", type=a.kinds[o], status=None, note=f"feeds {plural(k, 'object')}")
+                for o, k in sorted(down.items(), key=lambda x: -x[1])[:6] if k]
+    rk = a.sensitive_rank()[:6]
+    return [dict(id=r["object"], name=r["object"], kind="object", type=r["kind"], status=None,
+                 note=f"sensitive, {(k := len(r['people']) if not isinstance(r['people'], int) else r['people'])} {'person' if k == 1 else 'people'} can read") for r in rk]
+
+
 def list_items(p, what):
+    if what == "starters":
+        return starters(p.get("of", "users"))
     if what == "users":
         items = [dict(id=u, name=u, kind="user", type=str((a.profile.get(u) or {}).get("TYPE") or "PERSON"), status=a.status(u))
                  for u in a.users]

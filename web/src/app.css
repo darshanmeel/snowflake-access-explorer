@@ -1374,3 +1374,5 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-dayaxis span { flex: 1; min-width: 1px; overflow: visible; white-space: nowrap; }
 /* a quiet page head's buttons sit in their own row: absolute they covered the cards' own buttons */
 .ae-pagehead-quiet { position: static; gap: 8px; margin: 0 0 8px; }
+/* an empty picker's suggestions: where to start */
+.ae-starters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }

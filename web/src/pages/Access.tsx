@@ -46,7 +46,7 @@ export function AccessPageView() {
           )}
         </div>
       </div>
-      {role || user ? <Load s={s}>{(d) => <Body key={`${d.who.kind}:${d.who.id}`} d={d} />}</Load> : <PickFirst what={kind === "role" ? "a role" : "a person"} />}
+      {role || user ? <Load s={s}>{(d) => <Body key={`${d.who.kind}:${d.who.id}`} d={d} />}</Load> : <PickFirst what={kind === "role" ? "a role" : "a person"} of={kind === "role" ? "roles" : "users"} onPick={(v) => c.set(kind === "role" ? { role: v, user: null, kind: null } : { user: v, role: null, kind: null })} />}
     </>
   );
 }

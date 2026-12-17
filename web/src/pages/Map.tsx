@@ -54,7 +54,7 @@ export function GraphPageView() {
       ]} />}
       {!none && <Difference tab={tab} mode={mode} />}
       {mode !== "object" && !none && <Fold label="Filter" on={!!(c.params.schema || c.params.otype || c.params.access)}><div className="ae-controls"><Filters trace={tab === "trace"} /></div></Fold>}
-      {none ? <PickFirst what={mode === "user" ? "a person" : mode === "role" ? "a role" : "a table"} /> : <>
+      {none ? <PickFirst what={mode === "user" ? "a person" : mode === "role" ? "a role" : "a table"} of={mode === "user" ? "users" : mode === "role" ? "roles" : "objects"} onPick={(v) => c.set(startOf(mode === "user" ? "user" : mode, v))} /> : <>
         {tab === "diagram" && <OldDiagram mode={mode} name={shown} />}
         {tab === "trace" && <Load s={s}>{(d) => <><Trace d={d} /><p className="ae-answer">{d.graph.header.replace(/\.$/, "")}{mode !== "object" && !c.params.schema && !c.params.otype && !c.params.access && <span className="ae-muted"> (nothing left out)</span>}</p></>}</Load>}
       </>}

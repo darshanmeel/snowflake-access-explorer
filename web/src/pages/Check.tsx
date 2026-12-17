@@ -35,7 +35,7 @@ export function CheckPageView() {
         <Pick label="Object" value={c.params.obj ?? s.data?.object ?? ""} width={340} what="objects" onPick={(v) => c.set({ obj: v })} />
         <span className="ae-ask-w">?</span>
       </div>
-      {name && !obj ? <PickFirst what="the object: the table, view or app they can't reach" /> : name ? <Load s={s}>{(d) => <Body key={`${d.subject.kind}:${d.user}:${d.object}:${d.priv}`} d={d} />}</Load> : <PickFirst />}
+      {name && !obj ? <PickFirst what="the object: the table, view or app they can't reach" of="objects" onPick={(v) => c.set({ obj: v })} /> : name ? <Load s={s}>{(d) => <Body key={`${d.subject.kind}:${d.user}:${d.object}:${d.priv}`} d={d} />}</Load> : <PickFirst of="users" onPick={(v) => c.set({ name: v })} />}
     </>
   );
 }

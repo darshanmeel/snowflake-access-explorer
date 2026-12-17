@@ -57,7 +57,7 @@ function Lineages({ tables = false }: { tables?: boolean }) {
               <button type="button" className="ae-btn" disabled={!bulk.trim()} onClick={() => void tickAll()}>Tick them</button></span></label>
         </div>
       </Fold>}
-      {!names.length ? <PickFirst what="a table or view" /> : <Load s={s}>{(d) => <Body d={d} tables={tables} page={page} />}</Load>}
+      {!names.length ? <PickFirst what="a table or view" of="lineage" onPick={add} /> : <Load s={s}>{(d) => <Body d={d} tables={tables} page={page} />}</Load>}
     </>
   );
 }

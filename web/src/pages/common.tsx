@@ -13,11 +13,18 @@ export function col<R>(key: string, label: string, get: Column<R>["get"], more: 
   return { key, label, get, ...more };
 }
 
-/** Shared data with nobody picked yet: the page waits for a pick instead of answering for someone chosen for it. */
-export function PickFirst({ what = "a person or role" }: { what?: string }) {
+/** Shared data with nobody picked yet: the page waits for a pick instead of answering for someone chosen for it, and
+ * offers where to start (server.starters: most findings, most read sensitive objects, the tables feeding the most). */
+export function PickFirst({ what = "a person or role", of, onPick }: { what?: string; of?: "users" | "roles" | "objects" | "lineage"; onPick?: (id: string) => void }) {
+  const c = useApp();
+  const s = useApi<{ items: ListItem[] }>(of && onPick ? "list" : null, { view: c.view, what: "starters", of: of ?? null });
+  const xs = s.data?.items ?? [];
   return (
-    <EmptyState title={`The data is ready: pick ${what}`}>
-      Search in the box above to see {what.includes("table") ? "where its data comes from and goes" : "their access"}, or open any page on the left. The search at the top finds people, roles and objects.
+    <EmptyState title={`Pick ${what}`}>
+      {xs.length > 0 && onPick ? <span className="ae-starters"><span className="ae-muted">Start with:</span>
+        {xs.map((x) => <button key={x.id} type="button" className="ae-chip ae-chip-plain" onClick={() => onPick(x.id)} title={x.note ?? undefined}>
+          <span className="ae-mono">{x.name}</span> <span className="ae-muted ae-small">{x.note}</span></button>)}</span>
+        : <>Search in the box above, or open any page on the left.</>}
     </EmptyState>
   );
 }

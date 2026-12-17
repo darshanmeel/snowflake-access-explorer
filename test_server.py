@@ -1459,6 +1459,15 @@ def test_sens_did_read():
     assert all(x["op"] and x["object"] for x in r) and r == sorted(r, key=lambda x: x["last"], reverse=True)
 
 
+def test_starters():
+    """An empty picker offers where to start: most findings first, sensitive objects most people read, the tables feeding most."""
+    us = js("/api/list?what=starters&of=users")["items"]
+    assert us and us[0]["id"] == "ANALYST_02" and us[0]["note"].endswith("findings") and len(us) <= 6
+    assert all(x["kind"] != "user" for x in js("/api/list?what=starters&of=roles")["items"])
+    assert js("/api/list?what=starters&of=objects")["items"][0]["note"].startswith("sensitive, ")
+    assert js("/api/list?what=starters&of=lineage")["items"][0]["id"] == "SALES.CLEAN.TBL_ORDER"
+
+
 def test_waste():
     """Waste and savings: the procedure's weekly copy into DW.ODS.TBL_ODS_01, which nobody reads, and its dropped scratch
     table; a weekly load into DW.STG.TBL_STG_01; access nobody uses from the rule counts."""
