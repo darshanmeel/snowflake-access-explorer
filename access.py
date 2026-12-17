@@ -8821,6 +8821,18 @@ def acts_of():
     return cached("acts_of", make)
 
 
+def acts_in_db():
+    """ACTIVITY rows by the database of their object or app (first name part), once per data set: who used an object
+    without a scan of every row."""
+    def make():
+        out = {}
+        for x in acts:
+            for db in {(x["OBJECT_NAME"] or "").split(".")[0], (x.get("APP") or "").split(".")[0]} - {""}:
+                out.setdefault(db, []).append(x)
+        return out
+    return cached("acts_in_db", make)
+
+
 def used_rows(rows, obj, priv=None):
     """The ACTIVITY rows that used obj (a table, an app, or a database or schema: anything in it) in a way that needs
     priv (None = any): a read is no use of DELETE, an INSERT neither; a privilege no row can show gives none."""
@@ -8854,7 +8866,8 @@ def used_by(obj, people):
     """Users not in people (those a grant reaches) who used obj, or something in it, in the activity window: used_anyway
     rows with user, one per user, app and role, most first. SYSTEM (tasks) is no user."""
     out = {}
-    for x in used_rows((x for x in acts if x["USER_NAME"] not in people and x["USER_NAME"] != "SYSTEM"), obj):
+    rows = acts if kinds.get(obj) == "STREAMLIT" else acts_in_db().get(obj.split(".")[0], [])  # an app's owner runs name other objects
+    for x in used_rows((x for x in rows if x["USER_NAME"] not in people and x["USER_NAME"] != "SYSTEM"), obj):
         use_add(out, (x["USER_NAME"], x.get("APP"), x["ROLE_NAME"]), x)
     return use_list(out)
 
