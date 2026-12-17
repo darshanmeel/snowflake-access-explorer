@@ -212,7 +212,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
           {groups.map((g) => {
             const r = info(g.key);
             const head = by === "rule" ? <><span className="ae-rrow-num">#{g.key}</span>{r?.title ?? g.title}</>
-              : by === "cause" ? <><span className="ae-rrow-num">#{g.num}</span>{g.title} <span className="ae-muted">· </span><span className="ae-mono">{g.via}</span></>
+              : by === "cause" ? <><span className={`ae-sevpill ae-sev-${g.severity}`}>{g.severity}</span> <span className="ae-rrow-num">#{g.num}</span>{g.title} <span className="ae-muted">· </span><span className="ae-mono">{g.via}</span></>
               : <span className="ae-mono">{g.key || (by === "person" ? "No person affected" : "Not about one object")}</span>;
             return (
               <Row key={g.key} head={head} count={g.count} n={g.n} max={max} units={by === "person" ? ["rules", "findings"] : ["findings", "people"]} sevs={by === "person" ? g.sevs : undefined} open={open === g.key} onPick={() => pick(g.key)}>

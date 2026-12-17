@@ -63,7 +63,9 @@ function Feed({ d, only }: { d: ChangesPage; only?: "access" | "findings" }) {
   return (
     <>
     <p className="ae-answer">{only === "findings" ? `${d.new} ${d.new === 1 ? "finding is" : "findings are"} new${top ? `, ${top} of them critical or high` : ""}; ${d.fixed} fixed` : gained || said[0].toUpperCase() + said.slice(1)}</p>
-    {only === "findings" && d.severity && <Card help={HELP["changes.sev"]} title="New and fixed, by severity"><Strip s={d.severity} /></Card>}
+    {only === "findings" && d.severity && <Card help={HELP["changes.sev"]} title="New and fixed, by severity"
+      sub={(() => { const all = Object.values(d.severity.new).reduce((t, v) => t + v, 0) + Object.values(d.severity.fixed).reduce((t, v) => t + v, 0);
+        return all > d.events_total ? `Every new and fixed finding; ${d.events_total} listed below, the other ${all - d.events_total} under the grant change that caused them (Access tab)` : undefined; })()}><Strip s={d.severity} /></Card>}
     <Card help={HELP["changes.feed"]} title={`${d.before} to ${d.now}`} right={only !== "findings" && <FilterChips label="Show" value={f} onPick={(k) => setF(k as Filter)} items={[
         { key: "all", label: "All" }, { key: "gain", label: "Gained" }, { key: "lose", label: "Lost" }, ...(only ? [] : [{ key: "risk", label: "New findings" }]), { key: "sensitive", label: "Sensitive" }]} />}>
       {!shown.length ? <EmptyState title={n.all ? "Nothing under this filter" : "No changes"} art={n.all ? "search" : "clear"}>{n.all ? "Pick another filter." : `Nothing changed since ${d.before}.`}</EmptyState> : (

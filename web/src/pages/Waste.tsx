@@ -35,7 +35,7 @@ export function WastePageView() {
             { key: "writes", label: "Writes nobody reads", count: d.writes.unread - d.writes.gone },
             { key: "copies", label: "Copies nobody reads", count: d.copies.unread - d.copies.gone },
             { key: "loads", label: "Loads nobody reads", count: d.loads.targets },
-            { key: "access", label: "Access nobody uses", count: d.access.dormant + d.access.disabled + d.access.orphans + d.apps.unused.length },
+            { key: "access", label: "Access nobody uses", count: d.access.inactive + d.access.orphans + d.apps.unused.length }, // distinct items: the sensitive readers are among the inactive
           ]} />
           {sub === "overview" && <Overview d={d} />}
           {sub === "writes" && <Writes d={d} />}
@@ -122,8 +122,8 @@ function Access({ d }: { d: WastePage }) {
     <button type="button" className="ae-linerow" onClick={go}><span>{text}</span><b className={bad && n ? "ae-tone-bad" : ""}>{fmt(n)}</b></button>);
   return (
     <Card help={HELP["waste.access"]} title="Access nobody uses"><div className="ae-linerows">
-      {line(d.access.stale_sensitive, "Inactive people who can read sensitive data", () => c.nav("rules", { rule: "7", sev: "all" }), true)}
       {line(d.access.inactive, "Inactive people holding roles (dormant or disabled)", () => c.nav("rules", { part: "stale" }), true)}
+      {line(d.access.stale_sensitive, "of them, can read sensitive data", () => c.nav("rules", { rule: "7", sev: "all" }), true)}
       {line(d.access.orphans, "Roles nobody holds", () => c.nav("rules", { rule: "13", sev: "all" }))}
       {line(d.apps.unused.length, `Streamlit apps nobody opened (of ${fmt(d.apps.total)})`, () => c.nav("objuse", { tab: "all", type: "STREAMLIT" }))}
       </div>
