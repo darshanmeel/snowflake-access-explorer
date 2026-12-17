@@ -29,26 +29,26 @@ DDL: `sql/1_setup.sql:190-205` (statement `TABLE_FILES`). Retention 0 days (`sql
 | BYTES | NUMBER | bytes | 201 |
 | ROWS_LOADED | NUMBER | COPY: rows loaded | 202 |
 | LAST_AT | TIMESTAMP_LTZ | the day's last file | 203 |
-| HOURS | VARIANT | `{UTC hour of day: files}` (`OBJECT_AGG`); parsed by `hours_of` (`access.py:776`) | 204 |
+| HOURS | VARIANT | `{UTC hour of day: files}` (`OBJECT_AGG`); parsed by `hours_of` (`access.py:807`) | 204 |
 
 ## Written
 
 - Procedure step `files(session, run_id, mode, deep)` (`sql/1_setup.sql:1140-1190`), called after `dependencies()` and `columns()` (`sql/1_setup.sql:1966-1971`); `deep` = `P_SOURCE = 'DEEP'` (AUTO plus a deep read, `sql/1_setup.sql:1908-1910`).
-- Plan `files_plan` (`sql/1_setup.sql:1072-1105`), same text as `access.py:2407-2440`:
+- Plan `files_plan` (`sql/1_setup.sql:1072-1105`), same text as `access.py:2438-2471`:
   - Window `FILES_DAYS = 365` (`sql/1_setup.sql:318`, env `FILES_DAYS` in `access.py:123`).
   - COPY (`copy_sql`, `sql/1_setup.sql:1012-1051`) and PIPE (`pipe_use_sql`, `sql/1_setup.sql:1054-1069`) are read every run when ACCOUNT_USAGE is readable, each per SOURCE from the day before the last OK run's last day, plus the head of a widened window once (`head_end`, `sql/1_setup.sql:393-399`).
   - REGISTRATION (`registration_sql`, one external table per call, Snowflake keeps 30 days, `sql/1_setup.sql:977-994`) and DIRECTORY (`directory_sql`, stages with a directory table, `sql/1_setup.sql:997-1009`) only in a deep read: they need the external tables / directory stages that only `SHOW EXTERNAL TABLES` / `SHOW STAGES IN ACCOUNT` list (`DEEP_SHOWS`, `sql/1_setup.sql:910`). Up to `FILES_MAX = 300` objects each, `FILES_BATCH = 50` per statement, one database per batch (`sql/1_setup.sql:319-320`, `sql/1_setup.sql:1089-1098`).
 - Each read is an `INSERT ... SELECT` of its own (`sql/1_setup.sql:1175-1176`); a failed batch is read again object by object (`files_read`, `sql/1_setup.sql:1108-1116`).
 - Kept rows: per SOURCE the last OK run's rows from the window start up to the day before its last day are copied; all of them for a source whose read failed or was not made (REGISTRATION / DIRECTORY outside a deep read), and for the objects whose read failed (`sql/1_setup.sql:1178-1184`; `files_note`, `sql/1_setup.sql:1119-1136`).
 - SOURCES gets `files_from` (the window start, `sql/1_setup.sql:1185`, `sql/1_setup.sql:1931-1932`). An error deletes this run's rows -> UNAVAILABLE; the run stays OK (`sql/1_setup.sql:1187-1189`).
-- Direct mode: `live()` builds the same rows in memory from `old_files` (the earlier read's FILES rows, `cache.old`, `cache.py:359`) with the same plan, read and note functions (`access.py:1966-1979`).
+- Direct mode: `live()` builds the same rows in memory from `old_files` (the earlier read's FILES rows, `cache.old`, `cache.py:359`) with the same plan, read and note functions (`access.py:1997-2010`).
 
 ## Read
 
-- `snapshot()` as an OPTIONAL table: a setup without it reads None (`access.py:84`); HOURS parsed (`access.py:773`); `NEED` DAY, OBJECT_NAME, SOURCE, ACTION (`access.py:2747`).
-- `build()` -> `file_rows` (`access.py:2584`, `access.py:2725`).
-- `files_index` (object -> rows naming it as object, target or pipe, `access.py:8119-8133`), `files_of` (newest first, `access.py:8147-8158`), `file_patterns` / `learn` / `pattern_pill` (usual arrival pattern; FAILED / LOAD_FAILED count as bad, `FILE_BAD`, `access.py:8069`, `access.py:8161-8238`), `last_reads` (`access.py:8081-8105`); `server.files_card` / `files_make` (`server.py:3229-3251`).
-- Fake data: `fake_files` (`access.py:649-669`): files land on STG_LANDING at 22:00 UTC, the external table registers them at 23:00, the pipe loads TBL_ORDER_RAW.
+- `snapshot()` as an OPTIONAL table: a setup without it reads None (`access.py:84`); HOURS parsed (`access.py:804`); `NEED` DAY, OBJECT_NAME, SOURCE, ACTION (`access.py:2778`).
+- `build()` -> `file_rows` (`access.py:2615`, `access.py:2756`).
+- `files_index` (object -> rows naming it as object, target or pipe, `access.py:8280-8294`), `files_of` (newest first, `access.py:8308-8319`), `file_patterns` / `learn` / `pattern_pill` (usual arrival pattern; FAILED / LOAD_FAILED count as bad, `FILE_BAD`, `access.py:8143`, `access.py:8322-8399`), `last_reads` (`access.py:8155-8179`); `server.files_card` / `files_make` (`server.py:3248-3270`).
+- Fake data: `fake_files` (`access.py:666-700`): files land on STG_LANDING at 22:00 UTC, the external table registers them at 23:00, the pipe loads TBL_ORDER_RAW.
 
 ## Elsewhere
 

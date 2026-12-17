@@ -21,11 +21,11 @@ flowchart LR
 - Screens (`<h2>` lines): Home 238, A person or role 258, Who has access to an object 286 (Lineage 305), Can they? 314, Request access 342, Access graph 362, What they see 384, Compare 407, Risks & fixes 423 (The 30 rules 446, `<!--map:rules-->` 447), What if 453, Review & sign-off 473, Sensitive data 494, Sensitive data flow 514, Granted vs used 529, Object activity 549, What changed 568, User paths and Role paths 588, Big accounts 612, My access 633.
 - Get started — README.html:673: clone, venv, `pip install -r requirements-web.txt` (README.html:678); Your own account: `.env` from `.env.example` (README.html:680-681); What a run does (README.html:682); Other ways (README.html:689); Big accounts: `STATEMENT_TIMEOUT`, `WORKERS`, `ACTIVITY`, `HIERARCHY` (README.html:701).
 - Run modes and what you need — README.html:707: Which way to run it 690, Direct mode 706 (a timed-out full ACCOUNT_USAGE read gets no fallback 711), Login 716.
-- Login box — README.html:735-741: key pair `SNOWFLAKE_PRIVATE_KEY_FILE` (+ `_PWD`) 719; `ALLOW_ID_TOKEN` 720; PrivateLink 721: keep `SNOWFLAKE_ACCOUNT=<org>-<account>` and set `SNOWFLAKE_HOST` to the PrivateLink host; browser SSO needs the SAML integration on the PrivateLink URLs (README.md:198-213; processes/privatelink-login.md).
+- Login box — README.html:735-741: key pair `SNOWFLAKE_PRIVATE_KEY_FILE` (+ `_PWD`) 719; `ALLOW_ID_TOKEN` 720; PrivateLink 721: keep `SNOWFLAKE_ACCOUNT=<org>-<account>` and set `SNOWFLAKE_HOST` to the PrivateLink host; browser SSO needs the SAML integration on the PrivateLink URLs (README.md:199-214; processes/privatelink-login.md).
 - One-time setup for snapshot tables (developer) — README.html:744; daily task `TSK_ACCESS_SNAPSHOT` (README.html:749-751), roles table (README.html:753).
 - Streamlit in Snowflake: two options — README.html:759; Query with SQL (DuckDB) — README.html:773; Role model — README.html:790; SQL without the app — README.html:798; Data sources — README.html:811 (one row per dataset, with TBL_ACCESS_DEPENDENCY, MOVE rows and TBL_ACCESS_LINEAGE — README.html:813); Settings — README.html:819; Limits — README.html:822.
 - Big accounts: What changed made at refresh from the kept previous snapshot (README.html:595); lazy combined boxes over 300 members (README.html:638); long tables paged on the server, 50 rows, Risks & fixes 100 (README.html:639).
 
 ## Relates to
-- Generated parts: docs/make_readme.py — `rules()` docs/make_readme.py:125, `inject()` docs/make_readme.py:142; checked by test_readme_rules — test_access.py:3018-3029.
-- The daily task SQL is also in README.md:302-304 (Objects in Snowflake); no setup script creates the task.
+- Generated parts: docs/make_readme.py — `rules()` docs/make_readme.py:125, `inject()` docs/make_readme.py:142; checked by test_readme_rules — test_access.py:3019-3030.
+- The daily task SQL is also in README.md:303-305 (Objects in Snowflake); no setup script creates the task.

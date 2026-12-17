@@ -44,8 +44,8 @@ flowchart LR
 
 - `sql_wanted`: never inside Snowflake; fake data only with `DUCKDB=1`; Snowflake reads when a local copy may be kept (`CACHE_HOURS > 0`); there is no off switch (`cache.py:221-226`).
 - Started by `cache.store` in a daemon thread (`COPYING[key]`, `cache.py:154-157`) after a fresh read that has an OK run (a no-run read is never copied, `cache.py:152`); the app never waits for it; `sql_info` says "Being written now" while the thread runs (`cache.py:318-320`).
-- UI info: `sql_info` (`cache.py:312-321`), sent by `server.py:4946,4131`.
-- Example queries (EXCEPT against `_PREV`): `README.md:259-274`.
+- UI info: `sql_info` (`cache.py:312-321`), sent by `server.py:5026,4131`.
+- Example queries (EXCEPT against `_PREV`): `README.md:260-275`.
 
 ## Unclear
 

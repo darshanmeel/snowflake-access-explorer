@@ -20,5 +20,5 @@ DDL: `sql/1_setup.sql:36-41`. Grain: run x user x role.
 
 - Written: `sql/1_setup.sql:540-541` (ACCOUNT_USAGE, `DELETED_ON IS NULL`) or `sql/1_setup.sql:556-565`, saved `sql/1_setup.sql:591` (SHOW, `granted_to = USER`; kept only when both SHOWs of the role were read).
 - Source recorded together with grants: `sql/1_setup.sql:542` (ACCOUNT_USAGE), `sql/1_setup.sql:592-594` (SHOW).
-- Read: `access.py:2657,1879-1881`; `sql/1_setup.sql:2037-2039` (TF_ACCESS_OF), `sql/1_setup.sql:2097-2105` (TF_WHO_CAN; PUBLIC added for every user).
-- My access: ROLE_NAME from `SHOW GRANTS TO USER`, else APPLICABLE_ROLES, else CURRENT_AVAILABLE_ROLES (`access.py:1113-1125,971`).
+- Read: `access.py:2688,1879-1881`; `sql/1_setup.sql:2037-2039` (TF_ACCESS_OF), `sql/1_setup.sql:2097-2105` (TF_WHO_CAN; PUBLIC added for every user).
+- My access: ROLE_NAME from `SHOW GRANTS TO USER`, else APPLICABLE_ROLES, else CURRENT_AVAILABLE_ROLES (`access.py:1144-1156,971`).

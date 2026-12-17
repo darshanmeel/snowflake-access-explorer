@@ -39,4 +39,4 @@ sequenceDiagram
 - Unknown endpoint -> 404 `not_found` (st_react.py:49).
 - Inside Snowflake: deployed by sql/4_streamlit.sql (`MAIN_FILE = 'app.py'`, sql/4_streamlit.sql:68-73); My access hidden there (server.py:282-284, `mine_off` server.py:277-295).
 - Progress inside Snowflake: Python is busy during a load, so the frame cannot poll `/api/progress`; `shown()` writes the lines itself ([flows/load-progress.md](../flows/load-progress.md)).
-- Tests: `test_pages` hands every page to the component (test_access.py:1419), `test_streamlit_bridge` (test_server.py:688), `test_progress` (`shown` from a thread, test_server.py:2082-2130).
+- Tests: `test_pages` hands every page to the component (test_access.py:1420), `test_streamlit_bridge` (test_server.py:693), `test_progress` (`shown` from a thread, test_server.py:2127-2175).

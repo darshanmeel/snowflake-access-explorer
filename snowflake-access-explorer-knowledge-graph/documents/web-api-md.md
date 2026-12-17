@@ -19,8 +19,8 @@ flowchart LR
 ## Added: Files, runs, readers through a view
 - Blank names: `"(blank name)"` for an empty own name (`a.BLANK`, `a.own_name`) — web/API.md:23-24.
 - `GET /api/who` takes `act=` / `runs=` and adds `active`, `files`, `links`, `runs`, `changed_by` (`server.object_extra`, `server.files_card`); the Audit SQL button opens `a.audit_sql`'s timeline — web/API.md:565, web/API.md:589-606.
-- `GET /api/activity` on an object adds `files`, `changed_by`, `file_cmds` (a stage, REMOVE is `danger`), `runs` (a procedure or task); rows carry `ops`, `warehouses`, `run_by`, rows and seconds — web/API.md:1112-1122; `through`, `inferred`, `readers` ("N read it (M through a view)") — web/API.md:1181-1197.
-- `GET /api/collineage` takes `act=active|inactive` and `runs=1` (procedures and tasks as boxes) — web/API.md:1204.
+- `GET /api/activity` on an object adds `files`, `changed_by`, `file_cmds` (a stage, REMOVE is `danger`), `runs` (a procedure or task); rows carry `ops`, `warehouses`, `run_by`, rows and seconds — web/API.md:1145-1155; `through`, `inferred`, `readers` ("N read it (M through a view)") — web/API.md:1214-1230.
+- `GET /api/collineage` takes `act=active|inactive` and `runs=1` (procedures and tasks as boxes) — web/API.md:1237.
 
 ## Relates to
 - server.py (ROUTES), access.py, web/src/api/client.ts, web/src/api/types.ts; processes/access-requests.md (request endpoint).
@@ -31,20 +31,21 @@ flowchart LR
 
 ## Added with the progress lines and switches
 - `GET /api/progress?view=`: `{running, view, lines: [{t, text}], job}` of the read running now; `job` = the last background refresh `{id, what, state, ok, message}`, null before any; never starts a load; producer `server.progress()`, lines from `a.say()` — web/API.md:287-294.
-- `POST /api/reload`: `load` reads the missing parts and answers when done; `page` / `rebuild` read every part again under their own key and swap it in — locally in a thread (`{ok, started, job}`), inside Streamlit (`server.BACKGROUND = False`) when done; a second refresh while one runs gives `ok: false`; a page that would wait for a load answers 409 `shared_loading` — web/API.md:273-285 (server.py:5017-5089, server.py:237).
-- `skipped` on `/api/home` and `/api/rules`: rules that did not run (`a.skipped_rules()`, HIERARCHY=0 / ACTIVITY=0) — web/API.md:308, web/API.md:835-855.
+- `POST /api/reload`: `load` reads the missing parts and answers when done; `page` / `rebuild` read every part again under their own key and swap it in — locally in a thread (`{ok, started, job}`), inside Streamlit (`server.BACKGROUND = False`) when done; a second refresh while one runs gives `ok: false`; a page that would wait for a load answers 409 `shared_loading` — web/API.md:273-285 (server.py:5097-5169, server.py:237).
+- `skipped` on `/api/home` and `/api/rules`: rules that did not run (`a.skipped_rules()`, HIERARCHY=0 / ACTIVITY=0) — web/API.md:308, web/API.md:841-863.
 
 ## Paged on the server, lazy graph boxes
-- Big pages send one page of rows with `total` / `offset` / `limit` and a CSV of every row: `/api/access` list filters and `groups` — web/API.md:316-347; `/api/privs` (User and, with `of=role`, Role Privileges tables, `limit` at most 1000) — web/API.md:437-453; `/api/held` (Role page held by) — web/API.md:498-502; `/api/object` matrix rows (`m_offset`) and `/api/grantees` (`by=rows|groups`) — web/API.md:504, 501-514; `/api/sensitive` objects and readers (`o_offset`, `r_offset`) — web/API.md:770-782; `/api/review` (`part`, `q`, `sort`, `a.review_parts`) — web/API.md:888-902; `/api/grid` first `GRID_ROWS` (300) of `matched` — web/API.md:914-921.
-- Risks & fixes: `/api/rules` counts and groups every finding and sends one page (default 100, at most 500; filters `q`, `area`, `people`, `off`, `by=rule|person|object|grid`, `group=`), the fix texts of one finding from `GET /api/finding?id=` — web/API.md:832-887.
+- Big pages send one page of rows with `total` / `offset` / `limit` and a CSV of every row: `/api/access` list filters and `groups` — web/API.md:316-347; `/api/privs` (User and, with `of=role`, Role Privileges tables, `limit` at most 1000) — web/API.md:437-453; `/api/held` (Role page held by) — web/API.md:498-502; `/api/object` matrix rows (`m_offset`) and `/api/grantees` (`by=rows|groups`) — web/API.md:504, 501-514; `/api/sensitive` objects and readers (`o_offset`, `r_offset`) — web/API.md:770-788; `/api/review` (`part`, `q`, `sort`, `a.review_parts`) — web/API.md:896-910; `/api/grid` first `GRID_ROWS` (300) of `matched` — web/API.md:922-929.
+- Findings: `/api/rules` counts and groups every finding and sends one page (default 100, at most 500; filters `q`, `area`, `people`, `off`, `by=rule|cause|person|object|grid`, cause = `"<rule>|<role>"` (web/API.md:849-851), `group=`), the fix texts of one finding from `GET /api/finding?id=` — web/API.md:838-895.
+- Waste and savings: `/api/waste` (shared only, `part=overview|writes|copies|loads`, `gone=1`, `q`, `sort`, `dir`, one page of rows; warehouse seconds and bytes, no credits) and `/api/waste.csv` — web/API.md:1071-1094. Sensitive data adds `coverage`, `gap`, `using`, `suggest` for the Tags tab — web/API.md:782-786.
 - Lazy boxes: over 300 members a combined box goes out with counts only (`lazy: true`) and the graph carries `src`; lanes over 24 roles or people fold into `lane:<i>` / `lane:<i>:people`; `GET /api/graph?<src>&group=<box id>` answers that box — web/API.md:215-220, 1042-1046. The Map fetches its graph only on the Trace tab (`of=map`, `node=`) — web/API.md:720-724.
-- `/api/flow?sel=`: counts instead of user lists, `follow` for the selected box — web/API.md:809-831.
+- `/api/flow?sel=`: counts instead of user lists, `follow` for the selected box — web/API.md:815-837.
 
 ## What changed at refresh time
-- `/api/changes` compares reach per granted role (`a.facts`, `a.moved`); the previous snapshot's findings from `.cache/<key>.prev.rules.pkl`; a refresh that brings a new run makes the diff while the replaced run is still built (`server.compared`) and keeps it in `.cache/<key>.diff.pkl`; events one page at a time (`f`, `offset`, `limit`, `events_total`), the first 20 people / objects per event; a same-run refresh leaves the diff to the first open; the event itself lists its first `a.EVENT_NAMES` (200) with `capped: true` past that, and with `subject` the text says some may be missing — web/API.md:1063-1076 (server.py:4026-4045, server.py:5092-5103, access.py:9286).
+- `/api/changes` compares reach per granted role (`a.facts`, `a.moved`); the previous snapshot's findings from `.cache/<key>.prev.rules.pkl`; a refresh that brings a new run makes the diff while the replaced run is still built (`server.compared`) and keeps it in `.cache/<key>.diff.pkl`; events one page at a time (`f`, `offset`, `limit`, `events_total`), the first 20 people / objects per event; a same-run refresh leaves the diff to the first open; the event itself lists its first `a.EVENT_NAMES` (200) with `capped: true` past that, and with `subject` the text says some may be missing — web/API.md:1096-1109 (server.py:4086-4105, server.py:5193-5204, access.py:9447).
 - Paged tables default to `limit=50` (`PAGE`, server.py:81) — web/API.md:316, web/API.md:437, web/API.md:449.
 - Errors: 503 `shared_unreadable` / `mine_unreadable` carry `server.load_error()` (`a.line(error)`, plus the `SNOWFLAKE_WAREHOUSE` hint for 000606) — web/API.md:30.
 
 ## Code vs docs
 
-- Naming: the `/api/rules` section and CSV header lines say Rule checks (web/API.md:834, web/API.md:879); the page is Risks & fixes > Findings.
+- Naming: the `/api/rules` section and CSV header lines say Rule checks (web/API.md:840, web/API.md:887); the page is Findings (menu Risk > Findings).

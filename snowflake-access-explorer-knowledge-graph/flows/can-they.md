@@ -30,14 +30,14 @@ sequenceDiagram
 
 ## Steps
 
-1. `check_page()` calls `check_object()` — server.py:3327-3353. It reads the subject's grants once (`a.grants(u, user)`), picks the object (`obj=`, `on=` or the first data object) and the privilege (`priv=` or `do=` read / change / own) — server.py:3393-3406. Choices: `a.ask_privs(kind)`, the privileges in the data first, then every other one Snowflake documents for the type (`SNOWFLAKE_PRIVS`; a schema also every `CREATE <type>`) — access.py:5099-5139, server.py:3402.
-1a. USAGE on an object without a USAGE privilege of its own (a table): `check_page` adds USAGE to the choices; asked, the object stays and `container_usage()` replaces the answer with USAGE on its database and schema: yes only when both are held, else No naming the missing ones; paths, ownership, admin ways, lanes and the graph (with `focus=`) lead to the containers; no cuts, ways in, held row, rows and columns (the two USAGE chips say it) — server.py:3368-3390.
-2. USAGE chips: one per container (`a.containers`), held unless `a.usage_gaps` lists it; objects an admin role's real links reach skip the check — server.py:3498-3500 (Snowflake checks database and schema USAGE first; `test_blocked` — test_access.py:2387).
-3. Database or schema: `inside=inside_page(...)` — server.py:3501. `inside_page()` takes `inside=` read | dml | ddl (`a.INSIDE_NEEDS`), `show_in=` all | can | cannot, `in_q=`, pages of `INSIDE_PAGE` (100) with can / cannot / blocked counts and the CREATE privileges on the schema — server.py:3520-3534, access.py:5994.
-4. `a.inside_access()`: every table and view inside with what the subject holds, OWNERSHIP or an admin role's real links give everything, no USAGE on its database or schema = blocked; cannot first, then by name — access.py:5997-6024.
-5. A No (only when the page asks `near=1`, the slow part): `a.narrowest()` = the asked privilege granted to the smallest role the subject already reaches that has USAGE on the object's schema (else database), text only — access.py:6249-6263; `nearest` for use and, when every privilege is asked, `nearest_own` apart; a one-step way carries its grant text — server.py:3476-3482.
-6. Risk strip: the subject's and the object's risks, each line prefixed with its name, ranked — server.py:3517 ([home.md](home.md) for `subject_risks` / `object_risks`).
-7. Graph: "Paths combined" built with `focus=` — server.py:3516 ([graph-focus.md](graph-focus.md)).
+1. `check_page()` calls `check_object()` — server.py:3346-3372. It reads the subject's grants once (`a.grants(u, user)`), picks the object (`obj=`, `on=` or the first data object) and the privilege (`priv=` or `do=` read / change / own) — server.py:3412-3425. Choices: `a.ask_privs(kind)`, the privileges in the data first, then every other one Snowflake documents for the type (`SNOWFLAKE_PRIVS`; a schema also every `CREATE <type>`) — access.py:5172-5212, server.py:3421.
+1a. USAGE on an object without a USAGE privilege of its own (a table): `check_page` adds USAGE to the choices; asked, the object stays and `container_usage()` replaces the answer with USAGE on its database and schema: yes only when both are held, else No naming the missing ones; paths, ownership, admin ways, lanes and the graph (with `focus=`) lead to the containers; no cuts, ways in, held row, rows and columns (the two USAGE chips say it) — server.py:3387-3409.
+2. USAGE chips: one per container (`a.containers`), held unless `a.usage_gaps` lists it; objects an admin role's real links reach skip the check — server.py:3517-3519 (Snowflake checks database and schema USAGE first; `test_blocked` — test_access.py:2388).
+3. Database or schema: `inside=inside_page(...)` — server.py:3520. `inside_page()` takes `inside=` read | dml | ddl (`a.INSIDE_NEEDS`), `show_in=` all | can | cannot, `in_q=`, pages of `INSIDE_PAGE` (100) with can / cannot / blocked counts and the CREATE privileges on the schema — server.py:3539-3553, access.py:6067.
+4. `a.inside_access()`: every table and view inside with what the subject holds, OWNERSHIP or an admin role's real links give everything, no USAGE on its database or schema = blocked; cannot first, then by name — access.py:6070-6097.
+5. A No (only when the page asks `near=1`, the slow part): `a.narrowest()` = the asked privilege granted to the smallest role the subject already reaches that has USAGE on the object's schema (else database), text only — access.py:6322-6336; `nearest` for use and, when every privilege is asked, `nearest_own` apart; a one-step way carries its grant text — server.py:3495-3501.
+6. Risk strip: the subject's and the object's risks, each line prefixed with its name, ranked — server.py:3536 ([home.md](home.md) for `subject_risks` / `object_risks`).
+7. Graph: "Paths combined" built with `focus=` — server.py:3535 ([graph-focus.md](graph-focus.md)).
 8. UI: the built-in note (`BuiltinNote`: built-in grants left out, `builtin=1` brings them in), the tabs on the page, then the verdict (✓ Yes / ½ Partly / ✕ No / ⊘ Blocked / – Not applicable) with the kind of access (`headOf`; `accessLines`: who may share it on, for an app whose rights it runs with), a disabled or dormant user beside it, the line under it (`NearLine` for a No in the shared view: the nearest way in, else `lineOf`), `UsedLine` (use the activity shows although the grants say No, `usedAnyway`; a person's opens the object's Activity for them); privileges held and warehouses folded; for anything but a No the risks folded under "N risks about them or the object" — web/src/pages/Check.tsx:44-105, web/src/pages/Check.tsx:143-177, web/src/pages/verdict.ts:63-91:
    - **Inside** (a database or schema; the default then): `InsideCard` — web/src/pages/Check.tsx:112-140.
    - **Answer** (else the default): `Answer` — the nearest way in for a No, Why it is blocked (`Blocked`), the graph (for an app folded under "The roles that let them open it") — web/src/pages/Check.tsx:450-484.
@@ -49,12 +49,12 @@ sequenceDiagram
 10. Not applicable: a privilege the object's type does not have answers `na` (no warehouse line) — web/src/pages/Check.tsx:41-42, web/src/pages/Check.tsx:78-79.
 
 ## Tests
-- `test_check`: all table privileges can be asked, one nobody holds too; USAGE on a table asks its containers — test_server.py:488-500.
+- `test_check`: all table privileges can be asked, one nobody holds too; USAGE on a table asks its containers — test_server.py:489-501.
 - `web/src/pages/blocked.test.tsx`: one line per fact and per grant.
-- `test_check_inside`: each table and view inside, read / DML / DDL, USAGE chips — test_server.py:475.
-- `test_check_narrow`: a Streamlit app asks USAGE; the narrowest grant first, owning apart — test_server.py:438.
-- `test_risks`: the risk strip on Can they? and the other pages — test_server.py:2294.
-- `test_answer_first`: every screen opens with its answer — test_server.py:2257.
-- `test_used_anyway`: a No beside use the activity shows, on Can they? and Who has access — test_server.py:446.
-- `test_builtin_hidden`: the note on left-out built-in grants and `builtin=1` — test_server.py:2343.
+- `test_check_inside`: each table and view inside, read / DML / DDL, USAGE chips — test_server.py:476.
+- `test_check_narrow`: a Streamlit app asks USAGE; the narrowest grant first, owning apart — test_server.py:439.
+- `test_risks`: the risk strip on Can they? and the other pages — test_server.py:2339.
+- `test_answer_first`: every screen opens with its answer — test_server.py:2302.
+- `test_used_anyway`: a No beside use the activity shows, on Can they? and Who has access — test_server.py:447.
+- `test_builtin_hidden`: the note on left-out built-in grants and `builtin=1` — test_server.py:2388.
 - `web/src/pages/verdict.test.ts`, `web/src/pages/builtin.test.tsx`: access lines, used-anyway line, the built-in note.

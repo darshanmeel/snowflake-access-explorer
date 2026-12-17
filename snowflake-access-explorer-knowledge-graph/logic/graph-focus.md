@@ -19,7 +19,7 @@ flowchart TD
 - A combined box opens into its members; a member picked inside an opened box opens it with only that member on; a summary fold whose own lines do not reach its members stays one box (`server.py:834-837`, `828-832`).
 - A folded lane of the big graph (`lane:<i>`) is made first by `fold_lanes`, once per graph (cached), and its members are drawn (`server.py:893-895`, `826-827`).
 - The walk takes each combined box's member lines in place of the box's own, so a box keeps a member only when a line through the focus reaches it; a narrowed box is relabelled with its new count (`server.py:847-859`).
-- **Way in through folded boxes:** a kept node with incoming lines but none from a kept node (a holder fed only through a summary fold's own line) gets its upstream back from the drawn lines, so the person stays linked (`server.py:860-869`). Test: `test_focus_keeps_way_in` (`test_server.py:412-419`).
+- **Way in through folded boxes:** a kept node with incoming lines but none from a kept node (a holder fed only through a summary fold's own line) gets its upstream back from the drawn lines, so the person stays linked (`server.py:860-869`). Test: `test_focus_keeps_way_in` (`test_server.py:413-420`).
 - Over `MAX_BOX` objects from more than one schema, the objects box again per `DB.SCHEMA` (`scope_key`, `server.py:815-818`, `859-863`).
 - Returns the label of the focus (the box name without its count) or None (`server.py:838-841`, `864`).
 
@@ -28,8 +28,8 @@ flowchart TD
 - Sent as `focus = {id, label, access}` in the graph answer (`server.py:1003`).
 
 ## Crowded lanes fold in any graph
-- `fold_lanes` runs in a big (lazy) graph and in any graph with a lane over `MAX_LANE` (24) members; the start, the selected box and the focus never fold (`server.py:902-903`, `743-774`). Test: `test_crowded_lane` (`test_server.py:422-427`): 30 people and one role draw fewer than 5 boxes.
+- `fold_lanes` runs in a big (lazy) graph and in any graph with a lane over `MAX_LANE` (24) members; the start, the selected box and the focus never fold (`server.py:902-903`, `743-774`). Test: `test_crowded_lane` (`test_server.py:423-428`): 30 people and one role draw fewer than 5 boxes.
 - Lazy boxes, summary folding and the Map roll-up: [graph-input.md](graph-input.md).
 
 ## Tests
-- `test_graph_focus` (`test_server.py:1194`): Map focus on a functional role keeps the demo user and its technical role, drops other roles; a database box opens into its objects; an unknown focus gives the whole graph and the note; the same parameter on the User, Role and Object graphs.
+- `test_graph_focus` (`test_server.py:1199`): Map focus on a functional role keeps the demo user and its technical role, drops other roles; a database box opens into its objects; an unknown focus gives the whole graph and the note; the same parameter on the User, Role and Object graphs.

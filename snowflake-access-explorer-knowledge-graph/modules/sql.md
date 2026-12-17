@@ -81,7 +81,7 @@ flowchart TD
 
 - Every statement carries `**TIMED` = `statement_params` `STATEMENT_TIMEOUT_IN_SECONDS` (no `ALTER SESSION`, refused in an owner's-rights procedure); a timeout that fails the run names its step (`step`) and how to raise the limit (`first_line`) — sql/1_setup.sql:328-330, sql/1_setup.sql:475-484, sql/1_setup.sql:1936-1987.
 
-- Rows carry `RUN_ID`; the app reads only the last OK run (sql/1_setup.sql:279, access.py:711-721).
+- Rows carry `RUN_ID`; the app reads only the last OK run (sql/1_setup.sql:279, access.py:742-752).
 - `grants()` SHOW path: per role both `SHOW GRANTS TO ROLE` and `SHOW GRANTS OF ROLE` are read before either is kept, so a role refused half-way is skipped whole (listed in NOTES), never kept without its holders (sql/1_setup.sql:551-564).
 - `fallback()`: a probe that times out is a busy warehouse, not an unreadable view, so the full ACCOUNT_USAGE read is still tried (sql/1_setup.sql:497-498). `grants()` / `users()`: ACCOUNT_USAGE refused in full -> this run's rows deleted and the SHOW path; refused with `P_SOURCE=ACCOUNT_USAGE`, or timed out, raises (the run fails: SHOW is slower still) (sql/1_setup.sql:545, sql/1_setup.sql:656); a refused `SHOW ROLES` / `SHOW DATABASES` gives no rows and a note; a refused `SHOW USERS` -> UNAVAILABLE; rows without a name or privilege left out with a count in the note, as `access.tidy` does (sql/1_setup.sql:544-555, sql/1_setup.sql:587-593, sql/1_setup.sql:655-663).
 - `future()` SHOW path: each place (database or schema) is tried on its own; a refused place skips only itself, one note per database, as `access.live` does; rows without grantee, name, privilege or grant_on are left out and counted in the note (sql/1_setup.sql:598-639).
@@ -98,7 +98,7 @@ flowchart TD
 ## sql/2_snapshot.sql
 
 - `SNAPSHOT`: `CALL &DB.&SCHEMA.SP_ACCESS_SNAPSHOT('AUTO')` (sql/2_snapshot.sql:11-12). The file's comment lists P_SOURCE AUTO / ACCOUNT_USAGE / SHOW (sql/2_snapshot.sql:2); the procedure also takes DEEP (sql/1_setup.sql:1908), run locally as `run.py --deep` / `DEEP=1` for Direct mode.
-- The app's "rebuild" sends the same CALL (server.py:5071).
+- The app's "rebuild" sends the same CALL (server.py:5151).
 
 ## sql/3_cleanup.sql
 

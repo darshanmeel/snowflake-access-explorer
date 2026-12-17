@@ -82,7 +82,7 @@
     "sql/1_setup.sql:2000-2003 (status, sources, counts, notes)"
    ],
    "read_by": [
-    "access.py:715-716 snapshot()",
+    "access.py:746-747 snapshot()",
     "sql/1_setup.sql:2028-2086 TF_ACCESS_OF",
     "sql/1_setup.sql:2089-2132 TF_WHO_CAN",
     "sql/1_setup.sql:1915-1919 busy check",
@@ -110,7 +110,7 @@
      "type": "VARCHAR(255)",
      "nullable": true,
      "key": "",
-     "desc": "account role, or database role as DB.ROLE; NULL on an inventory OWNERSHIP row whose owner is no role (an application, or the read named none): the app lists that object with no holder (access.py:2834-2835, 1872-1874)",
+     "desc": "account role, or database role as DB.ROLE; NULL on an inventory OWNERSHIP row whose owner is no role (an application, or the read named none): the app lists that object with no holder (access.py:2865-2866, 1872-1874)",
      "pii": false,
      "evidence": "sql/1_setup.sql:26, 963"
     },
@@ -128,7 +128,7 @@
      "type": "VARCHAR(255)",
      "nullable": true,
      "key": "",
-     "desc": "object type, one spelling: underscores as spaces (EXTERNAL TABLE), role links keep theirs (ROLE, DATABASE_ROLE, APPLICATION_ROLE); spell() in the procedure and in access.tidy (sql/1_setup.sql:455-456; access.py:2788-2791, 1983-1984)",
+     "desc": "object type, one spelling: underscores as spaces (EXTERNAL TABLE), role links keep theirs (ROLE, DATABASE_ROLE, APPLICATION_ROLE); spell() in the procedure and in access.tidy (sql/1_setup.sql:455-456; access.py:2819-2822, 1983-1984)",
      "pii": false,
      "evidence": "sql/1_setup.sql:28, 313-314"
     },
@@ -181,7 +181,7 @@
     "sql/1_setup.sql:1493 (object inventory: OWNERSHIP rows)"
    ],
    "read_by": [
-    "access.py:745 snapshot()",
+    "access.py:776 snapshot()",
     "sql/1_setup.sql:2028-2086 TF_ACCESS_OF",
     "sql/1_setup.sql:2089-2132 TF_WHO_CAN",
     "sql/1_setup.sql:708-710 data_objects()"
@@ -241,7 +241,7 @@
     "sql/1_setup.sql:591"
    ],
    "read_by": [
-    "access.py:745 snapshot()",
+    "access.py:776 snapshot()",
     "sql/1_setup.sql:2028-2086 TF_ACCESS_OF",
     "sql/1_setup.sql:2089-2132 TF_WHO_CAN"
    ],
@@ -348,7 +348,7 @@
     "sql/1_setup.sql:667"
    ],
    "read_by": [
-    "access.py:745 snapshot()",
+    "access.py:776 snapshot()",
     "sql/1_setup.sql:2028-2086 TF_ACCESS_OF",
     "sql/1_setup.sql:2089-2132 TF_WHO_CAN"
    ],
@@ -424,7 +424,7 @@
     "sql/1_setup.sql:676-703"
    ],
    "read_by": [
-    "access.py:745 snapshot()"
+    "access.py:776 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:57-64"
   },
@@ -508,7 +508,7 @@
     "sql/1_setup.sql:773"
    ],
    "read_by": [
-    "access.py:745 snapshot()"
+    "access.py:776 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:67-75"
   },
@@ -601,7 +601,7 @@
     "sql/1_setup.sql:830"
    ],
    "read_by": [
-    "access.py:745 snapshot()"
+    "access.py:776 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:78-87"
   },
@@ -657,7 +657,7 @@
     "sql/1_setup.sql:842-848 (ACCOUNT_USAGE.STREAMS, else SHOW STREAMS IN ACCOUNT)"
    ],
    "read_by": [
-    "access.py:745 snapshot()"
+    "access.py:776 snapshot()"
    ],
    "evidence": "sql/1_setup.sql:90-95"
   },
@@ -740,7 +740,7 @@
     "sql/1_setup.sql:1549-1550"
    ],
    "read_by": [
-    "access.py:745-749 snapshot() (optional, None when missing)"
+    "access.py:776-780 snapshot() (optional, None when missing)"
    ],
    "evidence": "sql/1_setup.sql:98-106"
   },
@@ -969,9 +969,9 @@
     "sql/1_setup.sql:1873-1903"
    ],
    "read_by": [
-    "access.py:745 snapshot() (optional, None when missing)",
-    "access.py:2699-2724 build() -> acts (READ/WRITE/DDL), thru (BASE), file_cmds (FILE), moved_from / moved_to and copy_via (MOVE/JOIN)",
-    "access.py:7181-7319 through / view_chain / readers_of / used_through; access.py:8259-8363 changed_by / run_objects / file_commands",
+    "access.py:776 snapshot() (optional, None when missing)",
+    "access.py:2730-2755 build() -> acts (READ/WRITE/DDL), thru (BASE), file_cmds (FILE), moved_from / moved_to and copy_via (MOVE/JOIN)",
+    "access.py:7254-7392 through / view_chain / readers_of / used_through; access.py:8420-8524 changed_by / run_objects / file_commands",
     "sql/2_snapshot_verify.sql:60-62 (RUN_BY)"
    ],
    "sources": [
@@ -1096,7 +1096,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1113,7 +1113,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1130,7 +1130,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1147,7 +1147,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1164,7 +1164,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1181,7 +1181,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1198,7 +1198,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1215,7 +1215,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1232,7 +1232,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1249,7 +1249,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1266,7 +1266,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1283,7 +1283,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1300,7 +1300,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1317,7 +1317,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1334,7 +1334,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1351,7 +1351,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1368,7 +1368,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1385,7 +1385,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "cache.py:205"
   },
@@ -1484,7 +1484,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "README.md:257, 258-259"
+    "README.md:258, 258-259"
    ],
    "evidence": "cache.py:273-274"
   },
@@ -1567,8 +1567,8 @@
     "sql/1_setup.sql:1513-1523 (apps(): DESCRIBE STREAMLIT per app)"
    ],
    "read_by": [
-    "access.py:745 snapshot() (OPTIONAL)",
-    "access.py:2677 build() -> app_runs"
+    "access.py:776 snapshot() (OPTIONAL)",
+    "access.py:2708 build() -> app_runs"
    ],
    "evidence": "sql/1_setup.sql:150-158"
   },
@@ -1585,7 +1585,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:108-109"
   },
@@ -1602,7 +1602,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:108-109"
   },
@@ -1650,9 +1650,9 @@
     "sql/1_setup.sql:872-884 (P_SOURCE=SHOW or an error: UNAVAILABLE, no rows, run stays OK)"
    ],
    "read_by": [
-    "access.py:745 snapshot() (OPTIONAL, access.py:84)",
-    "access.py:2678-2679 build() -> cols_of",
-    "Direct mode: access.py:1941-1947 live() reads COLS_SQL (access.py:1180-1182) into the same key"
+    "access.py:776 snapshot() (OPTIONAL, access.py:84)",
+    "access.py:2709-2710 build() -> cols_of",
+    "Direct mode: access.py:1972-1978 live() reads COLS_SQL (access.py:1211-1213) into the same key"
    ],
    "sources": [
     "SNOWFLAKE.ACCOUNT_USAGE.COLUMNS (sql/1_setup.sql:864)"
@@ -1731,9 +1731,9 @@
     "procedure:SP_ACCESS_SNAPSHOT files(): stage links, sql/1_setup.sql:1155-1162 (STAGE_LOCATION only in a deep read, else kept from the last deep run)"
    ],
    "read_by": [
-    "access.py:745 snapshot() (OPTIONAL, access.py:84)",
-    "access.py:2680-2684 build() -> deps / dep_of (rows of objects not in the grants left out)",
-    "Direct mode: access.py:1934-1940 live() reads DEPS_SQL (access.py:1183-1187) into the same key"
+    "access.py:776 snapshot() (OPTIONAL, access.py:84)",
+    "access.py:2711-2715 build() -> deps / dep_of (rows of objects not in the grants left out)",
+    "Direct mode: access.py:1965-1971 live() reads DEPS_SQL (access.py:1214-1218) into the same key"
    ],
    "sources": [
     "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES (sql/1_setup.sql:869)",
@@ -1798,7 +1798,7 @@
      "type": "VARCHAR(10)",
      "nullable": true,
      "key": "",
-     "desc": "COPY (a write filled the column from the source column), READ (a query of only this object read the base column through it) or MOVE (a write read SOURCE_NAME and wrote OBJECT_NAME: an object copy hop; access.lineage_cols_sql access.py:2188-2192)",
+     "desc": "COPY (a write filled the column from the source column), READ (a query of only this object read the base column through it) or MOVE (a write read SOURCE_NAME and wrote OBJECT_NAME: an object copy hop; access.lineage_cols_sql access.py:2219-2223)",
      "pii": false,
      "evidence": "sql/1_setup.sql:167"
     },
@@ -1812,23 +1812,23 @@
      "evidence": "sql/1_setup.sql:169"
     }
    ],
-   "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + LIN_KEY (access.py:2497, GROUP BY sql/1_setup.sql:1821)",
+   "pk": "none declared (no PK/UNIQUE in DDL); logical key = RUN_ID + LIN_KEY (access.py:2528, GROUP BY sql/1_setup.sql:1821)",
    "pk_status": "inferred",
-   "versioning": "RUN_ID; the last OK run's rows with LAST_USED in the window are kept and the days from the one before their newest read again, folded per hop with MAX(LAST_USED) (sql/1_setup.sql:1804-1821; Direct mode access.lineage_start / lineage_merge, access.py:2503-2536); delete-by-run as the other DATA tables (sql/1_setup.sql:303)",
+   "versioning": "RUN_ID; the last OK run's rows with LAST_USED in the window are kept and the days from the one before their newest read again, folded per hop with MAX(LAST_USED) (sql/1_setup.sql:1804-1821; Direct mode access.lineage_start / lineage_merge, access.py:2534-2567); delete-by-run as the other DATA tables (sql/1_setup.sql:303)",
    "retention": "LINEAGE_DAYS = 365 days of ACCESS_HISTORY (sql/1_setup.sql:317, access.py:121); DATA_RETENTION_TIME_IN_DAYS = 0 (sql/1_setup.sql:177, sql/1_setup.sql:240-241)",
    "partition": "none (no clustering key in DDL)",
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT column_lineage() (async, later())",
     "sql/1_setup.sql:1793-1836",
-    "SELECT: lineage_cols_sql sql/1_setup.sql:1755-1791 (access.py:2161-2197 has an extra MOVE branch and filter; not verified)"
+    "SELECT: lineage_cols_sql sql/1_setup.sql:1755-1791 (access.py:2192-2228 has an extra MOVE branch and filter; not verified)"
    ],
    "read_by": [
-    "access.py:745 snapshot() (HISTORY + OPTIONAL, access.py:83-84)",
-    "access.py:2690-2731 build() -> lin_in / lin_out (COPY / READ; INFORMATION_SCHEMA objects left out unless INFO_SCHEMA); MOVE rows -> moved_from / moved_to (older copies: older=True)",
-    "Direct mode: access.py:1610-1611, access.py:1906-1914 live()"
+    "access.py:776 snapshot() (HISTORY + OPTIONAL, access.py:83-84)",
+    "access.py:2721-2762 build() -> lin_in / lin_out (COPY / READ; INFORMATION_SCHEMA objects left out unless INFO_SCHEMA); MOVE rows -> moved_from / moved_to (older copies: older=True)",
+    "Direct mode: access.py:1641-1642, access.py:1937-1945 live()"
    ],
    "sources": [
-    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY: OBJECTS_MODIFIED columns' directSources (COPY), BASE_OBJECTS_ACCESSED of single-object reads (READ), OBJECTS_MODIFIED x DIRECT_OBJECTS_ACCESSED (MOVE, access.py only) (access.py:2161-2197, sql/1_setup.sql:1765-1780)"
+    "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY: OBJECTS_MODIFIED columns' directSources (COPY), BASE_OBJECTS_ACCESSED of single-object reads (READ), OBJECTS_MODIFIED x DIRECT_OBJECTS_ACCESSED (MOVE, access.py only) (access.py:2192-2228, sql/1_setup.sql:1765-1780)"
    ],
    "evidence": "sql/1_setup.sql:160-177"
   },
@@ -1964,14 +1964,14 @@
    "written_by": [
     "procedure:SP_ACCESS_SNAPSHOT files()",
     "sql/1_setup.sql:1140-1190 (an error: UNAVAILABLE, this run's rows deleted, run stays OK)",
-    "Direct mode: access.py:1966-1979 live()"
+    "Direct mode: access.py:1997-2010 live()"
    ],
    "read_by": [
     "access.py:84 snapshot() (OPTIONAL)",
-    "access.py:2725 build() -> file_rows",
-    "access.py:8081-8158 last_reads / files_index / files_of",
-    "access.py:8203-8238 file_patterns / pattern_pill",
-    "server.py:3228-3250 files_card"
+    "access.py:2756 build() -> file_rows",
+    "access.py:8155-8319 last_reads / files_index / files_of",
+    "access.py:8364-8399 file_patterns / pattern_pill",
+    "server.py:3247-3269 files_card"
    ],
    "sources": [
     "SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY (sql/1_setup.sql:1029)",
@@ -2028,7 +2028,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:110-111"
   },
@@ -2045,7 +2045,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:110-111"
   },
@@ -2062,7 +2062,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:113-114"
   },
@@ -2079,7 +2079,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:113-114"
   },
@@ -2214,7 +2214,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:113-114"
   },
@@ -2349,7 +2349,7 @@
     "function:cache.py:sql_copy (cache.py:240-307)"
    ],
    "read_by": [
-    "the user with SQL (README.md:243-271); not the app (cache.py:7-8)"
+    "the user with SQL (README.md:244-272); not the app (cache.py:7-8)"
    ],
    "evidence": "access.py:113-114"
   }
@@ -2366,7 +2366,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USER_ROLE",
@@ -2379,7 +2379,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USER",
@@ -2392,7 +2392,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -2405,7 +2405,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_TAG",
@@ -2418,7 +2418,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -2431,7 +2431,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -2444,7 +2444,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2457,7 +2457,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1911-1914 (one run id per CALL)"
   },
   {
    "from": "TBL_ACCESS_FINDING",
@@ -2483,7 +2483,7 @@
    ],
    "cardinality": "N:1 (user may lack a profile row)",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:2040-2043; access.py:2661-2671"
+   "evidence": "sql/1_setup.sql:2040-2043; access.py:2692-2702"
   },
   {
    "from": "TBL_ACCESS_USER_ROLE",
@@ -2496,7 +2496,7 @@
    ],
    "cardinality": "N:M",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:2038-2039, 1271-1275; access.py:2661-2663, 1888"
+   "evidence": "sql/1_setup.sql:2038-2039, 1271-1275; access.py:2692-2694, 1888"
   },
   {
    "from": "TBL_ACCESS_GRANT",
@@ -2509,7 +2509,7 @@
    ],
    "cardinality": "N:M (role hierarchy, GRANTED_ON in ROLE/DATABASE_ROLE, PRIVILEGE USAGE)",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:2047-2051; access.py:2638-2642"
+   "evidence": "sql/1_setup.sql:2047-2051; access.py:2669-2673"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -2522,7 +2522,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:2668-2669"
+   "evidence": "access.py:2699-2700"
   },
   {
    "from": "TBL_ACCESS_USAGE",
@@ -2535,7 +2535,7 @@
    ],
    "cardinality": "N:M (KIND ROLE / SECONDARY ROLE)",
    "status": "inferred",
-   "evidence": "access.py:4207-4210"
+   "evidence": "access.py:4238-4241"
   },
   {
    "from": "TBL_ACCESS_TAG",
@@ -2548,7 +2548,7 @@
    ],
    "cardinality": "N:M (also exact match on the object's DB / DB.SCHEMA from split_name for inherited tags)",
    "status": "logical",
-   "evidence": "access.py:4240-4256"
+   "evidence": "access.py:4271-4287"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -2561,7 +2561,7 @@
    ],
    "cardinality": "N:M",
    "status": "logical",
-   "evidence": "access.py:4316-4331"
+   "evidence": "access.py:4389-4404"
   },
   {
    "from": "TBL_ACCESS_POLICY",
@@ -2574,7 +2574,7 @@
    ],
    "cardinality": "N:M (tag-based policy, OBJECT_NAME empty, case-insensitive)",
    "status": "logical",
-   "evidence": "access.py:4311, 3423"
+   "evidence": "access.py:4384, 3423"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -2587,7 +2587,7 @@
    ],
    "cardinality": "1:N",
    "status": "logical",
-   "evidence": "access.py:2676, 7567-7584"
+   "evidence": "access.py:2707, 7567-7584"
   },
   {
    "from": "TBL_ACCESS_STREAM",
@@ -2600,7 +2600,7 @@
    ],
    "cardinality": "N:1 (sensitive source table, rule 22)",
    "status": "logical",
-   "evidence": "access.py:9795-9812"
+   "evidence": "access.py:9956-9973"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2613,7 +2613,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:2687-2689"
+   "evidence": "access.py:2718-2720"
   },
   {
    "from": "TBL_ACCESS_OBJECT_USE",
@@ -2626,7 +2626,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:8932-8936"
+   "evidence": "access.py:9093-9097"
   },
   {
    "from": "TBL_ACCESS_FINDING",
@@ -2665,7 +2665,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1745-1746"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1745-1746"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2678,7 +2678,7 @@
    ],
    "cardinality": "N:1",
    "status": "inferred",
-   "evidence": "access.py:9915 (u in profile)"
+   "evidence": "access.py:10076 (u in profile)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2691,7 +2691,7 @@
    ],
    "cardinality": "N:M (name as ACCESS_HISTORY gives it)",
    "status": "inferred",
-   "evidence": "access.py:9915 (o in kinds), access.py:7685-7703"
+   "evidence": "access.py:10076 (o in kinds), access.py:7759-7777"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2704,7 +2704,7 @@
    ],
    "cardinality": "N:M",
    "status": "inferred",
-   "evidence": "access.py:9916-9917 (data_use(role) walks the role grants)"
+   "evidence": "access.py:10077-10078 (data_use(role) walks the role grants)"
   },
   {
    "from": "TBL_ACCESS_APP",
@@ -2743,7 +2743,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:893-894 (written with the run id); access.py:745 (read by run)"
+   "evidence": "sql/1_setup.sql:893-894 (written with the run id); access.py:776 (read by run)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2756,7 +2756,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:1818-1819 (written with the run id); access.py:745 (read by run)"
+   "evidence": "sql/1_setup.sql:1818-1819 (written with the run id); access.py:776 (read by run)"
   },
   {
    "from": "TBL_ACCESS_DEPENDENCY",
@@ -2769,7 +2769,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:2680-2684 (a row counts only when OBJECT_NAME is a known object, kinds from the grants)"
+   "evidence": "access.py:2711-2715 (a row counts only when OBJECT_NAME is a known object, kinds from the grants)"
   },
   {
    "from": "TBL_ACCESS_DEPENDENCY",
@@ -2782,7 +2782,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:7808-7818 (bases() walks deps level by level: a view on a view on a table)"
+   "evidence": "access.py:7882-7892 (bases() walks deps level by level: a view on a view on a table)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2797,7 +2797,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:8482-8534 (column_lineage() follows hops to both ends); access.py:8448-8469 (maybe_sens)"
+   "evidence": "access.py:8643-8695 (column_lineage() follows hops to both ends); access.py:8609-8630 (maybe_sens)"
   },
   {
    "from": "TBL_ACCESS_LINEAGE",
@@ -2812,7 +2812,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:8477-8479 (sens_col: a column is sensitive when its object / column is tagged); access.py:8472-8474 (sens_mark)"
+   "evidence": "access.py:8638-8640 (sens_col: a column is sensitive when its object / column is tagged); access.py:8633-8635 (sens_mark)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2825,7 +2825,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:2709-2719 (MOVE rows -> moved_from / moved_to, the copy hops of lineage_tree)"
+   "evidence": "access.py:2740-2750 (MOVE rows -> moved_from / moved_to, the copy hops of lineage_tree)"
   },
   {
    "from": "TBL_ACCESS_COLUMN",
@@ -2838,7 +2838,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "sql/1_setup.sql:879-880 (written with the run id); access.py:745 (read by run)"
+   "evidence": "sql/1_setup.sql:879-880 (written with the run id); access.py:776 (read by run)"
   },
   {
    "from": "TBL_ACCESS_COLUMN",
@@ -2851,7 +2851,7 @@
    ],
    "cardinality": "N:1",
    "status": "inferred",
-   "evidence": "access.py:2678-2679 (cols_of keyed by object name, looked up by the picked objects)"
+   "evidence": "access.py:2709-2710 (cols_of keyed by object name, looked up by the picked objects)"
   },
   {
    "from": "TBL_ACCESS_FILES",
@@ -2864,7 +2864,7 @@
    ],
    "cardinality": "N:1",
    "status": "logical",
-   "evidence": "access.py:745 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1176 (this run's id)"
+   "evidence": "access.py:776 (WHERE RUN_ID = last OK run); sql/1_setup.sql:1176 (this run's id)"
   },
   {
    "from": "TBL_ACCESS_FILES",
@@ -2878,7 +2878,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:8119-8133 (files_index by name); stage links in TBL_ACCESS_DEPENDENCY"
+   "evidence": "access.py:8280-8294 (files_index by name); stage links in TBL_ACCESS_DEPENDENCY"
   },
   {
    "from": "TBL_ACCESS_FILES",
@@ -2891,7 +2891,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:8152 (files_of target)"
+   "evidence": "access.py:8313 (files_of target)"
   },
   {
    "from": "TBL_ACCESS_ACTIVITY",
@@ -2904,7 +2904,7 @@
    ],
    "cardinality": "N:N",
    "status": "inferred",
-   "evidence": "access.py:7219-7238 (view_chain: the BASE row's view -> views in between, from the dependencies)"
+   "evidence": "access.py:7292-7311 (view_chain: the BASE row's view -> views in between, from the dependencies)"
   }
  ],
  "views": [
@@ -2952,9 +2952,9 @@
     "live sources (live / mine)",
     "fake()"
    ],
-   "filter": "RUN_ID = last OK run (access.py:715-745)",
+   "filter": "RUN_ID = last OK run (access.py:746-776)",
    "grain": "key per table: list of row dicts; run = one TBL_ACCESS_RUN row",
-   "evidence": "access.py:709-773 (snapshot), 1222-1656 (live), 815-973 (mine), 218-440 (fake)"
+   "evidence": "access.py:740-804 (snapshot), 1222-1656 (live), 815-973 (mine), 218-440 (fake)"
   },
   {
    "name": "TBL_ACCESS_*_PREV (DuckDB)",

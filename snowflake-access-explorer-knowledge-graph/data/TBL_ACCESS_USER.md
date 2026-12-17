@@ -24,6 +24,6 @@ DDL: `sql/1_setup.sql:44-54`. Grain: run x user.
 | LAST_SUCCESS_LOGIN | TIMESTAMP_LTZ | last login (personal activity data) | 53 |
 
 - Written: `sql/1_setup.sql:650-653` (`OBJECT_CONSTRUCT(*)`: the secondary-roles column name varies, `sql/1_setup.sql:649`) or `sql/1_setup.sql:660-667` (SHOW, when the full read is refused; a timeout fails the run, `sql/1_setup.sql:655-656`).
-- Read: `access.py:2667` (`profile`); `login_days` `access.py:4137-4139`; service / disabled `access.py:4148-4168`; default role `access.py:3378,5100`.
-- My access: from `DESC USER`; LAST_SUCCESS_LOGIN None + `LOGIN_UNKNOWN=True` (`access.py:1126-1131`).
+- Read: `access.py:2698` (`profile`); `login_days` `access.py:4168-4170`; service / disabled `access.py:4179-4199`; default role `access.py:3409,5100`.
+- My access: from `DESC USER`; LAST_SUCCESS_LOGIN None + `LOGIN_UNKNOWN=True` (`access.py:1157-1162`).
 - Which rules use which column (dormant, disabled, default role): inferred from CLAUDE.md rule list, not traced per rule here.

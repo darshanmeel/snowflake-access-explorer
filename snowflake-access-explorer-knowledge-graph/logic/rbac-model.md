@@ -18,44 +18,44 @@ flowchart LR
 
 ## Prefixes
 - `FUNC, TECH` from `ROLE_PREFIXES` (default `F_,T_`) (`access.py:76-79`).
-- `role_kind(name)`: admin -> database -> `FUNC` prefix = functional -> `TECH` prefix = technical -> object -> else group (PUBLIC included) (`access.py:2898-2910`); `kind_of()` adds user (`access.py:2885-2890`).
-- Tests rerun with `ROLE_PREFIXES=ZF_,ZT_` (`test_access.py:3131-3133`).
+- `role_kind(name)`: admin -> database -> `FUNC` prefix = functional -> `TECH` prefix = technical -> object -> else group (PUBLIC included) (`access.py:2929-2941`); `kind_of()` adds user (`access.py:2916-2921`).
+- Tests rerun with `ROLE_PREFIXES=ZF_,ZT_` (`test_access.py:3132-3134`).
 
 ## Role links
-- A GRANT row with `GRANTED_ON` in `ROLE_ON` = (`ROLE`, `DATABASE_ROLE`) and `PRIVILEGE = USAGE` is a role link (`access.py:2591`, `1856`).
-- OWNERSHIP on a role is a privilege, not a link; the role stays a role, not an object (`access.py:2638`, `1863-1867`).
-- Links granted to admin roles are dropped ("every custom role is also granted to SYSADMIN") (`access.py:2639-2642`); same in `facts()` (`access.py:9063-9064`).
+- A GRANT row with `GRANTED_ON` in `ROLE_ON` = (`ROLE`, `DATABASE_ROLE`) and `PRIVILEGE = USAGE` is a role link (`access.py:2622`, `1856`).
+- OWNERSHIP on a role is a privilege, not a link; the role stays a role, not an object (`access.py:2669`, `1863-1867`).
+- Links granted to admin roles are dropped ("every custom role is also granted to SYSADMIN") (`access.py:2670-2673`); same in `facts()` (`access.py:9224-9225`).
 
 ## Database roles
-- Named `DB.ROLE`; added to `db_roles` when granted on (`GRANTED_ON = DATABASE_ROLE`) or when a grantee has a dot (`access.py:2650-2653`).
-- `role_db()` reads the DB from `db_roles` membership, not name parsing of account roles (`access.py:2893-2895`).
-- SQL uses `DATABASE ROLE db.r` (`role_sql`, `access.py:5642-5644`); `can()` sets `use_role=None` for a database role (USE ROLE can't take one) (`access.py:6082`).
+- Named `DB.ROLE`; added to `db_roles` when granted on (`GRANTED_ON = DATABASE_ROLE`) or when a grantee has a dot (`access.py:2681-2684`).
+- `role_db()` reads the DB from `db_roles` membership, not name parsing of account roles (`access.py:2924-2926`).
+- SQL uses `DATABASE ROLE db.r` (`role_sql`, `access.py:5715-5717`); `can()` sets `use_role=None` for a database role (USE ROLE can't take one) (`access.py:6155`).
 - Fake data holds database roles, e.g. `DW.SC_C_CORE` (verified run).
 
 ## Default links / technical roles
-- Schema roles `<TECH><DB>_<SCHEMA>_OWNER|READ|WRITE|EXECUTE`, DB `<TECH><DB>_OWNER`; default links OWNER -> DB OWNER, READ -> WRITE (CLAUDE.md; fake schemas `access.py:231-239`). The link logic itself is data, not code: unclear where fake() builds the default links (not opened: `access.py:246-524`).
+- Schema roles `<TECH><DB>_<SCHEMA>_OWNER|READ|WRITE|EXECUTE`, DB `<TECH><DB>_OWNER`; default links OWNER -> DB OWNER, READ -> WRITE (CLAUDE.md; fake schemas `access.py:231-239`). The link logic itself is data, not code: unclear where fake() builds the default links (not opened: `access.py:246-531`).
 - Rule 18 maps the capability suffix to standard privileges `CAP_PRIVS` (`access.py:156-160`).
-- Never parse names for DB/schema: rule 3 uses grant data only (`access.py:9544-9545`).
+- Never parse names for DB/schema: rule 3 uses grant data only (`access.py:9705-9706`).
 
 ## Admin roles and account privileges (red)
 - `ADMIN = {ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN}` (`access.py:61`).
 - Admin kind has its own node style key in `ui.KINDS` / `SHAPE` (`ui.py:5-7`), colours from `ui.TOKENS` (`ui.py:16-19`); red per CLAUDE.md (inferred, exact hex not checked).
-- Account privileges: `priv_class` returns `admin` for `ACCOUNT` grants (`access.py:2934-2940`); `ui.PCLASS["admin"] = "Account"` (`ui.py:31`).
-- `admin_paths()`: per admin role at most `MAX_PATHS` paths, shortest first, via `shortest()` + `listed()` + `capped_paths()` (`access.py:3926-3932`), `account_privs()` (`access.py:4011-4017`), `admin_holders()` (`access.py:4031-4039`), `admin_ways()` (`access.py:4052-4059`).
+- Account privileges: `priv_class` returns `admin` for `ACCOUNT` grants (`access.py:2965-2971`); `ui.PCLASS["admin"] = "Account"` (`ui.py:31`).
+- `admin_paths()`: per admin role at most `MAX_PATHS` paths, shortest first, via `shortest()` + `listed()` + `capped_paths()` (`access.py:3957-3963`), `account_privs()` (`access.py:4042-4048`), `admin_holders()` (`access.py:4062-4070`), `admin_ways()` (`access.py:4083-4090`).
   Example: `admin_holders()` -> `ADMIN_01 > SECURITYADMIN`, `F_SECURITY > SYSADMIN`, `OPS_01 > SYSADMIN`; `account_privs("F_SECURITY")` -> `MANAGE GRANTS`.
-- `admin_holders()` keeps at most `MAX_PATHS` paths per grantee and admin role (`admin_ways()` counts them all) (`access.py:4031-4041`).
-- Object page banner: the admin paths of users (`from_user`) listed up to `MAX_ADMIN_PATHS` (20); `admin_users` and `admin_total` count all of them (`server.py:2447`, `server.py:2469`, `server.py:2523`).
+- `admin_holders()` keeps at most `MAX_PATHS` paths per grantee and admin role (`admin_ways()` counts them all) (`access.py:4062-4072`).
+- Object page banner: the admin paths of users (`from_user`) listed up to `MAX_ADMIN_PATHS` (20); `admin_users` and `admin_total` count all of them (`server.py:2466`, `server.py:2488`, `server.py:2542`).
 
 ## Objects with no holder
-- The object inventory adds an `OWNERSHIP` row for every object the grants miss; one whose owner is no role (an application, or the read named none) has no grantee: `tidy()` keeps it apart in `UNOWNED`, `build()` adds it to `kinds` only, so it is listed with no holder and never walked (`access.py:2834-2835`, `2010`, `1872-1874`; [reads.md](reads.md)).
-- Object types have one spelling (`spell()`, `access.py:2788-2791`): `EXTERNAL TABLE`, never `EXTERNAL_TABLE`; role links keep `ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`.
+- The object inventory adds an `OWNERSHIP` row for every object the grants miss; one whose owner is no role (an application, or the read named none) has no grantee: `tidy()` keeps it apart in `UNOWNED`, `build()` adds it to `kinds` only, so it is listed with no holder and never walked (`access.py:2865-2866`, `2010`, `1872-1874`; [reads.md](reads.md)).
+- Object types have one spelling (`spell()`, `access.py:2819-2822`): `EXTERNAL TABLE`, never `EXTERNAL_TABLE`; role links keep `ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`.
 
 ## Built-ins (hidden)
-- `BUILTIN` fnmatch patterns `SNOWFLAKE.*,SYSTEM_COMPUTE_POOL_*,SYSTEM$*` (`access.py:69-71`). `SNOWFLAKE_LEARNING_*` is no built-in: it counts in walks; only its PUBLIC > `SNOWFLAKE_LEARNING_ROLE` link is no rule 9 finding (`access.py:9603`).
-- `builtin_grant(g)`: held by a built-in role, or PUBLIC's grant on a built-in (`access.py:2608-2610`); `build(builtin=False)` moves them to `hidden` (`access.py:2634-2637`).
-- `builtin_info()`: label, grants, roles, objects for the fold box (`access.py:2858-2866`). Fake: 367 hidden grants, 353 objects (verified).
-- Graph: one `BUILTIN_NODE` fold box under PUBLIC (`access.py:5488-5491`, `builtin_info` `access.py:2858-2866`).
+- `BUILTIN` fnmatch patterns `SNOWFLAKE.*,SYSTEM_COMPUTE_POOL_*,SYSTEM$*` (`access.py:69-71`). `SNOWFLAKE_LEARNING_*` is no built-in: it counts in walks; only its PUBLIC > `SNOWFLAKE_LEARNING_ROLE` link is no rule 9 finding (`access.py:9764`).
+- `builtin_grant(g)`: held by a built-in role, or PUBLIC's grant on a built-in (`access.py:2639-2641`); `build(builtin=False)` moves them to `hidden` (`access.py:2665-2668`).
+- `builtin_info()`: label, grants, roles, objects for the fold box (`access.py:2889-2897`). Fake: 367 hidden grants, 353 objects (verified).
+- Graph: one `BUILTIN_NODE` fold box under PUBLIC (`access.py:5561-5564`, `builtin_info` `access.py:2889-2897`).
 - Default PUBLIC account privileges `DEFAULT_PUBLIC` are not rule 9 (`access.py:62-64`, `7370`).
 - `builtin=1` shows them: `session(view, sid, builtin)` -> `a.build(d, key, builtin)` (`server.py:331-357`, `server.py:345`).
-- Test: `test_builtin` (`test_access.py:1815`).
-- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2869-2875`, `server.py:3226`, `server.py:3515`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2536-2540`). Tests: `test_builtin_on` (`test_access.py:1879`), `test_builtin_hidden` (`test_server.py:2343`).
+- Test: `test_builtin` (`test_access.py:1816`).
+- `builtin_on(o)`: the built-in grants left out on o or its database and schema (count, holder roles), shown on Who has access and Can they? (`access.py:2900-2906`, `server.py:3245`, `server.py:3534`); `need_object(o)`: an object reached only through them answers 404 `builtin_hidden` (`server.py:2555-2559`). Tests: `test_builtin_on` (`test_access.py:1880`), `test_builtin_hidden` (`test_server.py:2388`).

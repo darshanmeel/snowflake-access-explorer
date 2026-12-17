@@ -11,12 +11,12 @@ flowchart LR
 ```
 
 ## What the source says
-- Optional, only to give everyone the local web app; not yet tested (README.md:401); any image with Python and `requirements-web.txt`, `HOST=0.0.0.0` — README.md:398-400, CLAUDE.md:50.
-- Login like a shared server: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, key pair `SNOWFLAKE_PRIVATE_KEY_FILE` mounted as a secret; SSO can't work; My access off — README.md:404-405, server.py:292-293.
-- Behind PrivateLink: the same `SNOWFLAKE_HOST` and private DNS as a shared server — README.md:336, processes/privatelink-login.md.
+- Optional, only to give everyone the local web app; not yet tested (README.md:402); any image with Python and `requirements-web.txt`, `HOST=0.0.0.0` — README.md:399-401, CLAUDE.md:50.
+- Login like a shared server: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, key pair `SNOWFLAKE_PRIVATE_KEY_FILE` mounted as a secret; SSO can't work; My access off — README.md:405-406, server.py:292-293.
+- Behind PrivateLink: the same `SNOWFLAKE_HOST` and private DNS as a shared server — README.md:337, processes/privatelink-login.md.
 - Inside detection is by active Snowpark session or `INSIDE=1`, not by a missing `SNOWFLAKE_ACCOUNT` — access.py:45-56 (fix of docs/review-2026-11-09.md:320-327).
-- Host allow-list: with `HOST=0.0.0.0` the server also answers machine names/IPs; add others to `ALLOWED_HOSTS` — README.md:337-338, server.py:5232-5236.
+- Host allow-list: with `HOST=0.0.0.0` the server also answers machine names/IPs; add others to `ALLOWED_HOSTS` — README.md:338-339, server.py:5333-5337.
 
 ## Not defined
-- No Dockerfile, service spec, compute pool or SQL for SPCS in the repo (tracked files checked); steps are unclear beyond README.md:398-406.
+- No Dockerfile, service spec, compute pool or SQL for SPCS in the repo (tracked files checked); steps are unclear beyond README.md:399-407.
 - SiS container runtime (not SPCS): `sql/4_streamlit.sql` creates only a warehouse-runtime app (no RUNTIME_NAME / COMPUTE_POOL) — sql/4_streamlit.sql:67-73; review finding on this — docs/review-2026-11-09.md:320-327. web/ST.md now says to use the local version if the component is blocked — web/ST.md:50.

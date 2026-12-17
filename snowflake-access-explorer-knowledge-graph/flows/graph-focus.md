@@ -25,7 +25,7 @@ sequenceDiagram
 
 1. A click on a box whose id the server knows (drawn nodes, combined boxes and their members) calls `onPick` and `onOnly(id)` at once; other boxes only open — web/src/components/Graph.tsx:141-153.
 2. Pages keep the focus in the URL: Map `focus` (with `sel`), the User and Role tabs `tfocus`; a new scope or filter clears it (`UNFOCUS`) — web/src/pages/Map.tsx:70, web/src/pages/Map.tsx:122, web/src/pages/Map.tsx:187, web/src/pages/User.tsx:41, web/src/pages/Role.tsx:145, web/src/pages/common.tsx:240.
-3. Every graph endpoint passes `focus=p.get("focus")` to `build_graph` / `tab_graph` — server.py:1349, server.py:1354, server.py:2127, server.py:3516, server.py:3638, server.py:4916, server.py:4922.
+3. Every graph endpoint passes `focus=p.get("focus")` to `build_graph` / `tab_graph` — server.py:1349, server.py:1354, server.py:2146, server.py:3535, server.py:3657, server.py:4996, server.py:5002.
 4. `build_graph(focus=)` narrows first, so a big account sends only those lines; a folded lane of the big graph (`lane:<i>`) is computed once per graph (`later`) — server.py:881-900.
 5. `narrow()`: a combined box opens into its members; a member picked inside an opened box opens it with only that member; a summary fold whose own lines do not reach its members stays one box; a box not drawn gives the whole graph and a note — server.py:821-878.
 6. `through()` keeps the focus and everything upstream and downstream of it; `cut()` drops other nodes, edges and empty lanes — server.py:791-812.
@@ -37,9 +37,9 @@ sequenceDiagram
 12. Lean graphs: a person's or role's graph and the access graph from a role or person are asked with `lean=1` (`lean(c)`: unless `every=1` or `builtin=1` is in the URL), so PUBLIC, databases, schemas and future grants are left out; the card says what was left out and offers to draw them (`every=1`) — web/src/pages/common.tsx:197-208, web/src/pages/User.tsx:15, web/src/pages/Role.tsx:97, web/src/pages/Map.tsx:85, web/src/pages/Map.tsx:94.
 
 ## Tests
-- `test_graph_focus`: only the lines through the box on every graph; the access graph's filters — test_server.py:1194.
-- `test_focus_keeps_way_in`: a holder fed only through a summary fold keeps its way in — test_server.py:412.
-- `test_crowded_lane`: a lane over `MAX_LANE` people folds even in a small graph — test_server.py:422.
+- `test_graph_focus`: only the lines through the box on every graph; the access graph's filters — test_server.py:1199.
+- `test_focus_keeps_way_in`: a holder fed only through a summary fold keeps its way in — test_server.py:413.
+- `test_crowded_lane`: a lane over `MAX_LANE` people folds even in a small graph — test_server.py:423.
 - `web/src/components/graphfocus.test.tsx`: the click, Show only this, Show all in the component.
 
 Related: [lazy-graph-box.md](lazy-graph-box.md).
