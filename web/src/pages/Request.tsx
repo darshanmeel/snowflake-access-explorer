@@ -22,12 +22,8 @@ export function RequestPageView() {
   const back = s.data ? subjectLink(s.data.subject) : { name };
   return (
     <>
-      <div className="ae-headrow">
-        <div>
-          {p.role && <button type="button" className="ae-link ae-crumb" onClick={() => c.nav("check", { ...back, obj: p.obj ?? "" })}>← Check access</button>}
-          <h2 className="ae-sr">Request access</h2>
-        </div>
-      </div>
+      <h2 className="ae-sr">Request access</h2>
+      {p.role && <button type="button" className="ae-link ae-crumb" onClick={() => c.nav("check", { ...back, obj: p.obj ?? "" })}>← Check access</button>}
       <div className="ae-ask"><span className="ae-ask-w">Let</span>
         {!mine && <Pick label="For (person or role)" value={name} user={!subjectIn(p, "request").role} what="users,roles"
           onPick={(v, i) => c.set({ ...pickSubject(v, i.kind === "user" ? [v] : [], i.kind === "user" ? [] : [v], "request"), obj: p.obj ?? s.data?.object ?? null, role: null, to: null })} />}
@@ -61,7 +57,7 @@ function Body({ d }: { d: RequestPage & { object: string } }) {
   const now = d.level ? (LEVEL_WORD[d.level] ?? d.level).toLowerCase() : null;
   return (
     <>
-    <p className="ae-answer">{d.has ? `${d.user} already has it` : choices.length ? <><span className="ae-mono">{d.suggestions[0]?.role ?? choices[0].role}</span> is the smallest existing role that lets {d.user} {d.need === "change" ? "change" : "read"} it{(d.suggestions[0]?.here.length ?? 0) > 0 && <b className="ae-bad">, and it also gives {d.suggestions[0].here.join(", ")}</b>}</> : "No existing role fits"}</p>
+    <p className="ae-answer">{d.has ? `${d.user} already has it` : choices.length ? <><span className="ae-mono">{d.suggestions[0]?.role ?? choices[0].role}</span> is the smallest existing role that lets {d.user} {d.need === "change" ? "change" : "read"} it{(d.suggestions[0]?.here.length ?? 0) > 0 && <b className="ae-bad">, and it also gives {d.suggestions[0].here.join(", ")}</b>}</> : viaNew ? <><span className="ae-mono">{viaNew}</span> fits, but a database role can't be granted to a person: the text below wraps it in a new account role</> : "No existing role fits"}</p>
     <div className="ae-req ae-req-one">
       <section className="ae-card ae-req-form" aria-label="Request">
         <h3>{d.suggestions[0] ? `${d.suggestions[0].role} brings least extra` : "The request"}</h3>

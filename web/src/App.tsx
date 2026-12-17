@@ -197,8 +197,8 @@ function PrintHead({ meta, page, params }: { meta: Meta; page: Page; params: Par
  * open entry lists its page's main tabs under it (SideSlot). person / role: the Access page asked for a user or a role. */
 const MENU: [string, { label: string; pages: Page[]; role?: boolean; person?: boolean }[]][] = [
   ["", [{ label: "Home", pages: ["home"] }]],
-  ["Access", [{ label: "Check access", pages: ["check"] }, { label: "People", pages: ["access", "see", "user"], person: true }, { label: "Roles", pages: ["access", "see", "role"], role: true },
-    { label: "Objects", pages: ["object"] }, { label: "Access map", pages: ["graph"] }, { label: "Compare roles", pages: ["compare", "request"] }]],
+  ["Access", [{ label: "Check access", pages: ["check", "request"] }, { label: "People", pages: ["access", "see", "user"], person: true }, { label: "Roles", pages: ["access", "see", "role"], role: true },
+    { label: "Objects", pages: ["object"] }, { label: "Access map", pages: ["graph"] }, { label: "Compare roles", pages: ["compare"] }]],
   ["Data flow", [{ label: "Table lineage", pages: ["tablelineage"] }, { label: "Column lineage", pages: ["collineage"] }, { label: "Activity log", pages: ["activity"] }]],
   ["Risk", [{ label: "Findings", pages: ["rules"] }, { label: "Sensitive data", pages: ["sensitive", "flow"] },
     { label: "Waste and savings", pages: ["waste", "objuse", "usage"] }, { label: "Change plan", pages: ["whatif"] }]],

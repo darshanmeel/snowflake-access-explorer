@@ -102,7 +102,8 @@ function Grid({ d, q, setQ, signTab }: { d: GridPage; q: string; setQ: (q: strin
     <>
       <div className="ae-headrow">
         <p className="ae-answer">
-          {d.counts.people.toLocaleString("en-US")} people {isObj ? "hold" : "can reach"} {what}{d.counts.stale > 0 && <>, {d.counts.stale.toLocaleString("en-US")} of them inactive</>}
+          {d.counts.people.toLocaleString("en-US")} {people ? "people" : "users"} {isObj ? "hold" : "can reach"} {what}{d.counts.stale > 0 && <>, {d.counts.stale.toLocaleString("en-US")} of them inactive</>}
+          {people && <span className="ae-muted ae-small"> · service users and disabled ones apart (People only)</span>}
         </p>
       </div>
       <Fold label="Scope, people, filter, CSV" on={stale || !people || !hide || d.scope !== "sensitive"}>
@@ -155,7 +156,7 @@ function Grid({ d, q, setQ, signTab }: { d: GridPage; q: string; setQ: (q: strin
               })}
               {admins.length > 1 && (
                 <div role="row" className="ae-rgrid-row ae-rgrid-group" style={{ gridTemplateColumns: tpl }}>
-                  <span className="ae-rgrid-who"><b>Admin holders · {admins.length} people</b>
+                  <span className="ae-rgrid-who"><b>Admin holders reaching this · {admins.length} people</b>
                     <span className="ae-muted ae-small" title={admins.join(", ")}>{admins[0]}{admins.length > 1 ? ` +${admins.length - 1}` : ""}</span></span>
                   <span className="ae-gcell ae-lvl-admin" style={{ gridColumn: `span ${d.columns.length}` }}>Admin on every object shown: reached through the roles granted to an admin role</span>
                   <Dec who={`the ${admins.length} admin holders`} v={admins.every((u) => dec[u] === "keep") ? "keep" : admins.every((u) => dec[u] === "revoke") ? "revoke" : undefined}

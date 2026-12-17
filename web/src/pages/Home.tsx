@@ -225,7 +225,7 @@ function Attention({ d }: { d: HomePage }) {
       {all > 0 && !off("tags") && (
         <Card help={HELP["home.idle"]} title={idle ? `${idle.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} readers of sensitive data ${idle === 1 ? "is" : "are"} inactive` : `${all.toLocaleString("en-US")} can read sensitive data, all in use`}>
           <div className="ae-dots" role="img" aria-label={rs.map((x) => `${x.label} ${x.n}`).join(", ")}>{pic.rows.flatMap((x) => Array.from({ length: x.dots }, (_, k) => <i key={`${x.id}${k}`} className={`ae-d-${x.id}`} />))}</div>
-          <div className="ae-dotkey">{rs.map((x) => <span key={x.id}><i className={`ae-d-${x.id}`} />{x.label}: {x.n.toLocaleString("en-US")}</span>)}
+          <div className="ae-dotkey">{rs.map((x) => <span key={x.id}><i className={`ae-d-${x.id}`} />{x.id === "admin" ? "Admin, reading only through an admin role" : x.label}: {x.n.toLocaleString("en-US")}</span>)}
             {pic.per > 1 && <span>1 dot = about {pic.per.toLocaleString("en-US")} people</span>}</div>
         </Card>
       )}
