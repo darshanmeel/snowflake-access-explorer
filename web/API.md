@@ -304,7 +304,8 @@ Reads the logged-in user's own access (see sessions; `?fresh=1` reads Snowflake 
 
 ### GET /api/home?view=
 
-Home. Shared data names no person until one is picked (`me` null); `view=mine`: `me` = the signed-in user with
+Home. `loads` (shared, null without activity; `server.home_loads()`): Loads to look at counted by the worst flag
+(`total`, `failed`, `missed`, `other`, `days`) and the first five `LoadAlert` rows. Shared data names no person until one is picked (`me` null); `view=mine`: `me` = the signed-in user with
 `counts` (their read / change / own ladder). Shared only (null in mine): `risks` (findings per severity),
 `per_rule` (findings per rule number), `rule_sev` (per severity, then rule), `subjects` (distinct people and roles per
 severity), `act_first` (Critical, then High rules, fewest findings first, the first 5: `num`, `severity`, `title`,
@@ -360,7 +361,11 @@ people with access.
             "type": "TABLE", "sensitive": true, "page": "object", "answer": "8 people have access"}], "total": 2}
 ```
 
-### GET /api/list?what=users|roles|objects|types|databases|role_holders|user_holders|direct_holders[,...]&type=&role=&q=&limit=&view=
+### GET /api/list?what=users|roles|objects|types|databases|role_holders|user_holders|direct_holders|starters[,...]&of=&type=&role=&q=&limit=&view=
+
+`what=starters&of=users|roles|objects|lineage` (`server.starters()`): where an empty picker starts, six items with a
+`note` saying why: the people or roles with the most findings, the sensitive objects most people can read, the tables
+that feed the most others.
 
 Picker options. users: `a.users` (+ type, status); roles: `a.roles` (+ kind); objects: `a.objects` (`type=` one
 object type, + type); types: `sorted(set(a.kinds.values()))`; databases: database names of `a.objects`, kept once per
@@ -495,11 +500,13 @@ Admin role: `admin: true`, no effective privileges or roles listed, a `bad` bann
 `404 not_found` with `message` pointing to People with admin roles on Risks & fixes. The role's walks (`role_ctx`, held by, stats) are
 kept once per data set and filters.
 
-### GET /api/held?<the role page's params>&tab=users|roles|all&q=&sort=&dir=1|-1&offset=0&limit=50
+### GET /api/held?<the role page's params>&tab=users|roles|all&group=1&q=&sort=&dir=1|-1&offset=0&limit=50
 
 Role page, held by, paged on the server (PUBLIC is held by every user): `{"rows": [HeldRow], "total", "offset",
 "limit"}`. `sort`: a column key (`g` grantee, `k` kind, `s` status, `d` depth, `n` paths, `l` if revoked, `path`;
-none: shortest chain first). `GET /api/held.csv` with the same params: every row.
+none: shortest chain first). `GET /api/held.csv` with the same params: every row. `group=1`
+(`server.fold_same_path()`): three or more people holding the role by the same path are one row, `grantee` "14
+people", `members` the names, `status` their counts ("1 dormant, 11 active").
 
 ### GET /api/object?view=&name=&type=&priv=&active=0&users=0&m_offset=0&limit=50
 
@@ -695,6 +702,9 @@ or a role held then).
 
 ### GET /api/request?view=&name=|user=|for_role=&obj=&need=read|change&role=&to=
 
+`rows_blocked` `{policy, reason}` when the grant is held but the object's row access policy returns no rows for them
+(as Can they? answers Partly); else null.
+
 For a person (`name=` / `user=`) or a role (`for_role=`; `role=` here is the role picked on Can they?): for a role the
 grant is GRANT ROLE x TO ROLE <for_role>, `asked.to` is that role, and every suggestion says how many people holding it
 get it too (`people`, `broad` when more than `BROAD_PEOPLE`).
@@ -768,6 +778,10 @@ database picker searches `/api/list?what=databases`.
 ```
 
 ### GET /api/sensitive?view=&tag=&db=&people=0&a=&b=&o_offset=0&r_offset=0&limit=50
+
+Who did read: `kpis.did` (of every reader, those with a read of a sensitive object in the activity or object use,
+`a.sens_reads()`) and `kpis.did_idle` (of them, inactive now); each reader row has `read_last` and `read_objects`.
+Readers are listed inactive first, then those reading only through an admin role, then the rest.
 
 Sensitive data. Producers: `a.governance_kpis()`, `a.cached("sens", a.sensitive)`, `a.sensitive_rank()` (once per
 data set), `a.sens_readers(objects)` + `a.sens_path(u, objects)` (readers from the role side: `a.sens_roles()`, no
@@ -1097,7 +1111,9 @@ bytes first; `sort` = object | seconds | queries | bytes | last), empty for `ove
 
 What changed: `a.diff(prev)` between the loaded snapshot and the previous one (`cache.prev(key)`: the copy kept in
 `.cache/` when a newer run arrived; fake mode: `a.fake_previous()`). `available` false with `reason` inside Snowflake,
-in My access, with `CACHE_HOURS=0` or before a second run. `subject` (user, role or object) keeps the events about it.
+in My access, with `CACHE_HOURS=0` or before a second run; then `recent` lists the CREATE / ALTER / DROP of tables
+and views in the activity's last 7 days (`server.recent_ddl()`: `last`, `user`, `role`, `object`, `op`, `queries`).
+`subject` (user, role or object) keeps the events about it.
 The diff compares reach per granted role (`a.facts`, `a.moved`: only roles whose grants changed and the roles above
 them are walked), never every (user, object) pair; the previous snapshot's rule findings come from
 `.cache/<key>.prev.rules.pkl` (set aside when a newer run's rules were saved), else they are checked again. A refresh
@@ -1126,7 +1142,11 @@ boxes and a + or crossed-out link; `privilege` is `role` for a role grant). With
 `{"new": {"High": 4, ...}, "fixed": {...}}` for the strip of new against fixed findings (`null` with `subject`). Watched
 questions are kept in the browser (localStorage `ae-watch`) and asked again through `/api/check` and `/api/who`.
 
-### GET /api/activity?view=&name=|user=|role=&as=&focus=&kinds=
+### GET /api/activity?view=&name=|user=|role=&as=&focus=&kinds=&part=loads
+
+`part=loads` with no subject: Loads to look at (`a.load_alerts()`): `{"rows": [LoadAlert], "days": 7, "available",
+"reason"}`, one row per table, stage or pipe whose loads or writes broke their usual pattern in the last 7 days
+(`flags`: kind → days; `text`: the usual pattern and what is off; `last`: the last good load), failures first.
 
 Activity tab of an object (`name`), a person (`user`) or a role (`role`): use over the last `days` (60,
 `ACTIVITY_DAYS`) from `TBL_ACCESS_ACTIVITY` (ACCESS_HISTORY, QUERY_HISTORY, SESSIONS: query metadata, never query
