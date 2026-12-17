@@ -754,7 +754,8 @@ export interface Nearest {
 }
 
 /** Who Can they? / Request access asks about: a user or a role (separate namespaces; id as in a.uid). */
-export interface Subject { kind: NodeKind; name: string; id: string; user: boolean; people: number | null; database: string | null }
+export interface Subject { kind: NodeKind; name: string; id: string; user: boolean; people: number | null; database: string | null;
+  status?: UserStatus | null; login?: string | null } // a user's status and last login: a disabled or dormant one is the answer first
 
 /** Can they? on a database or schema: read (SELECT), dml (SELECT + INSERT/UPDATE/DELETE/TRUNCATE), ddl (OWNERSHIP). */
 export interface Inside {

@@ -63,6 +63,9 @@ function Body({ d }: { d: CheckPage }) {
   return (
     <>
       <BuiltinNote b={d.builtin} />
+      {d.subject.user && d.subject.status && d.subject.status !== "active" && <Banner tone={d.subject.status === "disabled" ? "bad" : "warn"}
+        title={`${d.subject.name} ${d.subject.status === "never" ? "has never logged in" : `is ${d.subject.status}`}${d.subject.login && d.subject.status !== "never" ? `: last login ${d.subject.login}` : ""}`}
+        lines={[d.subject.status === "disabled" ? "A disabled user can't log in: no grant below works until the user is enabled again." : "Check this first: access that worked before may fail for login or password reasons, not grants."]} />}
       <Tabs nav active={at} onChange={(k) => c.set({ show: k === first ? null : k, part: null })} tabs={tabs} />
       {at !== "cut" && <section className={`ae-verdict ae-verdict-${d.verdict}`} aria-label="Answer">
         <div className="ae-verdict-head">

@@ -3382,7 +3382,8 @@ def subject_of(u, user):
     """Who the question is about: kind (user or role kind), name, id (a.uid), user, people (users holding a role),
     database (of a database role, else None)."""
     return dict(kind="user" if user else nk(u), name=u, id=a.uid(u, user), user=user,
-                people=None if user else len(a.ups(u)[1]), database=None if user else a.role_db(u))
+                people=None if user else len(a.ups(u)[1]), database=None if user else a.role_db(u),
+                status=a.status(u) if user else None, login=login(u)[0] if user else None)  # a disabled user is the reason first
 
 
 MAX_WH = 10  # Can they?: warehouses named in the note under the answer
