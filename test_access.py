@@ -237,6 +237,12 @@ def test_sensitive():
     assert a.clear_for("ARRAY_CONTAINS(CURRENT_ROLE()::VARIANT, ARRAY_CONSTRUCT('A'))") is None
     assert a.clear_for("IS_DATABASE_ROLE_IN_SESSION('R')") is None
     assert a.clear_for("CURRENT_USER() = 'U' OR IS_ROLE_IN_SESSION('X')")[1] is False
+    # a deny-list names the masked roles, never "sees clear": unknown, as is any NOT
+    for deny in ("CASE WHEN IS_ROLE_IN_SESSION('X') THEN '***' ELSE VAL END", "CASE WHEN NOT IS_ROLE_IN_SESSION('X') THEN VAL END",
+                 "IFF(IS_ROLE_IN_SESSION('A'), SHA2(VAL), VAL)", "CASE WHEN IS_ROLE_IN_SESSION('A') THEN VAL WHEN IS_ROLE_IN_SESSION('B') THEN NULL END"):
+        assert a.clear_for(deny) is None, deny
+    assert a.clear_for("IFF(IS_ROLE_IN_SESSION('A'), VAL, '***')")[0] == {"A": "session"}
+    assert a.clear_for("CASE WHEN CURRENT_ROLE() = 'A' THEN VAL::STRING ELSE '***' END")[0] == {"A": "primary"}
     pl = {p["name"].split(".")[-1]: p for p in map(a.pol, a.policies)}
     assert pl["MP_IP"]["clear"] is None
     assert a.policies_of("FINANCE.REPORT.TBL_REVENUE")["rows"][0]["args"] == "REGION"

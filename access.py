@@ -4349,6 +4349,48 @@ SQL_OK = {"IS_ROLE_IN_SESSION", "CURRENT_ROLE", "CURRENT_USER", "INVOKER_ROLE", 
           "OBJECT_INSERT", "CURRENT_DATE", "CURRENT_TIMESTAMP", "WHEN", "THEN"}
 
 
+ROLE_CHECK = re.compile(r"IS_ROLE_IN_SESSION|CURRENT_ROLE")
+BARE = re.compile(r"^\(?\s*[A-Z_][A-Z0-9_$]*\s*\)?(\s*::\s*[A-Z_]+(\s*\([0-9, ]+\))?)?$")  # the column itself, maybe cast
+
+
+def args_of(b, at):
+    """The top-level arguments of the call whose "(" is at b[at]."""
+    out, depth, cur, q = [], 0, "", False
+    for ch in b[at + 1:]:
+        if ch == "'":
+            q = not q
+        if not q and ch in "(" :
+            depth += 1
+        elif not q and ch == ")":
+            if depth == 0:
+                return out + [cur.strip()]
+            depth -= 1
+        if not q and ch == "," and depth == 0:
+            out, cur = out + [cur.strip()], ""
+            continue
+        cur += ch
+    return out + [cur.strip()]
+
+
+def bare(v):
+    """The column itself (maybe cast), not NULL."""
+    return bool(BARE.match(v.strip())) and v.strip("() ") != "NULL"
+
+
+def role_shows_value(b):
+    """Whether every role check in a masking body leads to the column itself (an allow-list): CASE WHEN <role check>
+    THEN <value> and IFF(<role check>, <value>, ...). A role check that leads to '***', NULL or a hash is a deny-list:
+    the roles named are the masked ones, so they are no "sees clear"."""
+    for cond, val in re.findall(r"WHEN\s+(.+?)\s+THEN\s+(.+?)(?=\s+WHEN\s|\s+ELSE\s|\s+END\b|$)", b, re.S):
+        if ROLE_CHECK.search(cond) and not bare(val):
+            return False
+    for m in re.finditer(r"\bIFF\s*\(", b):
+        xs = args_of(b, m.end() - 1)
+        if len(xs) >= 2 and ROLE_CHECK.search(xs[0]) and not bare(xs[1]):
+            return False
+    return True
+
+
 @functools.lru_cache(maxsize=4096)  # the same policy text on thousands of columns; read only, never changed
 def clear_for(body):
     """Roles that see a masking policy's value in clear (or a row policy's rows), from the policy text, not evaluated.
@@ -4361,6 +4403,8 @@ def clear_for(body):
     if re.search(r"\bSELECT\b|IS_DATABASE_ROLE_IN_SESSION|\w+\.\w+\s*\(", b):
         return None
     if set(re.findall(r"([A-Z_][A-Z0-9_$]*)\s*\(", b)) - SQL_OK:
+        return None
+    if re.search(r"\bNOT\b", b) or not role_shows_value(b):  # a deny-list: the roles named are the masked ones
         return None
     out = {r: "session" for r in re.findall(r"IS_ROLE_IN_SESSION\s*\(\s*'([^']+)'", b)}
     for m in re.finditer(r"CURRENT_ROLE\s*\(\s*\)\s*(?:=\s*'([^']+)'|IN\s*\(([^)]*)\))", b):
