@@ -863,6 +863,7 @@ export interface SensitivePage {
     unmasked: number;
     stale: string[]; // the first NAMES of stale_total
     stale_total: number; by?: { active: number; risky: number; admin: number; service: number } | null;
+    did?: number; did_idle?: number; // of those who can, how many did read one (a.sens_reads), and how many of them are inactive
   };
   objects: {
     object: string;
@@ -1669,6 +1670,8 @@ export interface ChangesPage {
   view: View;
   subject: string | null;
   available: boolean;
+  /** no earlier snapshot: the definition changes of the activity's last 7 days, newest first (server.recent_ddl) */
+  recent?: { last: string; user: string; role: string; object: string; op: string; queries: number }[] | null;
   reason?: string;
   events: ChangeEvent[]; // this page of the filter's events (f, offset; limit server.PAGE)
   events_total: number;

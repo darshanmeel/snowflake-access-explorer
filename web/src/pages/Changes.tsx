@@ -4,10 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { forget, useApi } from "../api/client";
 import type { ChangeEvent, ChangesPage, CheckPage, ListItem, WhoPage } from "../api/types";
-import { FilterChips, Fold, Card, EmptyState, FindingChip, Pager, Tabs } from "../components";
+import { FilterChips, Fold, Card, DataTable, EmptyState, FindingChip, Pager, Tabs } from "../components";
 import { useApp } from "../ctx";
 import { useSaved } from "./changeplan";
-import { Head, Load, Pick, Sel } from "./common";
+import { col, Head, Load, Pick, Sel } from "./common";
+
+type Recent = NonNullable<ChangesPage["recent"]>[number];
 import { answerOf, ICON, question, recheck, watches, watchId, type Filter, type Watch, type WatchKind } from "./history";
 import { PAGE } from "./paged";
 import { HELP } from "./help";
@@ -42,7 +44,18 @@ function Feed({ d, only }: { d: ChangesPage; only?: "access" | "findings" }) {
   const f = (only && (d.f as string) === only ? "all" : d.f ?? "all") as Filter;
   const top = (["Critical", "High"] as const).reduce((t, v) => t + (d.severity?.new[v] ?? 0), 0);
   const setF = (k: Filter) => c.set({ f: k === "all" ? null : k, ev_at: null });
-  if (!d.available) return <Card><EmptyState title="Nothing to compare with yet" art="wait">{d.reason}</EmptyState></Card>;
+  if (!d.available) return <>
+    <Card><EmptyState title="Nothing to compare with yet" art="wait">{d.reason}</EmptyState></Card>
+    {d.recent && <Card help={HELP["changes.recent"]} title={`Table and view changes in the last 7 days: ${d.recent.length}${d.recent.length >= 200 ? "+" : ""}`} sub="From the activity, newest first. Grants are not in it: those need an earlier copy to compare with">
+      <DataTable csv="recent_changes.csv" rows={d.recent} filter={d.recent.length > 10} limit={25} columns={[
+        col("last", "When (UTC)", (r: Recent) => r.last, { wrap: "nowrap" }),
+        col("op", "Change", (r: Recent) => r.op.replace(/_/g, " ").toLowerCase()),
+        col("object", "Object", (r: Recent) => r.object, { wrap: "wrap", render: (r: Recent) => <button type="button" className="ae-link ae-mono" onClick={() => c.nav("object", { name: r.object, show: "activity" })}>{r.object}</button> }),
+        col("user", "Who", (r: Recent) => r.user, { render: (r: Recent) => <button type="button" className="ae-link ae-mono" onClick={() => c.nav("access", { user: r.user })}>{r.user}</button> }),
+        col("role", "Role", (r: Recent) => r.role), col("q", "Statements", (r: Recent) => r.queries, { num: true }),
+      ]} />
+    </Card>}
+  </>;
   const n = d.counts!;
   const said = (d.text ?? "").replace(/^Since [^:]*:\d\d: /, "").replace(/\.$/, "") || `Nothing changed since ${d.before}`;
   const gained = only === "access" ? (d.text?.match(/(\d+ (?:person|people) gained) sensitive access/)?.[1] ?? "").replace(/$/, " access to sensitive data").replace(/^ access.*/, "") : "";

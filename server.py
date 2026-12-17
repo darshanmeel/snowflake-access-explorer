@@ -2074,12 +2074,24 @@ def sens_readers_by():
     return {g: len(us - risky) for g, us in by.items()} | dict(risky=len(risky))
 
 
+def recent_ddl(days=7, lim=200):
+    """What changed with no earlier snapshot: the definition changes (CREATE, ALTER, DROP of tables and views) in the
+    activity's last days, newest first: [dict(last, user, role, object, op, queries)]; None without activity."""
+    if not a.act_state()[0]:
+        return None
+    since = (a.day(a.ref_time()) - a.timedelta(days=days)).isoformat()
+    xs = sorted((x for x in a.acts if x["ACTION"] == "DDL" and str(x["DAY"])[:10] > since),
+                key=lambda x: str(x.get("LAST_USED") or x["DAY"]), reverse=True)
+    return [dict(last=str(x.get("LAST_USED") or x["DAY"])[:16], user=x["USER_NAME"], role=x["ROLE_NAME"], object=x["OBJECT_NAME"],
+                 op=x.get("OPERATION") or x.get("QUERY_TYPE") or "DDL", queries=int(x["QUERIES"] or 0)) for x in xs[:lim]]
+
+
 def no_prev():
     """Why What changed has no earlier snapshot to compare with."""
     return ("Inside Snowflake the app keeps its data in memory only, so there is no earlier snapshot to compare with. "
             "Use the local version, which keeps the previous snapshot in .cache/." if a.INSIDE else
-            "No earlier snapshot yet: the app keeps the previous one in .cache/ when a refresh (Read Snowflake again "
-            "or Rebuild snapshot) brings a new one. Refresh after the next snapshot run, then come back."
+            "No earlier copy of the data yet: the next Read again keeps this one to compare with. Until then, the table "
+            "and view changes people and jobs made are listed from the activity."
             if cache.HOURS > 0 else "CACHE_HOURS=0 keeps nothing on disk, so there is no earlier snapshot.")
 
 
@@ -4070,7 +4082,7 @@ def changes_page(p, view):
         return out | dict(reason="What changed compares two shared snapshots: open it on the shared snapshot.")
     got = prev_data()
     if not got:
-        return out | dict(reason=no_prev())
+        return out | dict(reason=no_prev(), recent=recent_ddl())
     prev = got[0]
     d = diff_of(prev)
     ev = [e for e in d["events"] if not out["subject"] or out["subject"] in e["subjects"]]
@@ -4220,13 +4232,14 @@ def sensitive_page(p, view):
     # admin readers: the objects their admin roles reach through real links (sensitive_rank "admin"), never all of them
     ppl, adm = every("people"), every("admin") - set(who)  # the tiles count every reader, People only or not
     everyone = len(who) + len(adm)  # the Who can read tab without People only
+    did = a.sens_reads()
+    can = set(who) | adm  # before People only: the tiles count every reader
+    did_n, did_idle = sum(u in did for u in can), sum(u in did for u in can & idle)
     if people:
         who = {u: w for u, w in who.items() if not a.is_disabled(u) and not a.is_service(u)}
     admins, by_adm = a.admin_users(), Counter(u for r in rank for u in r["admin"])
     ad = sorted(u for u in adm if not (people and (a.is_disabled(u) or a.is_service(u))))
     us = sorted(who, key=lambda u: (-len(who[u][0]), u)) + ad
-
-    did = a.sens_reads()
 
     def reader(u):
         pr, w = a.profile.get(u) or {}, who.get(u)
@@ -4253,7 +4266,8 @@ def sensitive_page(p, view):
         kpis=dict(objects=len(rank), readers=everyone, columns=cols, whole=sum(not r["cols"] for r in rank), people=len(ppl), admin=len(adm),
                   disabled=len(every("disabled")), service=len(every("service")),
                   by=None if tg or db else sens_readers_by(),
-                  unmasked=sum(n - k for k, n in (r["masked"] for r in rank)), stale=stale[:NAMES], stale_total=len(stale)),
+                  unmasked=sum(n - k for k, n in (r["masked"] for r in rank)), stale=stale[:NAMES], stale_total=len(stale),
+                  did=did_n, did_idle=did_idle),  # who did read
         objects=[dict(object=r["object"], database=r["database"], schema=r["schema"], name=r["name"], type=r["kind"],
                       tags=[dict(label=k, origins=list(dict.fromkeys(v))) for k, v in
                             {lab: [o + (f" {c}" if c else "") for c2, t2, v2, o in r["tags"] if a.tag_label(t2, v2) == lab

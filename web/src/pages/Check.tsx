@@ -18,7 +18,8 @@ export function CheckPageView() {
   const mine = c.view === "mine";
   const asked = subjectIn(c.params);
   const name = asked.name ?? c.meta.default_user ?? "";
-  const s = useApi<CheckPage>(name ? "check" : null, { ...apiParams(c), ...(asked.role ? { role: name } : { name }) });
+  const obj = c.params.obj ?? c.params.on; // asked, never picked for them: a picked one answered a question nobody asked
+  const s = useApi<CheckPage>(name && obj ? "check" : null, { ...apiParams(c), ...(asked.role ? { role: name } : { name }) });
   return (
     <>
       <h2 className="ae-sr">Check access</h2>
@@ -28,13 +29,13 @@ export function CheckPageView() {
           : <Pick label="Person or role" value={name} user={!asked.role} what="users,roles" onPick={(v, i) => c.set({ ...pickSubject(v, i.kind === "user" ? [v] : [], i.kind === "user" ? [] : [v]), obj: c.params.obj ?? s.data?.object ?? null })} />}
         {s.data && <Sel label="Privilege" value={s.data.priv} onPick={(v) => c.set({ priv: v, do: null })}
           options={[...s.data.privileges.map((p): [string, string] => [p, p === "*" ? "do anything to" : p]),
-            ...s.data.not_applicable.map((p): [string, string] => [p, `${p} · not for this ${s.data!.type.toLowerCase()}`])]} />}
+            // only what applies to this object; one that does not stays listed only while it is the one asked
+            ...s.data.not_applicable.filter((p) => p === s.data!.priv).map((p): [string, string] => [p, `${p} · not for this ${s.data!.type.toLowerCase()}`])]} />}
         {!s.data && <span className="ae-ask-w">read or use</span>}
         <Pick label="Object" value={c.params.obj ?? s.data?.object ?? ""} width={340} what="objects" onPick={(v) => c.set({ obj: v })} />
         <span className="ae-ask-w">?</span>
       </div>
-      {name && !c.params.obj && !c.params.on && s.data && <p className="ae-hint-pick">No object picked yet: showing <b className="ae-mono">{s.data.object}</b>, one they can read. Pick the object you mean above.</p>}
-      {name ? <Load s={s}>{(d) => <Body key={`${d.subject.kind}:${d.user}:${d.object}:${d.priv}`} d={d} />}</Load> : <PickFirst />}
+      {name && !obj ? <PickFirst what="the object: the table, view or app they can't reach" /> : name ? <Load s={s}>{(d) => <Body key={`${d.subject.kind}:${d.user}:${d.object}:${d.priv}`} d={d} />}</Load> : <PickFirst />}
     </>
   );
 }

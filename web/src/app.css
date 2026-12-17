@@ -1359,9 +1359,16 @@ summary:focus:not(:focus-visible) { outline: none; }
 /* a pill in the object header that opens its Files and loads */
 .ae-otag-btn { border: 0; background: none; padding: 0; cursor: pointer; }
 .ae-otag-btn:hover .ae-ptag { text-decoration: underline; }
-/* Check access with no object picked: says which one it shows */
-.ae-hint-pick { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--ae-warn_ink); background: var(--ae-sunk); }
 .ae-linelist .ae-ptag { justify-self: start; width: max-content; max-width: 100%; }
 /* What to do first: the kind of fix is a label (coloured word), not a button-looking pill */
 .ae-act-row > summary .ae-act-kind, .ae-act-kind { background: none !important; border: 0; padding: 0; text-align: left; justify-self: start;
   font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+/* the data's age over a day, on top of every page */
+.ae-agenote { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; padding: 6px 12px; border-radius: 8px; font-size: 13.5px;
+  background: var(--ae-warn_bg); color: var(--ae-warn_ink); border: 1px solid var(--ae-warn_bd); }
+.ae-agenote.stale { background: var(--ae-bad_bg); color: var(--ae-bad_ink); border-color: var(--ae-bad_bd); font-weight: 600; }
+/* a picker's hit for someone not active (dormant, disabled): said before it is picked */
+.ae-pick-status { font-size: 11.5px; font-weight: 600; color: var(--ae-bad_ink); }
+/* the day bars' dates: a label every few days, under its bar */
+.ae-dayaxis { display: flex; gap: 1px; font-size: 11px; color: var(--ae-muted); }
+.ae-dayaxis span { flex: 1; min-width: 1px; overflow: visible; white-space: nowrap; }

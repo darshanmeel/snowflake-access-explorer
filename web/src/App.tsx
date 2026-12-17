@@ -161,7 +161,7 @@ export function Find({ view, onOpen }: { view: string; onOpen: (i: FindItem) => 
     <div className="find">
       <Combo<FindItem> label="Find" placeholder="Find anything" value="" clear min={2} wait={180} keyOf={(i) => i.id} onPick={onOpen}
         search={(q) => get<{ items: FindItem[] }>("find", { q, view, limit: "20" }).then((r) => r.items)}
-        render={(i) => <><span className="ae-mono">{i.name}{i.sensitive && <span className="ae-sens-word"> · sensitive</span>}</span><span className="ae-muted">{i.kind_label}</span></>} />
+        render={(i) => <><span className="ae-mono">{i.name}{i.sensitive && <span className="ae-sens-word"> · sensitive</span>}</span><span className="ae-muted">{i.kind_label}</span>{i.status && i.status !== "active" && <span className="ae-pick-status">{i.status}</span>}</>} />
     </div>
   );
 }
@@ -318,6 +318,20 @@ export const ago = (at: number, now: number) => {
   const h = Math.max(0, (now / 1000 - at) / 3600);
   return h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`;
 };
+
+/** Over a day old, said at the top of every page, not only in the menu: on-call reads the page, not the footer. */
+function AgeNote({ meta, reload, busy }: { meta: Meta; reload: () => void; busy: boolean }) {
+  const at = meta.run?.at;
+  if (!at || meta.mode === "fake") return null;
+  const h = (Date.now() / 1000 - at) / 3600;
+  if (h <= 24) return null;
+  return (
+    <p className={`ae-agenote${h > 24 * 7 ? " stale" : ""}`} role="status">
+      Data is {ago(at, Date.now()).replace(" ago", " old")} ({meta.run!.when.split(" · ")[0]}): anything since then is not shown.
+      <button type="button" className="ae-btn ae-btn-s" onClick={reload} disabled={busy}>Read again</button>
+    </p>
+  );
+}
 
 /** The data's age in the top bar, aged here every minute (a tab left open overnight still tells the truth): the dot
  * green under 24 h, amber over, red over 7 days, said in words when stale; a .cache/ copy read over 24 h ago says so. */
@@ -514,8 +528,9 @@ export function App({ onUrl }: { onUrl?: (query: string) => void } = {}) {
               <button type="button" className="ae-btn ae-btn-s" onClick={() => setNotice(null)}>Dismiss</button>
             </Banner>
           )}
-          <LoadLog active={!!busy || m.loading || loadingShared || !!bg} open={logOpen} onClose={() => setLogOpen(false)} poll={poll} />
+          <LoadLog active={!!busy || m.loading || loadingShared || !!bg} open={logOpen || (!meta && m.loading)} onClose={() => setLogOpen(false)} poll={poll} />
           {m.error && <ErrorBox e={m.error} />}
+          {meta && <AgeNote meta={meta} reload={reload} busy={!!busy || !!bg} />}
           {loc.params.lost && <Banner tone="warn" title={`No page called "${loc.params.lost}"`} lines={["Home is shown instead; the menu on the left lists every page."]} />}
           {!meta && !m.error && <Waiting />}
           {needMine && (

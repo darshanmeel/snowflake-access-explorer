@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { qs, useApi } from "../api/client";
 import type { FindingPage, FindingRow, Refs, RulesPage, Severity, WhatIfPage } from "../api/types";
-import { CodeOutput, copyText, EmptyState, MiniBar, Pager, PathText, SEVERITIES, Tabs } from "../components";
+import { Banner, CodeOutput, copyText, EmptyState, MiniBar, Pager, PathText, SEVERITIES, Tabs } from "../components";
 import { useApp, useOpen } from "../ctx";
 import { Load } from "./common";
 import { changeText, findingKey, inPlan, muted, plan, planTexts, rulesOff, toggleFix, useSaved, visible } from "./changeplan";
@@ -119,22 +119,23 @@ function Mute({ items }: { items: FindingRow[] }) {
 
 /** One group: a bar on a square-root scale, so thousands next to a few still shows both (the number is printed);
  * sevs: the bar split by severity (By person: which kind of findings, not only how many). */
-function Row({ head, count, n, max, sevs, open, onPick, children }: {
+function Row({ head, count, n, max, sevs, open, onPick, children, units = ["findings", "people"] }: {
   head: React.ReactNode; count: number; n: number; max: number; sevs?: Partial<Record<string, number>>; open: boolean; onPick: () => void; children: React.ReactNode;
+  units?: [string, string]; // each number says what it counts: 3 findings next to 11 people read as a mismatch
 }) {
   const w = max ? Math.round((100 * Math.sqrt(n)) / Math.sqrt(max)) : 0;
   return (
     <div className={`ae-rrow${open ? " open" : ""}`}>
       <button type="button" className="ae-rrow-head" aria-expanded={open} onClick={onPick}>
         <span className="ae-rrow-name">{head}</span>
-        <span className="ae-rrow-n">{count}</span>
+        <span className="ae-rrow-n">{count} <small className="ae-muted">{units[0]}</small></span>
         <span className="ae-rrow-bar">
           <span className="ae-sbar" title={sevs ? SEVERITIES.filter((s) => sevs[s]).map((s) => `${s} ${sevs[s]}`).join(" · ") : undefined}>
             <span style={{ width: `${w}%` }}>
               {sevs ? SEVERITIES.filter((s) => sevs[s]).map((s) => <span key={s} className={`ae-bar-${s.toLowerCase()}`} style={{ flex: sevs[s] }} />)
                 : <span className="ae-bar-high" style={{ flex: 1 }} />}
             </span>
-          </span><b>{n}</b>
+          </span><b>{n}</b> <small className="ae-muted">{units[1]}</small>
         </span>
       </button>
       {open && <div className="ae-rrow-body">{children}</div>}
@@ -176,9 +177,9 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
       <ul className="ae-points ae-points-lede">
         {top > 0 && <li><b className="ae-bad">{plural(top, "critical or high finding")}</b>{topRules ? ` across ${plural(topRules, "rule")}` : ""}</li>}
         <li>{plural(rules.length - Object.keys(d.skipped).length, "rule")} checked{pass > 0 && `, ${pass} pass`}</li>
-        {skipNote(d.skipped) && <li>{skipNote(d.skipped).trim().replace(/\.$/, "")}</li>}
         <li>Fixes go into a plan you test before touching Snowflake</li>
       </ul>
+      {skipNote(d.skipped) && <Banner tone="warn" title={skipNote(d.skipped).trim().replace(/\.$/, "")} lines={["Their findings are not counted. Set ROLE_PREFIXES (or the setting named) in .env, then read again."]} />}
       <Tabs nav={2} active={by} onChange={(k) => { c.set({ by: k === "rule" ? null : k, ...(k === "cause" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
         tabs={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause", count: by === "cause" ? d.groups_total : undefined }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
       <div className="ae-tiles">
@@ -212,7 +213,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
               : by === "cause" ? <><span className="ae-rrow-num">#{g.num}</span>{g.title} <span className="ae-muted">· </span><span className="ae-mono">{g.via}</span></>
               : <span className="ae-mono">{g.key || (by === "person" ? "No person affected" : "Not about one object")}</span>;
             return (
-              <Row key={g.key} head={head} count={g.count} n={g.n} max={max} sevs={by === "person" ? g.sevs : undefined} open={open === g.key} onPick={() => pick(g.key)}>
+              <Row key={g.key} head={head} count={g.count} n={g.n} max={max} units={by === "person" ? ["rules", "findings"] : ["findings", "people"]} sevs={by === "person" ? g.sevs : undefined} open={open === g.key} onPick={() => pick(g.key)}>
                 {by === "rule" && r && <p className="ae-rwhy">{r.why || r.meaning}</p>}
                 <GroupItems key={qs(q)} q={q} group={g.key}>{(items, _r, open) => {
                   const v = visible(items, [], all ? {} : mute);

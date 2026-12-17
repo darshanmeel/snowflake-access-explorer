@@ -287,6 +287,8 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
       {tab !== "risks" && <Tabs nav active={tab} onChange={(t) => c.set({ show: t === "risks" ? null : t })} tabs={[
         { key: "risks", label: "Now" },
         { key: "glance", label: "At a glance" }]} />}
+      {prefixOff(d.skipped) && <Banner tone="warn" title={`Rules 1 and 2 did not run: ${prefixOff(d.skipped)}`}
+        lines={["They check the role model (technical roles under functional ones). Set ROLE_PREFIXES in .env to this account's functional and technical role prefixes, e.g. ROLE_PREFIXES=FR_,TR_, then read again."]} />}
       {tab === "risks" && <>
       <Attention d={d} />
       {d.loads && <HomeLoads l={d.loads} />}
@@ -304,8 +306,6 @@ function Shared({ d, risks, k, prot }: { d: HomePage; risks: Record<string, numb
 
       {tab === "glance" && <section className="ae-home-sec" aria-labelledby="ae-glance-h">
         <h2 id="ae-glance-h" className="ae-home-sec-h">Your Snowflake at a glance</h2>
-        {prefixOff(d.skipped) && <Banner tone="warn" title={`Rules 1 and 2 did not run: ${prefixOff(d.skipped)}`}
-          lines={["They check the role model (technical roles under functional ones). Set ROLE_PREFIXES in .env to this account's functional and technical role prefixes, e.g. ROLE_PREFIXES=FR_,TR_, then read again."]} />}
       <Card help={HELP["home.risks"]} title={severityTakeaway(risks)} sub={grantsOff ? `${grantsOff.title}: not read` : `${plural(total, "finding")} in ${plural(ruleN, "rule")}`}
         right={<button type="button" className="ae-link" onClick={() => c.nav("rules", {})}>All {grantsOff ? "" : `${total.toLocaleString("en-US")} `}findings</button>}>
         <StackBar label={`Findings: ${sevParts(risks).map((p) => `${p.label} ${p.value}`).join(", ")}`} parts={sevParts(risks)} onPick={(s) => c.nav("rules", { sev: s })} />

@@ -93,6 +93,7 @@ function When({ d }: { d: AllActivityPage }) {
       <Card help={HELP["all.day"]} title="Queries per day" sub={`${xs[0].day} to ${xs[xs.length - 1].day}. Red: outside business hours.`}>
         <div className="ae-daybars" role="img" aria-label={`Queries per day, at most ${fmt(top)}`}>
           {xs.map((x) => <span key={x.day} title={`${x.day}: ${fmt(x.queries)} queries, ${fmt(x.off)} outside business hours`} style={{ height: `${(100 * x.queries) / top}%` }}><i style={{ height: `${x.queries ? (100 * x.off) / x.queries : 0}%` }} /></span>)}</div>
+        <div className="ae-dayaxis" aria-hidden>{xs.map((x, i) => <span key={x.day}>{i % Math.ceil(xs.length / 8) === 0 || i === xs.length - 1 ? x.day.slice(5) : ""}</span>)}</div>
       </Card>
       {d.hours !== false && <Card help={HELP["all.hours"]} title="Queries per weekday and hour (UTC)">
         <div className="ae-hourgrid" role="img" aria-label="Queries per weekday and hour">

@@ -500,6 +500,10 @@ export const HELP: Record<string, CardHelp> = {
     shows: ["One row per user, with the shortest path to a sensitive object"],
     use: ["Check each reader should be there"],
   },
+  "changes.recent": {
+    shows: ["Tables and views created, altered or dropped in the last 7 days, by whom and with which role, from the activity"],
+    use: ["Until an earlier copy exists: see what changed in the data's structure; grants need the earlier copy"],
+  },
   "home.loads": {
     shows: ["Loads and writes that broke their usual pattern in the last 7 days: failed files, a missed day, late, early or odd volume"],
     use: ["At 2 am: the first place to see what did not arrive; each name opens its Files and loads"],

@@ -1453,6 +1453,10 @@ def test_sens_did_read():
     rs = {r["user"]: r for r in js("/api/sensitive?part=readers&limit=0")["readers"]}
     assert rs["ANALYST_02"]["read_last"].startswith("2026-07") and rs["ANALYST_02"]["read_objects"] == 1
     assert rs["REPORT_01"]["read_objects"] >= 1 and any(r["read_last"] is None for r in rs.values())
+    k = js("/api/sensitive")["kpis"]
+    assert 0 < k["did"] <= k["readers"] and k["did_idle"] >= 1  # ANALYST_02
+    r = server.recent_ddl()  # What changed with no earlier copy: ENGINEER_01's ALTER on TBL_CUSTOMER, if within 7 days
+    assert all(x["op"] and x["object"] for x in r) and r == sorted(r, key=lambda x: x["last"], reverse=True)
 
 
 def test_waste():
@@ -1505,7 +1509,7 @@ def test_usage_changes():  # screens 13, 14
     try:  # Snowflake with no earlier copy in .cache/: explained, nothing compared
         server.MODE, server.cache.prev = "snowflake", lambda key: None
         x = server.changes_page({}, "shared")
-        assert x["available"] is False and ".cache/" in x["reason"]
+        assert x["available"] is False and "Read again" in x["reason"] and isinstance(x["recent"], list)
     finally:
         server.MODE, server.cache.prev = mode, prev
     m = {p["key"]: p["group"] for p in js("/api/meta")["pages"]}

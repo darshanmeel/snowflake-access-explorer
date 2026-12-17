@@ -49,6 +49,8 @@ export function SensitivePageView() {
             <Figs items={[
               { key: "r", n: k.readers.toLocaleString("en-US"), text: "can read at least one", note: (k.by ? [`${k.by.active.toLocaleString("en-US")} active`, k.by.risky && `${k.by.risky.toLocaleString("en-US")} inactive`, k.by.admin && `${k.by.admin.toLocaleString("en-US")} admins`, k.by.service && `${k.by.service.toLocaleString("en-US")} service`]
                 : [`${k.people.toLocaleString("en-US")} people`, k.disabled && `${k.disabled.toLocaleString("en-US")} disabled`, k.service && `${k.service.toLocaleString("en-US")} service`, k.admin && `${k.admin.toLocaleString("en-US")} admins`]).filter(Boolean).join(", ") },
+              ...(k.did != null ? [{ key: "d", n: k.did.toLocaleString("en-US"), text: "did read one", bad: (k.did_idle ?? 0) > 0,
+                note: k.did_idle ? `${k.did_idle.toLocaleString("en-US")} of them inactive now` : "in the activity and object use read", go: () => setPart("readers") }] : []),
               { key: "u", n: polOff ? "not read" : k.unmasked.toLocaleString("en-US"), text: "columns not masked", bad: !polOff && k.unmasked > 0, note: polOff ? undefined : [...new Set(d.objects.flatMap((o) => o.columns.filter((x) => !x.masked).map((x) => x.column)))].slice(0, 4).join(", ") || undefined },
               { key: "o", n: k.objects.toLocaleString("en-US"), text: k.objects === 1 ? "sensitive object" : "sensitive objects", note: `${k.columns.toLocaleString("en-US")} columns tagged, ${k.whole.toLocaleString("en-US")} whole objects` },
             ]} /></>}
@@ -85,7 +87,7 @@ export function SensitivePageView() {
                   col("t", "Type", (r: R) => r.type), col("s", "Status", (r: R) => r.status), col("l", "Last login", (r: R) => r.last_login_text),
                   col("ob", "Can read", (r: R) => r.objects ?? "through an admin role", { num: true }),
                   col("dr", "Did read", (r: R) => r.read_last ?? "", { wrap: "nowrap", help: "When they last read a sensitive object, and how many they read (activity and object use)",
-                    render: (r: R) => r.read_last ? <span className={r.status !== "active" ? "ae-bad" : ""}>{r.read_last.slice(0, 10)} · {r.read_objects}</span> : <span className="ae-muted">never</span> }),
+                    render: (r: R) => r.read_last ? <span className={r.status !== "active" ? "ae-bad" : ""}>{r.read_last.slice(0, 10)} · {r.read_objects} {r.read_objects === 1 ? "object" : "objects"}</span> : <span className="ae-muted">never</span> }),
                   col("ro", "Via roles", (r: R) => r.roles.join(", "), { wrap: "truncate" }),
                   pathCol<R>(d.refs),
                 ]} />
