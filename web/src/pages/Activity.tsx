@@ -198,7 +198,7 @@ function Activity({ d: raw }: { d: ActivityPage }) {
       </div>
       {!rows.length ? null : <>
       <Tabs nav={2} tabs={subs} active={sub} onChange={(k) => c.set({ asub: k === "overview" ? undefined : k }, { stay: true })} />
-      {sub === "overview" && d.what === "object" && <ObjOverview d={d} work={work} from={from} open={open} go={(k) => c.set({ asub: k }, { stay: true })} />}
+      {sub === "overview" && d.what === "object" && <ObjOverview d={d} work={work} from={from} days={days} open={open} go={(k) => c.set({ asub: k }, { stay: true })} />}
       {sub === "overview" && d.what !== "object" && <>
         {d.what === "app" ? <AppViewers d={d} /> : <Brief d={d} work={work} days={days} thru={d.readers ? readersIn(d.readers, from).reduce((a, x) => a + x.tn, 0) : 0} />}
         <WithWhat d={d} work={work} open={open} />
@@ -254,7 +254,8 @@ function Activity({ d: raw }: { d: ActivityPage }) {
 
 /** An object's Overview: four figures (who reads it, what writes it, off-hours, checks), the readers next to what
  * changes it (procedure, task or person), then every day of the period with the days a person changed it marked. */
-function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work; from: number; open: Open; go: (k: string) => void }) {
+/** days: the period picked; every figure and card names its window (What changes it reads the whole window). */
+function ObjOverview({ d, work, from, open, go, days }: { d: ActivityPage; work: Work; from: number; open: Open; go: (k: string) => void; days: number }) {
   const rows = d.rows!, n = (a: string) => rows.filter((r) => r.action === a).reduce((s, r) => s + r.queries, 0);
   const total = rows.reduce((s, r) => s + r.queries, 0), off = rows.reduce((s, r) => s + offOf(r, work), 0);
   const rd = d.readers ? readersIn(d.readers, from) : [];
@@ -265,13 +266,13 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
   return (
     <>
       <div className="ae-fig4">
-        <Tile label="read it" value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no one read it in the period; copies out of it are under Lineage"} />
-        <Tile label="writes" value={fmt(n("WRITE"))} cap={cb.length ? `by ${cb.slice(0, 2).map(who).join(" and ")}${cb.length > 2 ? ` and ${cb.length - 2} more` : ""}` : `${fmt(n("DDL"))} definition changes`} />
+        <Tile label={`read it · ${days} days`} value={fmt(rd.length)} cap={rd.length ? `${direct} directly · ${thru} through a view${both ? ` (${both} both)` : ""}` : "no one read it in the period; copies out of it are under Lineage"} />
+        <Tile label={`writes · ${days} days`} value={fmt(n("WRITE"))} cap={cb.length ? `by ${cb.slice(0, 2).map(who).join(" and ")}${cb.length > 2 ? ` and ${cb.length - 2} more` : ""}` : `${fmt(n("DDL"))} definition changes`} />
         <Tile label={`outside business hours (${tzl(work)})`} value={fmt(off)} tone={off ? "warn" : null} cap={`${total ? Math.round((100 * off) / total) : 0}% of ${fmt(total)} queries · people by hand, not scheduled runs`} />
         <Tile label={f.length === 1 ? "check to look at" : "checks to look at"} value={fmt(f.length)} tone={f.length ? "bad" : null} cap={f.length ? <button type="button" className="ae-link" onClick={() => go("checks")}>{f[0].title}</button> : "none on this object"} />
       </div>
       <div className="ae-two">
-        <Card help={HELP["activity.readers"]} title="Who reads it" right={<button type="button" className="ae-link" onClick={() => go("who")}>All {rd.length} in Who and how →</button>}>
+        <Card help={HELP["activity.readers"]} title={`Who reads it · ${days} days`} right={<button type="button" className="ae-link" onClick={() => go("who")}>All {rd.length} in Who and how →</button>}>
           {rd.length ? <ul className="ae-plain ae-readbars">{[...rd].sort((a, b) => b.dn + b.tn - a.dn - a.tn).slice(0, 5).map((x) => (
             <li key={x.user}>
               <button type="button" className="ae-link ae-mono" onClick={() => open("user", x.user)}>{x.user}</button>
@@ -286,7 +287,7 @@ function ObjOverview({ d, work, from, open, go }: { d: ActivityPage; work: Work;
             </li>))}</ul> : <p className="ae-muted">No reads in the period.</p>}
           <p className="ae-muted ae-small">Light bar: through a view (counted per view)</p>
         </Card>
-        <Card help={HELP["activity.changed_by"]} title="What changes it" right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run →</button>}>
+        <Card help={HELP["activity.changed_by"]} title={`What changes it · all ${d.days ?? days} days`} sub={(d.days ?? days) > days ? "Every run in the window read, not only the period picked" : undefined} right={cb.length > 0 && <button type="button" className="ae-link" onClick={() => go("files")}>Every run →</button>}>
           {cb.length ? cb.slice(0, 3).map((x) => (
             <div key={`${x.kind}${x.name}${x.users.join()}`} className={`ae-writer${x.kind === "direct" ? " ae-writer-hand" : ""}`}>
               <div><span className="ae-otag">{x.kind === "direct" ? "By hand" : x.kind === "task" ? "Task" : "Procedure"}</span> <b className="ae-mono">{x.kind === "direct" ? x.users.join(", ") : x.name}</b>{x.task && x.task !== x.name && <span className="ae-muted"> (task {x.task.split(".").pop()})</span>}</div>
@@ -310,7 +311,7 @@ function Brief({ d, work, days, thru = 0 }: { d: ActivityPage; work: Work; days:
     <div className="ae-log-tiles ae-log-three">
       <Tile label={`queries in ${days} days`} value={fmt(total)} cap={`${fmt(n("READ"))} reads, ${fmt(n("WRITE"))} writes, ${fmt(n("DDL"))} definition changes${thru ? `; reads through views (${fmt(thru)}) are not in this total` : ""}`} />
       <Tile label={`is the main client${cl[0] ? `, ${pc(sum(cl[0]))}` : ""}`} value={cl[0]?.key ?? "–"} cap={cl[0] ? (cl[1] ? `then ${cl.slice(1, 4).map((x) => x.key).join(", ")}` : "the only one") : ""} />
-      <Tile label="outside business hours" value={fmt(off)} cap={`${pc(off)} of all · people by hand`} tone={off ? "warn" : null} />
+      <Tile label="off-hours, by hand" value={fmt(off)} cap={`${pc(off)} of all · people, not scheduled runs (Hours of use counts every query)`} tone={off ? "warn" : null} />
     </div>
   );
 }
@@ -650,7 +651,7 @@ function Hours({ d, work }: { d: ActivityPage; work: Work }) {
   const inside = (h: number) => h >= work.start && h < work.end;
   const utc = (l: number) => l;  // rows are already in business time (localize)
   return (
-    <Sec title="Hours of use" sql="hours" sub={`Queries by hour of day, ${tzl(work)} (stored in UTC; slide to your business time: ${hh(work.start)}–${hh(work.end)} local, Monday to Friday) · business hours ${hh(work.start)}–${hh(work.end)} shaded · weekends count as off hours · most off-hours first · business time at the top`}
+    <Sec title="Hours of use" sql="hours" sub={`Every query, scheduled runs included (the off-hours figure counts people by hand), by hour of day, ${tzl(work)} (stored in UTC; slide to your business time: ${hh(work.start)}–${hh(work.end)} local, Monday to Friday) · business hours ${hh(work.start)}–${hh(work.end)} shaded · weekends count as off hours · most off-hours first · business time at the top`}
       right={<div className="ae-row">
         <Seg label="Hours of use by" value={by} items={[["user", "Users"], ["object", "Objects"]]} onPick={setBy} />
       </div>}>

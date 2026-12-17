@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApi } from "../api/client";
 import type { HeldRow, HoldCell, ListItem, RolePage } from "../api/types";
-import { Banner, Card, DataTable, EmptyState, FilterChips, Fold, Graph, KpiRow, NameList, PrivilegeTabs, StatusDot, Tabs, pathGraph, type TabItem } from "../components";
+import { Banner, Card, DataTable, EmptyState, FilterChips, Fold, Graph, KpiRow, NameList, PrivilegeTabs, StatusDot, Tabs, Toggle, pathGraph, type TabItem } from "../components";
 import { apiParams, useApp, useOpen } from "../ctx";
 import { lean, Banners, col, Controls, DataViews, GraphCard, Head, Load, NameLink, pathCol, Pick, Risks, ScopePick, Sel, Tog } from "./common";
 import { PagedTable } from "./paged";
@@ -46,6 +46,7 @@ function HeldBy({ d }: { d: RolePage }) {
   const o = useOpen(d.refs);
   const h = d.held_by;
   const [tab, setTab] = useState(h.users ? "users" : "all");
+  const [each, setEach] = useState(false); // people with the same path fold into one row unless asked for each
   const rows = tab === "users" ? h.rows.filter((r) => r.kind === "user") : tab === "roles" ? h.rows.filter((r) => r.kind !== "user") : h.rows;
   const n = tab === "users" ? h.users : tab === "roles" ? h.roles : h.total;
   const g = useMemo(() => pathGraph(rows.map((r) => ({ path: r.path, cls: "inherit" as const })),
@@ -61,11 +62,12 @@ function HeldBy({ d }: { d: RolePage }) {
         <div className="ae-muted"><p>{d.usage.used} of {d.usage.holders} users who hold it used it in the query history</p>
           {d.usage.unused.length > 0 && <Fold label={`Not used by ${(d.usage.holders - d.usage.used).toLocaleString("en-US")}`}><NameList items={d.usage.unused} total={d.usage.holders - d.usage.used} onOpen={(u) => c.nav("access", { user: u })} /></Fold>}</div>
       )}
-      <DataTable csv={`${d.role.name}_held_by_${tab}.csv`} rows={[]} server={{ path: "held", params: { ...apiParams(c), name: d.role.name, tab } }} rowTone={(r: HeldRow) => (r.kind === "admin" ? "bad" : r.loses_it ? "warn" : null)}
+      {tab !== "roles" && <Toggle label="One row per person" on={each} onPick={setEach} />}
+      <DataTable key={String(each)} csv={`${d.role.name}_held_by_${tab}.csv`} rows={[]} server={{ path: "held", params: { ...apiParams(c), name: d.role.name, tab, group: each ? null : "1" } }} rowTone={(r: HeldRow) => (r.kind === "admin" ? "bad" : r.loses_it ? "warn" : null)}
         columns={[
-          col("g", "Grantee", (r: HeldRow) => r.grantee, { wrap: "nowrap", render: (r: HeldRow) => <NameLink id={r.id} refs={d.refs} label={r.grantee} /> }),
+          col("g", "Grantee", (r: HeldRow) => r.grantee, { wrap: "nowrap", render: (r: HeldRow) => r.members ? <span title={r.members.join(", ")}>{r.grantee} <span className="ae-muted ae-small">{r.members.slice(0, 2).join(", ")}{r.members.length > 2 ? ", …" : ""}</span></span> : <NameLink id={r.id} refs={d.refs} label={r.grantee} /> }),
           col("k", "Kind", (r: HeldRow) => r.kind_label, { wrap: "nowrap" }),
-          col("s", "Status", (r: HeldRow) => r.status ?? "", { wrap: "nowrap", render: (r: HeldRow) => r.status && <><StatusDot s={r.status} /> {r.status}</> }),
+          col("s", "Status", (r: HeldRow) => r.status ?? "", { wrap: "nowrap", render: (r: HeldRow) => r.status && (r.members ? <span className={/disabled|dormant|never/.test(r.status) ? "ae-warn-word" : ""}>{r.status}</span> : <><StatusDot s={r.status} /> {r.status}</>) }),
           col("h", "Holds it", (r: HeldRow) => (r.direct ? "directly" : `through ${r.depth - 1 || 1} ${r.depth > 2 ? "roles" : "role"}`), { wrap: "wrap" }),
           ...(tab === "roles" ? [] : [col("u", "Used it", (r: HeldRow) => r.used ?? "", { num: true, help: "Queries run with this role, as primary or secondary role, in the query history", render: (r: HeldRow) => (r.used == null ? "" : r.used ? `${r.used.toLocaleString("en-US")} ${r.used === 1 ? "query" : "queries"}` : <span className="ae-muted">not recorded</span>) })]),
           col("l", "If revoked", revokeText, { wrap: "nowrap", help: "Direct holder: what removing its own grant does. Others: the roles every path goes through." }),

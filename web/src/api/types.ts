@@ -547,6 +547,7 @@ export interface WastePage {
 export type HoldCell = "direct" | "inherited" | "owner" | "lacks";
 
 export interface HeldRow {
+  members?: string[]; // a folded row (group=1): the people who hold it by the same path; status then counts them
   grantee: string;
   id: string;
   kind: NodeKind;

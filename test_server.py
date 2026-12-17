@@ -1466,6 +1466,12 @@ def test_request_rows_blocked():
     assert js("/api/request?name=FIN_01&obj=FINANCE.REPORT.TBL_REVENUE")["rows_blocked"] is None
 
 
+def test_held_folds_same_path():
+    """Held by folds people with the same path: F_FINANCE's 14 FIN users are one row with their status counts."""
+    full, fold = js(f"/api/held?name={a.FUNC}FINANCE&tab=users"), js(f"/api/held?name={a.FUNC}FINANCE&tab=users&group=1")
+    assert full["total"] == 14 and fold["total"] == 1 and len(fold["rows"][0]["members"]) == 14 and "dormant" in fold["rows"][0]["status"]
+
+
 def test_starters():
     """An empty picker offers where to start: most findings first, sensitive objects most people read, the tables feeding most."""
     us = js("/api/list?what=starters&of=users")["items"]

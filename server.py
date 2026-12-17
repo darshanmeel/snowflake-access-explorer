@@ -2229,9 +2229,34 @@ def held_tab_rows(p, view):
         text = lambda r: " ".join([r["grantee"], r["kind_label"], r["status"] or "", str(r["depth"]), str(r["count"]),
                                    revoke_text(r), *r["path"]]).lower()
         rows = [r for r in rows if all(w in text(r) for w in words)]
+    if p.get("group") == "1":
+        rows = fold_same_path(rows)
     if p.get("sort"):
         rows = sorted(rows, key=HELD_SORT.get(p["sort"], HELD_SORT["d"]), reverse=p.get("dir") == "-1")
     return c, rows
+
+
+def fold_same_path(rows, least=3):
+    """People who hold the role by the same path (from the first role on), least or more of them: one row "14 people"
+    with their status counts and members, the inactive counted first, so 14 copies of one chain don't bury the rest."""
+    by = {}
+    for r in rows:
+        if r["kind"] == "user" and not r["direct"]:
+            by.setdefault(tuple(r["path"][1:]), []).append(r)
+    out, done = [], set()
+    for r in rows:
+        k = tuple(r["path"][1:])
+        xs = by.get(k, []) if r["kind"] == "user" and not r["direct"] else []
+        if len(xs) < least:
+            out.append(r)
+        elif k not in done:
+            done.add(k)
+            st = Counter(x["status"] or "active" for x in xs)
+            out.append(xs[0] | dict(grantee=f"{len(xs)} people", kind_label="people, same path", members=[x["grantee"] for x in xs],
+                                    status=", ".join(f"{n} {s}" for s, n in sorted(st.items(), key=lambda t: (t[0] == "active", t[0]))),
+                                    used=sum(x["used"] or 0 for x in xs) if any(x["used"] is not None for x in xs) else None,
+                                    loses_it=any(x["loses_it"] for x in xs)))
+    return out
 
 
 def held_page(p, view):
@@ -4242,7 +4267,8 @@ def sensitive_page(p, view):
         who = {u: w for u, w in who.items() if not a.is_disabled(u) and not a.is_service(u)}
     admins, by_adm = a.admin_users(), Counter(u for r in rank for u in r["admin"])
     ad = sorted(u for u in adm if not (people and (a.is_disabled(u) or a.is_service(u))))
-    us = sorted(who, key=lambda u: (-len(who[u][0]), u)) + ad
+    # the answer first: inactive people, then those reading through an admin role, then the rest by objects
+    us = sorted((u for u in who if u in idle), key=lambda u: (-len(who[u][0]), u)) + ad +         sorted((u for u in who if u not in idle), key=lambda u: (-len(who[u][0]), u))
 
     def reader(u):
         pr, w = a.profile.get(u) or {}, who.get(u)
