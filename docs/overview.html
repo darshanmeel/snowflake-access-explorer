@@ -252,7 +252,7 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>SQL behind every page and card: a <code>&lt;/&gt;</code> mark in each card's corner, the top-bar button or a right-click lists the read-only queries behind what the page shows, ready to copy and run in Snowflake with your own role; the app never runs them.</li>
 <li>Stays quick on big accounts: long tables come a page at a time (CSV still exports every row) and crowded graph boxes open on click. On a test account with 4,041 roles and 5,941 users, the access graph answers 0.29 MB instead of 52 MB.</li>
 </ul>
-<p class="src">README.md:3, 17-25 · CLAUDE.md:3, 5-27, 50-53 · server.py:4627-4647 (queue), 3109-3168 (Activity page) · access.py:6803-6814 (app runtime), 2225-2238 (access kinds) · access_queries/README.md:3-4</p></section>
+<p class="src">README.md:3, 17-25 · CLAUDE.md:3, 5-27, 50-53 · server.py:5441-5461 (queue), 3109-3168 (Activity page) · access.py:7828-7839 (app runtime), 2225-2238 (access kinds) · access_queries/README.md:3-4</p></section>
 
 <section id="scenario"><h2>Example: an auditor asks who can read customer data</h2>
 <ul><li>Question: who can read the customer table <code>SALES.CORE.TBL_CUSTOMER</code>, and how? (fake data)</li></ul>
@@ -268,7 +268,7 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <tr><td class="v">ANALYST_01</td><td class="v">ANALYST_01 &gt; GRP_ANALYSTS &gt; F_ANALYST &gt; T_SALES_CORE_READ</td><td class="v">1</td></tr>
 <tr><td class="v">ANALYST_02</td><td class="v">ANALYST_02 &gt; GRP_ANALYSTS &gt; F_ANALYST &gt; T_SALES_CORE_READ</td><td class="v">1</td></tr>
 </table></div>
-<p class="src">access.who_users("SALES.CORE.TBL_CUSTOMER"), SELECT rows, on a.fake() — access.py:3295-3313, fake data access.py:222</p>
+<p class="src">access.who_users("SALES.CORE.TBL_CUSTOMER"), SELECT rows, on a.fake() — access.py:4106-4124, fake data access.py:246</p>
 <h3>What the auditor also learns</h3>
 <ul>
 <li>Columns BIRTH_DATE and PHONE are labelled sensitive but not hidden (check 6).</li>
@@ -278,7 +278,7 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>"Can they?" for ANALYST_01: Yes, 1 path.</li>
 <li>Places to cut that path: GRP_ANALYSTS, F_ANALYST or T_SALES_CORE_READ.</li>
 </ul>
-<p class="src">fake data, a.fake() access.py:222 · a.checks() access.py:7655, rules 6/7/10 rules_sensitive access.py:7836-7891 · a.can("ANALYST_01","SELECT","SALES.CORE.TBL_CUSTOMER") access.py:5249 · a.who_can("SALES.CORE.TBL_CUSTOMER") for ENGINEER_01 paths · run 2026-11-30 with FAKE=1</p></section>
+<p class="src">fake data, a.fake() access.py:246 · a.checks() access.py:9570, rules 6/7/10 rules_sensitive access.py:9751-9806 · a.can("ANALYST_01","SELECT","SALES.CORE.TBL_CUSTOMER") access.py:6102 · a.who_can("SALES.CORE.TBL_CUSTOMER") for ENGINEER_01 paths · run 2026-11-30 with FAKE=1</p></section>
 
 <section id="examples"><h2>More examples</h2>
 <div class="exset">
@@ -287,26 +287,26 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <div class="lbl2">OUT</div>
 <table><tr><td>loses</td><td>ANALYST_01: 9 objects</td></tr><tr><td>keeps</td><td>ANALYST_01 still uses warehouse WH_SALES_XS, via PUBLIC</td></tr><tr><td>findings</td><td>1 fixed · 0 new</td></tr></table>
 <div class="lbl2">TEXT FOR THE CHANGE TEAM</div><div class="res"><code>REVOKE ROLE GRP_ANALYSTS FROM USER ANALYST_01;</code><br>Remove in the infrastructure-as-code repo: role GRP_ANALYSTS granted to user ANALYST_01</div>
-<p class="src">a.what_if([...]) on a.fake() — access.py:6042-6231; test_access.py:1597 (test_what_if)</p></div>
+<p class="src">a.what_if([...]) on a.fake() — access.py:6919-7108; test_access.py:1921 (test_what_if)</p></div>
 <div class="ex edge"><div class="h"><span class="verdict">CHANGE PLAN · WIDER CUT</span><b>A data role removed from a job role</b></div>
 <div class="lbl2">IN</div><div class="res"><code>Remove T_SALES_CORE_READ from job role F_ANALYST</code></div>
 <div class="lbl2">OUT</div>
 <table><tr><td>loses</td><td>2 users: 3 objects</td></tr><tr><td>keeps</td><td>3 users, another path (most via T_SALES_MART_READ)</td></tr><tr><td>findings</td><td>0 fixed · 0 new · 2 changed</td></tr></table>
-<p class="src">a.what_if([...]) on a.fake() — access.py:6042-6231; run 2026-11-30 with FAKE=1</p></div>
+<p class="src">a.what_if([...]) on a.fake() — access.py:6919-7108; run 2026-11-30 with FAKE=1</p></div>
 <div class="ex bad"><div class="h"><span class="verdict">HIGH RISK</span><b>Permission given to everyone (PUBLIC)</b></div>
 <div class="lbl2">IN</div><div class="res"><code>PUBLIC holds USAGE on WAREHOUSE WH_SALES_XS</code><br>Plain: every user can use this compute.</div>
 <div class="lbl2">OUT</div><div class="res">Check 9 "Privilege granted to PUBLIC", severity High. Why: "Every user, present and future, gets it."</div>
 <div class="lbl2">FIX TEXT</div><div class="res"><code>REVOKE USAGE ON WAREHOUSE WH_SALES_XS FROM ROLE PUBLIC;</code><br>Remove in the infrastructure-as-code repo: USAGE on warehouse WH_SALES_XS granted to role PUBLIC</div>
-<p class="src">a.rule_rows() rule 9 on a.fake() — RULES access.py:152, check rules_admin access.py:7822</p></div>
+<p class="src">a.rule_rows() rule 9 on a.fake() — RULES access.py:170, check rules_admin access.py:9737</p></div>
 <div class="ex bad"><div class="h"><span class="verdict">APP RUNTIME</span><b>A Streamlit app its owner cannot run</b></div>
 <div class="lbl2">IN</div><div class="res"><code>SALES.PIPELINE.ST_ORDER_BOARD</code> runs on warehouse WH_FINANCE_XS, no compute pool.</div>
 <div class="lbl2">OUT</div><div class="res">The app's page says "Runs on warehouse WH_FINANCE_XS" in red: its owner role T_SALES_PIPELINE_OWNER can't use WH_FINANCE_XS, so the app fails to start or to query. SALES.MART.ST_CUSTOMER_LOOKUP (compute pool SYSTEM_COMPUTE_POOL_CPU, queries on WH_SALES_XS) shows no warning.</div>
-<p class="src">a.app_run() on a.fake() — access.py:6759-6770; run 2026-11-30 with FAKE=1</p></div>
+<p class="src">a.app_run() on a.fake() — access.py:7806-7817; run 2026-11-30 with FAKE=1</p></div>
 <div class="ex ok"><div class="h"><span class="verdict">MY ACCESS</span><b>An employee checks their own access</b></div>
 <div class="lbl2">IN</div><div class="res">My access, logged in as ENGINEER_01 (fake demo user)</div>
 <div class="lbl2">OUT</div>
 <table><tr><td>read</td><td>5</td></tr><tr><td>change</td><td>5</td></tr><tr><td>own</td><td>2</td></tr><tr><td>admin</td><td>0</td></tr><tr><td>future grants</td><td>1</td></tr><tr><td>use</td><td>9</td></tr><tr><td>can run</td><td>6</td></tr><tr><td>account-level</td><td>4</td></tr></table>
-<p class="src">server.home_page(view="mine") after load_mine — server.py:1909-1922, DEMO_USER server.py:34</p></div>
+<p class="src">server.home_page(view="mine") after load_mine — server.py:1920-1920, DEMO_USER server.py:35</p></div>
 </div>
 <ul>
 <li>Change plan is a simulation only: nothing is revoked; the text goes to the change team.</li>
@@ -314,13 +314,13 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>My access is off inside Snowflake, on a shared server (also behind a proxy or tunnel named in ALLOWED_HOSTS) and with a key-pair login.</li>
 <li>MY_ACCESS=1 turns it on when the key pair is your own user.</li>
 </ul>
-<p class="src">CLAUDE.md:43-44, 67 · README.md:20, 85-103 · access.py:6042-6231 (restore in finally) · server.py:273-291 (mine_off)</p>
+<p class="src">CLAUDE.md:43-44, 67 · README.md:20, 85-103 · access.py:6919-7108 (restore in finally) · server.py:277-295 (mine_off)</p>
 <details><summary>One more check example: admin role as someone's starting role</summary>
 <div class="exset"><div class="ex bad"><div class="h"><span class="verdict">ADMIN</span><b>Admin role as default role</b></div>
 <div class="lbl2">IN</div><div class="res"><code>OPS_01 default role SYSADMIN</code></div>
 <div class="lbl2">OUT</div><div class="res">Check 12, High: "Every session starts with admin rights."</div>
 <div class="lbl2">FIX TEXT</div><div class="res"><code>ALTER USER OPS_01 SET DEFAULT_ROLE = &lt;functional role&gt;;</code></div>
-<p class="src">a.rule_rows() rule 12 — rules_admin access.py:7830</p></div></div></details></section>
+<p class="src">a.rule_rows() rule 12 — rules_admin access.py:9745</p></div></div></details></section>
 
 <section id="checks"><h2>What the 30 checks look for</h2>
 <div class="bars"><div class="bar"><span class="bl">Sensitive data exposure</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">30</span></div><div class="bar"><span class="bl">Role design that is hard to review</span><span class="bt"><span class="bf" style="width:63.3%"></span></span><span class="bv">19</span></div><div class="bar"><span class="bl">Too much power in a person&#x27;s hands</span><span class="bt"><span class="bf" style="width:30.0%"></span></span><span class="bv">9</span></div><div class="bar"><span class="bl">Leftover and shared access</span><span class="bt"><span class="bf" style="width:20.0%"></span></span><span class="bv">6</span></div><div class="bar"><span class="bl">What people did on tables</span><span class="bt"><span class="bf" style="width:16.7%"></span></span><span class="bv">5</span></div></div>
@@ -331,13 +331,13 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <tr><th>Group</th><th>What it looks for</th><th>Checks</th><th>Example from fake data</th></tr>
 <tr><td>Too much power in a person&#x27;s hands</td><td>Admin roles on people or as start role; owner rights outside the build; control of scheduled jobs or compute</td><td class="v">4, 5, 12, 19, 20, 21</td><td>ADMIN_01 reaches SYSADMIN via F_SECURITY (5)</td></tr><tr><td>Sensitive data exposure</td><td>Unhidden sensitive columns; inactive readers; people writing; group access; unlabelled new tables; change feeds; Streamlit apps that show their owner&#x27;s data; views that show a sensitive table to people who cannot read it</td><td class="v">6, 7, 10, 11, 15, 22, 29, 30</td><td>F_SUPPORT reads stream SALES.PIPELINE.STR_CUSTOMER but not the table (22); SUPPORT_01 opens SALES.MART.ST_CUSTOMER_LOOKUP, which reads SALES.MART.VW_CUSTOMER as its owner (29); F_LEGACY_REPORTING reads SALES.MART.VW_CUSTOMER, built on SALES.CORE.TBL_CUSTOMER, which it cannot read (30)</td></tr><tr><td>Leftover and shared access</td><td>Grants to everyone; disabled or 90-day inactive users with roles; unused roles</td><td class="v">8, 9, 13, 16</td><td>FIN_14 disabled, still holds GRP_EMEA_ALL (8)</td></tr><tr><td>Role design that is hard to review</td><td>Roles out of their layer; duplicate access; chains over 5 roles; read-only roles that write; odd permission sets</td><td class="v">1, 2, 3, 14, 17, 18, 23</td><td>GRP_EMEA_ALL is 10 roles deep to FINANCE.REPORT.TBL_REVENUE (14)</td></tr><tr><td>What people did on tables</td><td>People changing tables; service users used from Snowsight or SnowSQL; admin roles used on data; first access to a table; unusual volume</td><td class="v">24, 25, 26, 27, 28</td><td>ENGINEER_01 changed SALES.CORE.TBL_CUSTOMER as F_ENGINEER (24)</td></tr>
 </table></div>
-<p class="src">RULES access.py:143-183, SEVERITY access.py:184-187 · counts from a.checks() on a.fake(), per check: 1:2 2:2 3:3 4:1 5:3 6:3 7:4 8:1 9:1 10:17 11:2 12:1 13:1 14:1 15:1 16:3 17:4 18:3 19:2 20:1 21:1 22:1 23:4 24:1 25:1 26:1 27:1 28:1 29:1 30:1 · grouping is for this overview; the app lists checks by its own areas</p>
+<p class="src">RULES access.py:161-161, SEVERITY access.py:204-204 · counts from a.checks() on a.fake(), per check: 1:2 2:2 3:3 4:1 5:3 6:3 7:4 8:1 9:1 10:17 11:2 12:1 13:1 14:1 15:1 16:3 17:4 18:3 19:2 20:1 21:1 22:1 23:4 24:1 25:1 26:1 27:1 28:1 29:1 30:1 · grouping is for this overview; the app lists checks by its own areas</p>
 <ul>
 <li>Each finding comes with fix text for the change team and, where one fits, the SQL.</li>
 <li>Snowflake's own built-in permissions given to everyone are not reported.</li>
 <li>"Read-only role can write" (17) is a best guess from names or usage: review before acting.</li>
 </ul>
-<p class="src">README.md:24 · access.py:7628-7652 (rule_rows) · CLAUDE.md:64-66, 107-116</p>
+<p class="src">README.md:24 · access.py:9543-9567 (rule_rows) · CLAUDE.md:64-66, 107-116</p>
 <details><summary>All 30 checks</summary>
 <div class="tblwrap"><table>
 <tr><th>#</th><th>Check</th><th>Severity</th><th>Why it matters</th></tr>
@@ -377,7 +377,7 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 </table></div>
 <ul><li>With only a warehouse role you see only your own access.</li>
 <li>With read rights on the whole account you see everyone.</li></ul>
-<p class="src">README.md:85-128, 271-303 · sql/2_snapshot.sql:1 · CLAUDE.md:8-26, 30-44 · server.py:273-291 (mine_off)</p></section>
+<p class="src">README.md:85-128, 271-303 · sql/2_snapshot.sql:1 · CLAUDE.md:8-26, 30-44 · server.py:277-295 (mine_off)</p></section>
 
 <section id="no-app"><h2>Answers without the app</h2>
 <div class="strip"><div class="s">Person with a question</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s e">Snowflake's SQL page or notebook</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s d">Snowflake account history (read only)</div><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="1" y1="7" x2="20" y2="7" stroke="#17191D" stroke-width="1.5"/><path d="M19,3 L25,7 L19,11 z" fill="#17191D"/></svg><div class="s">Answer table</div></div>
@@ -445,7 +445,7 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li>CSV downloads cannot run spreadsheet formulas: a cell starting with = + - @ is marked as text.</li>
 <li>The queries without the app also only read Snowflake's account history.</li>
 </ul>
-<p class="src">test_server.py:661-704 test_read_only · README.md:24 · CLAUDE.md:6-14, 48-49 · access_queries/README.md:4, 90</p></section>
+<p class="src">test_server.py:827-870 test_read_only · README.md:24 · CLAUDE.md:6-14, 48-49 · access_queries/README.md:4, 90</p></section>
 
 <section id="risks"><h2>Costs and risks</h2>
 <h3>Top 3 risks</h3>
@@ -499,5 +499,5 @@ details.fold { margin:6px 0 14px; } details.fold > summary { cursor:pointer; fon
 <li><b>Auditors:</b> give them the queries without the app, or not. Waiting means they ask the team for every answer.</li>
 <li>Who approves these choices: Not yet defined — owner to decide.</li>
 </ul>
-<p class="src">sql/1_setup.sql:546-579 (usage), 868-890 (app_info) · access.py:1147-1169 (app_info) · README.md:85-128, 284-303 · sql/2_snapshot.sql:1 · access_queries/README.md:3-4</p></section>
+<p class="src">sql/1_setup.sql:672-705 (usage), 868-890 (app_info) · access.py:1355-1377 (app_info) · README.md:85-128, 284-303 · sql/2_snapshot.sql:1 · access_queries/README.md:3-4</p></section>
 </main><!--layout--><script>function o(){var t=location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='DETAILS')t.open=true}addEventListener('hashchange',o);o()</script><!--/layout--></body></html>
