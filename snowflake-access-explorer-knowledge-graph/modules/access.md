@@ -34,37 +34,37 @@ flowchart LR
 | Area | Lines | What is there |
 |---|---|---|
 | Settings and constants | access.py:1-228 | `gc.set_threshold(700, 10, 1000)`: full collections wait for far more allocations on a loaded account (access.py:30-33); `.env` load (access.py:37), `in_snowflake` / `INSIDE` (access.py:45-59), `ADMIN` (access.py:61), `BUILTIN` patterns (access.py:68-71), `MAX_HOPS`, `FUNC`/`TECH`/`BUILD`, `TABLES` (access.py:75-83), sensitive tags, dormancy, `MAX_PATHS` (access.py:145-155), `RULES` titles (access.py:161-203), `SEVERITY` (access.py:204); activity settings `OPTIONAL`, `ACTIVITY_DAYS`, `QUERY_TAG` (env, default access-explorer, access.py:129), `APP_ST` (env STREAMLIT_APP, default ST_ACCESS_EXPLORER, access.py:130), `INTERACTIVE`, `CLIENTS`, `SPIKE`, `NEW_DAYS` (access.py:83-143), `WORK_HOURS` default business hours 7-19 (access.py:140-141); read settings `STATEMENT_TIMEOUT` (300), `WORKERS` (3), `ACTIVITY_ON` / `HIERARCHY_ON` (env ACTIVITY / HIERARCHY, default on), `SKIP_ACTIVITY` / `SKIP_HIERARCHY` texts (access.py:131-135) |
-| Fake data | access.py:229-736 | `SCHEMAS`, `CHAIN`, `FIN_USERS` (access.py:231-243), `fake()` (access.py:246-479), `fake_use()` (access.py:532-559), `fake_activity()` one finding per rule 24-28, HOURS per row, SUPPORT_01's use of the Streamlit app (access.py:562-700); the demo app SALES.MART.ST_CUSTOMER_LOOKUP (access.py:233, access.py:249, access.py:273-274, access.py:315), `fake_previous()` for What changed (access.py:725-736); `fake_files()` demo Files with a missed day, a late day and failed loads (access.py:666-700) |
-| Snapshot loader | access.py:740-810 | `snapshot(query, where, old=None)`: last OK run of `TBL_ACCESS_RUN`; the same run as `old` -> `old` back (access.py:761-768); else each `TBL_ACCESS_<t>` of that run (`SELECT * EXCLUDE (RUN_ID)`, `WORKERS` at a time); `OBJECT_USE`, `ACTIVITY` optional, not read under `ACTIVITY=0`; `hours_of` parses ACTIVITY `HOURS` JSON (access.py:807-810) |
-| Timeouts, progress, parallel reads | access.py:813-1018 | `line`, `timed_out` / `timeout_hint` / `step_name` (STATEMENT_TIMEOUT messages, access.py:841-863), `ident`, `qualify`, `progress` / `say` / `took` (progress lines, access.py:879-922), `one`, `each` (`n` at a time, SHOW_THREADS or WORKERS, progress labels, access.py:948-991), `held_db_roles`, `info_schema` |
-| My access | access.py:1019-1187 | `mine(query, db)`: the logged-in user's own access, read with their rights, writes nothing; one `each()` wave for the role SHOWs, user grants, DESC USER and usage (access.py:1046-1072) |
-| Live (SOURCE=direct) | access.py:1190-2594 | `READS` / `USE_COLS` / `ACT_COLS` (access.py:1191-1199); `live(query, old, old_use, old_lin, old_at, old_from, old_files, old_links)` (access.py:1507-2035): same dict as `snapshot()`; Files reads and stage links (a deep read with `DEEP` adds SHOW EXTERNAL TABLES / STAGES and per-object file reads, else the last deep read's links are kept, access.py:1985-2004); wave 1 probes, wave 2 ACCOUNT_USAGE reads `WORKERS` at a time, SHOW fallback waves; object use + activity from one ACCESS_HISTORY read for only the weeks / days `old_use` / `old` lack (access.py:1627-1672); `use_sql(since)` (access.py:2038-2063); `activity_sql` (access.py:2066-2186); `history_sql` / `history_rows` (access.py:2231-2261); `use_start` / `activity_start` (access.py:2264-2581); `only()` demo slice (access.py:2585-2594) |
-| Files reads (stages, external tables, pipes) | access.py:2267-2511 | `FILE_READS` (ACCOUNT_USAGE.PIPES / STAGES, every read), `DEEP_SHOWS` (SHOW EXTERNAL TABLES / STAGES, deep read only), `FILE_SOURCES`, `LINK_TYPES` (access.py:2267-2275); `sq`, `obj_ref` (access.py:2278-2289), `file_links`, `deep_links`, `deep_note` (access.py:2292-2340), `registration_sql`, `directory_sql` (deep read, per object), `copy_sql`, `pipe_use_sql` (ACCOUNT_USAGE, access.py:2343-2435), `files_plan`, `files_read`, `files_note` (access.py:2438-2502), `head_end` (head of a widened window, access.py:2505-2511); settings `FILES_DAYS`, `FILES_MAX`, `FILES_BATCH`, `DEEP` (access.py:123-128); [logic/activity.md](../logic/activity.md) |
-| Reads through a view | access.py:7250-7392 | `MAX_THRU`, `INFER_MAX` (access.py:7250-7251), `through` (BASE rows apart from direct use, access.py:7254-7286), `UNKNOWN_ROLE` (access.py:7289), `view_chain`, `readers_of`, `readers_head` (access.py:7292-7353), `used_through` (inferred use under read views, access.py:7356-7392) |
-| Files signals, run-by, audit | access.py:8144-8606 | `RECENT`, `PATTERN_DAYS` (access.py:8144-8146), `link_tip`, `last_reads`, `active` (access.py:8149-8277), `files_index`, `writes_index`, `files_of` (access.py:8280-8319), `learn`, `file_patterns`, `pattern_pill` (access.py:8322-8399), `session_sql`, `changed_by`, `via_of`, `run_objects`, `run_rows`, `file_commands` (access.py:8402-8524), `AUDIT_DAYS`, `audit_sql` (access.py:8527-8606) |
-| Missing data | access.py:2771-2886 | `COLS`, `QUIET`, `NEED`, `SRC`, `LONG`, `ROW` (access.py:2771-2784); `hours` (access.py:2788-2802), `usable` (access.py:2805-2815), `tidy` (access.py:2825-2886): every table in build()'s shape, rows without names / day / action left out with a `missing_names` note, missing columns noted (`missing_columns`); `dated` (access.py:710-716) |
-| DuckDB walk | access.py:5800-5930 | `rules_stamp` (access.py:5800-5804), `DUCKS` / `close_ducks` (access.py:5807-5813), `duck_table` (access.py:5816-5821), `duck` (access.py:5824-5861), `read_shares` (access.py:5864-5884), `lose_all` (access.py:5887-5926), `lose_key` (access.py:5929-5930) |
-| Lookups / build | access.py:2597-2943 | `ROLE_ON` (access.py:2622), `KEEP_BUILT` (access.py:2626), `acts` ACTIVITY rows (access.py:2613), `in_info_schema(name)` (an INFORMATION_SCHEMA name, used by `build()` to leave those objects out of OBJECT_USE, LINEAGE and ACTIVITY unless `INFO_SCHEMA`, access.py:2630-2632, access.py:2719, access.py:2723, access.py:2732), `build()` (access.py:2644-2768), `cached()` (access.py:2909-2913), `kind_of`, `role_db`, `role_kind` (access.py:2916-2941) |
-| Names, classes, ladder | access.py:2944-3319 | `uid` / `UTAG` users vs roles (access.py:2944-2950), `priv_class`, `priv_cat`, `category`, `LEVELS` ladder (access.py:2965-3055), `access_objects`, `ladder*`, `reach_counts` (access.py:3059-3160), `who_has` (access.py:3199-3218), `split_name` (access.py:3292) |
-| Full walks | access.py:3320-3467 | `down`, `up`, `bfs`, `ups`, `best_paths`, `starts`, `walk`, `depth`, `chains` |
-| Fast walks (counted) | access.py:3468-3671 | `dag`, `loops`, `counts`, `shortest`, `listed`, `fast`, `capped_paths` |
-| Counted walks to holders | access.py:3673-3776 | `holding`, `tally`, `via_role`, `via_link`, `paths_to`, `reach_without` |
-| Walk up | access.py:3778-3834 | `users_on`, `up_walk` (access.py:3785-3817), `up_only_via` |
-| Graph inputs | access.py:3836-4146 | `down_graph`, `object_graph`, `role_graph`; `access_of`, `admin_paths`, `account_privs`, `admin_holders`, `who_users`, `who_can` (access.py:3952-4136) |
-| Users | access.py:4147-4242 | `login_days`, `is_service`, `is_disabled`, `is_dormant`, `status`, `split_users`, `used_roles` |
-| Sensitive data | access.py:4244-5006 | tags (`tag_rules`..`sensitive_cols`, access.py:4246-4299), policies and masking (`clear_for`..`col_view`, access.py:4351-4550), `data_view` (access.py:4552-4572), `governance_kpis` (access.py:4633-4644), `catalog` (access.py:4754-4772), `sens_flow` (access.py:4844-4872), `review_grid` (access.py:4932-5004) |
-| Page aggregations | access.py:5007-5367 | `grants`, `grant_rows`, `reach`, `held`, `loses`, `role_stats`, `grantees`, `valid_privs`, `ask_privs` (with `SNOWFLAKE_PRIVS`, access.py:5172-5212: the Can they? choices), `admin_*`, `matrix`, `object_stats`, `has_lacks`, `privs_on` |
-| Big accounts | access.py:5368-5688 | `finding_index`, `group_objects`, `MAX_OBJECTS` 12 (access.py:5448), `graph_input` (access.py:5490-5584), `too_big`, `summary` (access.py:5604-5659), `graph_info` |
-| Removal and requests | access.py:5689-6384 | `revoke` / `fix_text` text only (access.py:5720-5751), `with_sql` (access.py:5754-5767), `losers`, `removal`, `ask_for`, `can` (access.py:6118-6156), `cut_points`, `nearest`, `suggest`, `approver` |
-| Access graph (screen 4) | access.py:6385-6617 | `access_graph` (access.py:6440-6614) |
-| What they see (screen 7) | access.py:6618-6642 | `seen` |
-| Compare / review / search | access.py:6643-6826 | `compare` (access.py:6659-6745; `match` / `extras` / `equal_match` / `trim` pass through `with_sql`, access.py:6742-6745; `give()` / `cut()` access.py:6700-6711; equal_match + trim make B equal to A: trim cuts every first hop of B that reaches a B extra, equal_match gives back what A has and B lost by it, access.py:6714-6739), `review` (access.py:6748-6754), `search` (access.py:6808-6819) |
-| What if | access.py:6827-7126 | `WHAT_IF_OPS` (access.py:6829), `changes_of`, `without_cuts`, `what_if` (access.py:6935-7124) |
-| Lineage | access.py:7842-8695 | `LINEAGE_MAX` (env, 1000 each way), `dep_state`, `lineage_tree`, `bases`, `bare_cols`, `lineage_sql`, `drop_check_sql` (GET_LINEAGE before dropping), `get_lineage_sql` (SNOWFLAKE.CORE.GET_LINEAGE text), `lineage`, `FRESH` / `last_loads` / `freshness` / `late` (last load per object, access.py:8075-8134), `col_state` (access.py:7143-7150), `maybe_sens`, `sens_mark`, `sens_col`, `column_lineage`; reads `DEPS_SQL` (access.py:1214-1218), `lineage_cols_sql` (COPY / READ / MOVE) / `lineage_start` / `lineage_merge` (access.py:2192-2567) over `LINEAGE_DAYS` (env, 365, access.py:121); fake `fake_lineage` / `fake_deps` (access.py:494-525); [logic/lineage.md](../logic/lineage.md); `lineage_columns` (every column with a hop, tagged or listed in TBL_ACCESS_COLUMN: the column search, access.py:7954-7973), `query_log_sql` (query log of the picks, text only, access.py:7976-8007), `age_of` / `how_often` (last run and copy frequency on each copy hop, access.py:8098-8116), `col_hops` / `col_walk` (LINEAGE rows indexed once per data set; column_lineage's walk, access.py:8655-8695); `hops_ok` / `HOPS_SINCE` (reads finished before 2026-12-03 read again whole, access.py:2529-2541) |
-| Granted vs used and Activity | access.py:7127-9195 | `use_state`; Activity tab: `act_state`, `client_label`, `activity`, `used_path`, `query_sql`, `activity_graph`, `user_sens`, `app_exposure`, `app_run`, `access_words`, `can_share`, `app_rights`, `used_anyway`, `used_by`, `app_use`, `warehouse_use`, `rule29`, `mark_sensitive`, `activity_sensitive` (access.py:7153-8968); `used_on`, `granted_used` (access.py:8973-9056) |
-| SQL to run yourself | access.py:7501-7759 | `DAYS_USAGE`, `QUERIES` (access_queries folder), `NEEDS` (privilege comment) (access.py:7503-7507); `lit`, `query_file`, `plain` (access.py:7520-7541); Activity section queries `ACT_FILTER`, `ACT_BASE`, `OFF`, `ACT_SECTIONS` (access.py:7544-7614), `activity_section_sql` (access.py:7617-7627); `page_sql` (access.py:7647-7757); logic in [logic/page-sql.md](../logic/page-sql.md) |
-| What changed | access.py:9196-9557 | `state` / `restore` / `loaded` (access.py:9196-9226), `facts` (access.py:9229-9244), `side_reach` .. `side_below` (access.py:9247-9288), `fact_level` (access.py:9291-9300), `moved` / `moved_blocks` (access.py:9303-9339), `EVENT_NAMES` (access.py:9460), `diff` (access.py:9468-9553) |
-| Rules | access.py:9558-10146 | `rule_rows`, `checks`, `find`, `rules_model` ... `rule23`, `rules_activity` 24-28 (access.py:10073-10125), `rule29` (access.py:8900-8915), `rule30` (access.py:9989-10040), `findings` (access.py:10128-10144), `skipped_rules` (access.py:10158-10174) |
+| Fake data | access.py:229-737 | `SCHEMAS`, `CHAIN`, `FIN_USERS` (access.py:231-243), `fake()` (access.py:246-479), `fake_use()` (access.py:532-559), `fake_activity()` one finding per rule 24-28, HOURS per row, SUPPORT_01's use of the Streamlit app (access.py:562-700); the demo app SALES.MART.ST_CUSTOMER_LOOKUP (access.py:233, access.py:249, access.py:273-274, access.py:315), `fake_previous()` for What changed (access.py:725-737); `fake_files()` demo Files with a missed day, a late day and failed loads (access.py:666-700) |
+| Snapshot loader | access.py:742-812 | `snapshot(query, where, old=None)`: last OK run of `TBL_ACCESS_RUN`; the same run as `old` -> `old` back (access.py:763-770); else each `TBL_ACCESS_<t>` of that run (`SELECT * EXCLUDE (RUN_ID)`, `WORKERS` at a time); `OBJECT_USE`, `ACTIVITY` optional, not read under `ACTIVITY=0`; `hours_of` parses ACTIVITY `HOURS` JSON (access.py:809-812) |
+| Timeouts, progress, parallel reads | access.py:815-1020 | `line`, `timed_out` / `timeout_hint` / `step_name` (STATEMENT_TIMEOUT messages, access.py:843-865), `ident`, `qualify`, `progress` / `say` / `took` (progress lines, access.py:881-924), `one`, `each` (`n` at a time, SHOW_THREADS or WORKERS, progress labels, access.py:950-993), `held_db_roles`, `info_schema` |
+| My access | access.py:1021-1189 | `mine(query, db)`: the logged-in user's own access, read with their rights, writes nothing; one `each()` wave for the role SHOWs, user grants, DESC USER and usage (access.py:1048-1074) |
+| Live (SOURCE=direct) | access.py:1192-2596 | `READS` / `USE_COLS` / `ACT_COLS` (access.py:1193-1201); `live(query, old, old_use, old_lin, old_at, old_from, old_files, old_links)` (access.py:1509-2037): same dict as `snapshot()`; Files reads and stage links (a deep read with `DEEP` adds SHOW EXTERNAL TABLES / STAGES and per-object file reads, else the last deep read's links are kept, access.py:1987-2006); wave 1 probes, wave 2 ACCOUNT_USAGE reads `WORKERS` at a time, SHOW fallback waves; object use + activity from one ACCESS_HISTORY read for only the weeks / days `old_use` / `old` lack (access.py:1629-1674); `use_sql(since)` (access.py:2040-2065); `activity_sql` (access.py:2068-2188); `history_sql` / `history_rows` (access.py:2233-2263); `use_start` / `activity_start` (access.py:2266-2583); `only()` demo slice (access.py:2587-2596) |
+| Files reads (stages, external tables, pipes) | access.py:2269-2513 | `FILE_READS` (ACCOUNT_USAGE.PIPES / STAGES, every read), `DEEP_SHOWS` (SHOW EXTERNAL TABLES / STAGES, deep read only), `FILE_SOURCES`, `LINK_TYPES` (access.py:2269-2277); `sq`, `obj_ref` (access.py:2280-2291), `file_links`, `deep_links`, `deep_note` (access.py:2294-2342), `registration_sql`, `directory_sql` (deep read, per object), `copy_sql`, `pipe_use_sql` (ACCOUNT_USAGE, access.py:2345-2437), `files_plan`, `files_read`, `files_note` (access.py:2440-2504), `head_end` (head of a widened window, access.py:2507-2513); settings `FILES_DAYS`, `FILES_MAX`, `FILES_BATCH`, `DEEP` (access.py:123-128); [logic/activity.md](../logic/activity.md) |
+| Reads through a view | access.py:7297-7439 | `MAX_THRU`, `INFER_MAX` (access.py:7297-7298), `through` (BASE rows apart from direct use, access.py:7301-7333), `UNKNOWN_ROLE` (access.py:7336), `view_chain`, `readers_of`, `readers_head` (access.py:7339-7400), `used_through` (inferred use under read views, access.py:7403-7439) |
+| Files signals, run-by, audit | access.py:8191-8692 | `RECENT`, `PATTERN_DAYS` (access.py:8191-8193), `link_tip`, `last_reads`, `active` (access.py:8196-8340), `files_index`, `writes_index`, `files_of` (access.py:8343-8382), `learn`, `file_patterns`, `pattern_pill` (access.py:8385-8462), `session_sql`, `changed_by`, `via_of`, `run_objects`, `run_rows`, `file_commands` (access.py:8488-8610), `AUDIT_DAYS`, `audit_sql` (access.py:8613-8692) |
+| Missing data | access.py:2773-2888 | `COLS`, `QUIET`, `NEED`, `SRC`, `LONG`, `ROW` (access.py:2773-2786); `hours` (access.py:2790-2804), `usable` (access.py:2807-2817), `tidy` (access.py:2827-2888): every table in build()'s shape, rows without names / day / action left out with a `missing_names` note, missing columns noted (`missing_columns`); `dated` (access.py:710-716) |
+| DuckDB walk | access.py:5847-5977 | `rules_stamp` (access.py:5847-5851), `DUCKS` / `close_ducks` (access.py:5854-5860), `duck_table` (access.py:5863-5868), `duck` (access.py:5871-5908), `read_shares` (access.py:5911-5931), `lose_all` (access.py:5934-5973), `lose_key` (access.py:5976-5977) |
+| Lookups / build | access.py:2599-2945 | `ROLE_ON` (access.py:2624), `KEEP_BUILT` (access.py:2628), `acts` ACTIVITY rows (access.py:2615), `in_info_schema(name)` (an INFORMATION_SCHEMA name, used by `build()` to leave those objects out of OBJECT_USE, LINEAGE and ACTIVITY unless `INFO_SCHEMA`, access.py:2632-2634, access.py:2721, access.py:2725, access.py:2734), `build()` (access.py:2646-2770), `cached()` (access.py:2911-2915), `kind_of`, `role_db`, `role_kind` (access.py:2918-2943) |
+| Names, classes, ladder | access.py:2946-3321 | `uid` / `UTAG` users vs roles (access.py:2946-2952), `priv_class`, `priv_cat`, `category`, `LEVELS` ladder (access.py:2967-3057), `access_objects`, `ladder*`, `reach_counts` (access.py:3061-3162), `who_has` (access.py:3201-3220), `split_name` (access.py:3294) |
+| Full walks | access.py:3322-3469 | `down`, `up`, `bfs`, `ups`, `best_paths`, `starts`, `walk`, `depth`, `chains` |
+| Fast walks (counted) | access.py:3470-3673 | `dag`, `loops`, `counts`, `shortest`, `listed`, `fast`, `capped_paths` |
+| Counted walks to holders | access.py:3675-3778 | `holding`, `tally`, `via_role`, `via_link`, `paths_to`, `reach_without` |
+| Walk up | access.py:3780-3836 | `users_on`, `up_walk` (access.py:3787-3819), `up_only_via` |
+| Graph inputs | access.py:3838-4148 | `down_graph`, `object_graph`, `role_graph`; `access_of`, `admin_paths`, `account_privs`, `admin_holders`, `who_users`, `who_can` (access.py:3954-4138) |
+| Users | access.py:4149-4244 | `login_days`, `is_service`, `is_disabled`, `is_dormant`, `status`, `split_users`, `used_roles` |
+| Sensitive data | access.py:4246-5053 | tags (`tag_rules`..`sensitive_cols`, access.py:4248-4301), policies and masking (`clear_for`..`col_view`, access.py:4395-4596), `data_view` (access.py:4598-4618), `governance_kpis` (access.py:4679-4690), `catalog` (access.py:4801-4819), `sens_flow` (access.py:4891-4919), `review_grid` (access.py:4979-5051) |
+| Page aggregations | access.py:5054-5414 | `grants`, `grant_rows`, `reach`, `held`, `loses`, `role_stats`, `grantees`, `valid_privs`, `ask_privs` (with `SNOWFLAKE_PRIVS`, access.py:5219-5259: the Can they? choices), `admin_*`, `matrix`, `object_stats`, `has_lacks`, `privs_on` |
+| Big accounts | access.py:5415-5735 | `finding_index`, `group_objects`, `MAX_OBJECTS` 12 (access.py:5495), `graph_input` (access.py:5537-5631), `too_big`, `summary` (access.py:5651-5706), `graph_info` |
+| Removal and requests | access.py:5736-6431 | `revoke` / `fix_text` text only (access.py:5767-5798), `with_sql` (access.py:5801-5814), `losers`, `removal`, `ask_for`, `can` (access.py:6165-6203), `cut_points`, `nearest`, `suggest`, `approver` |
+| Access graph (screen 4) | access.py:6432-6664 | `access_graph` (access.py:6487-6661) |
+| What they see (screen 7) | access.py:6665-6689 | `seen` |
+| Compare / review / search | access.py:6690-6873 | `compare` (access.py:6706-6792; `match` / `extras` / `equal_match` / `trim` pass through `with_sql`, access.py:6789-6792; `give()` / `cut()` access.py:6747-6758; equal_match + trim make B equal to A: trim cuts every first hop of B that reaches a B extra, equal_match gives back what A has and B lost by it, access.py:6761-6786), `review` (access.py:6795-6801), `search` (access.py:6855-6866) |
+| What if | access.py:6874-7173 | `WHAT_IF_OPS` (access.py:6876), `changes_of`, `without_cuts`, `what_if` (access.py:6982-7171) |
+| Lineage | access.py:7889-8781 | `LINEAGE_MAX` (env, 1000 each way), `dep_state`, `lineage_tree`, `bases`, `bare_cols`, `lineage_sql`, `drop_check_sql` (GET_LINEAGE before dropping), `get_lineage_sql` (SNOWFLAKE.CORE.GET_LINEAGE text), `lineage`, `FRESH` / `last_loads` / `freshness` / `late` (last load per object, access.py:8122-8181), `col_state` (access.py:7190-7197), `maybe_sens`, `sens_mark`, `sens_col`, `column_lineage`; reads `DEPS_SQL` (access.py:1216-1220), `lineage_cols_sql` (COPY / READ / MOVE) / `lineage_start` / `lineage_merge` (access.py:2194-2569) over `LINEAGE_DAYS` (env, 365, access.py:121); fake `fake_lineage` / `fake_deps` (access.py:494-525); [logic/lineage.md](../logic/lineage.md); `lineage_columns` (every column with a hop, tagged or listed in TBL_ACCESS_COLUMN: the column search, access.py:8001-8020), `query_log_sql` (query log of the picks, text only, access.py:8023-8054), `age_of` / `how_often` (last run and copy frequency on each copy hop, access.py:8145-8163), `col_hops` / `col_walk` (LINEAGE rows indexed once per data set; column_lineage's walk, access.py:8741-8781); `hops_ok` / `HOPS_SINCE` (reads finished before 2026-12-03 read again whole, access.py:2531-2543) |
+| Granted vs used and Activity | access.py:7174-9281 | `use_state`; Activity tab: `act_state`, `client_label`, `activity`, `used_path`, `query_sql`, `activity_graph`, `user_sens`, `app_exposure`, `app_run`, `access_words`, `can_share`, `app_rights`, `used_anyway`, `used_by`, `app_use`, `warehouse_use`, `rule29`, `mark_sensitive`, `activity_sensitive` (access.py:7200-9054); `used_on`, `granted_used` (access.py:9059-9142) |
+| SQL to run yourself | access.py:7548-7806 | `DAYS_USAGE`, `QUERIES` (access_queries folder), `NEEDS` (privilege comment) (access.py:7550-7554); `lit`, `query_file`, `plain` (access.py:7567-7588); Activity section queries `ACT_FILTER`, `ACT_BASE`, `OFF`, `ACT_SECTIONS` (access.py:7591-7661), `activity_section_sql` (access.py:7664-7674); `page_sql` (access.py:7694-7804); logic in [logic/page-sql.md](../logic/page-sql.md) |
+| What changed | access.py:9282-9643 | `state` / `restore` / `loaded` (access.py:9282-9312), `facts` (access.py:9315-9330), `side_reach` .. `side_below` (access.py:9333-9374), `fact_level` (access.py:9377-9386), `moved` / `moved_blocks` (access.py:9389-9425), `EVENT_NAMES` (access.py:9546), `diff` (access.py:9554-9639) |
+| Rules | access.py:9644-10232 | `rule_rows`, `checks`, `find`, `rules_model` ... `rule23`, `rules_activity` 24-28 (access.py:10159-10211), `rule29` (access.py:8986-9001), `rule30` (access.py:10075-10126), `findings` (access.py:10214-10230), `skipped_rules` (access.py:10244-10260) |
 
 ## Load and build
 
@@ -78,127 +78,130 @@ sequenceDiagram
   A->>A: fill roles, users, objects, lookups (keep KEEP_BUILT older sets)
 ```
 
-- `snapshot()` reads only `WHERE STATUS = 'OK'` latest run, so a half run is never shown; no OK run, no RUN_ID or an unreadable `TBL_ACCESS_RUN` -> every table empty with NOTES `no_run` (a lost session raises, `lost()` access.py:828-833); a table that fails to read is empty, `UNAVAILABLE`, noted and listed in `UNREAD` (read again next time); the run held already (`old`) costs that one query (access.py:750-803).
-- `build()` calls `tidy(d)` first and sets `memo["key"]` last, so a build that stopped half way never counts as done (access.py:2659, access.py:2768); missing, NULL or unreadable data gives empty results plus a note ([business_rule:missing_data_never_fails](../logic/rules.md)).
-- `live()` must stay in step with `SP_ACCESS_SNAPSHOT` (docstring access.py:1508-1510; CLAUDE.md "Direct mode").
-- `build()` skips work when `key` matches the last build; keeps older sets in `built` up to `KEEP_BUILT` (access.py:2644-2653).
+- `snapshot()` reads only `WHERE STATUS = 'OK'` latest run, so a half run is never shown; no OK run, no RUN_ID or an unreadable `TBL_ACCESS_RUN` -> every table empty with NOTES `no_run` (a lost session raises, `lost()` access.py:830-835); a table that fails to read is empty, `UNAVAILABLE`, noted and listed in `UNREAD` (read again next time); the run held already (`old`) costs that one query (access.py:752-805).
+- `build()` calls `tidy(d)` first and sets `memo["key"]` last, so a build that stopped half way never counts as done (access.py:2661, access.py:2770); missing, NULL or unreadable data gives empty results plus a note ([business_rule:missing_data_never_fails](../logic/rules.md)).
+- `live()` must stay in step with `SP_ACCESS_SNAPSHOT` (docstring access.py:1510-1512; CLAUDE.md "Direct mode").
+- `build()` skips work when `key` matches the last build; keeps older sets in `built` up to `KEEP_BUILT` (access.py:2646-2655).
 - Example: the server calls `a.build(d, key, builtin)` under its lock (server.py:345).
 
 ## Rules -> functions
 
 | Rules | Function | Lines |
 |---|---|---|
-| 1, 2, 3, 4, 13, 14 | `rules_model` | access.py:9705-9757 |
-| 5, 9, 12 | `rules_admin` | access.py:9760-9785 |
-| 6, 7, 10, 11, 15 | `rules_sensitive` | access.py:9788-9843 |
-| 8, 16 | `rules_users` | access.py:9846-9858 |
-| 17 | `rule17` (+ `readonly_writes` access.py:9658-9693) | access.py:9861-9883 |
-| 18 | `rule18` (+ `unusual` access.py:9886-9914) | access.py:9917-9930 |
-| 19 | `rule19` | access.py:9933-9947 |
-| 20, 21 | `rules_operate` | access.py:9955-9966 |
-| 22 | `rule22` | access.py:9969-9986 |
-| 23 | `rule23` | access.py:10043-10070 |
-| 24, 25, 26, 27, 28 | `rules_activity` (table activity, [logic/activity.md](../logic/activity.md)) | access.py:10073-10125 |
-| 29 | `rule29` (Streamlit app exposure, via `app_exposure`) | access.py:8900-8915 |
-| 30 | `rule30` (view on sensitive data, via `bases` / `bare_cols`, [logic/lineage.md](../logic/lineage.md)) | access.py:9989-10040 |
+| 1, 2, 3, 4, 13, 14 | `rules_model` | access.py:9791-9843 |
+| 5, 9, 12 | `rules_admin` | access.py:9846-9871 |
+| 6, 7, 10, 11, 15 | `rules_sensitive` | access.py:9874-9929 |
+| 8, 16 | `rules_users` | access.py:9932-9944 |
+| 17 | `rule17` (+ `readonly_writes` access.py:9744-9779) | access.py:9947-9969 |
+| 18 | `rule18` (+ `unusual` access.py:9972-10000) | access.py:10003-10016 |
+| 19 | `rule19` | access.py:10019-10033 |
+| 20, 21 | `rules_operate` | access.py:10041-10052 |
+| 22 | `rule22` | access.py:10055-10072 |
+| 23 | `rule23` | access.py:10129-10156 |
+| 24, 25, 26, 27, 28 | `rules_activity` (table activity, [logic/activity.md](../logic/activity.md)) | access.py:10159-10211 |
+| 29 | `rule29` (Streamlit app exposure, via `app_exposure`) | access.py:8986-9001 |
+| 30 | `rule30` (view on sensitive data, via `bases` / `bare_cols`, [logic/lineage.md](../logic/lineage.md)) | access.py:10075-10126 |
 
-- `findings()` runs the groups one after another, each timed ("Slowest rules: ..." in the load log), rules 24-28 through `cached("activity", rules_activity)` (access.py:10136), and sorts by rule number (access.py:10128-10144); `checks()` gives `(num, title, grantee, detail, path)` rows (access.py:9607-9609).
-- `SCOPED` rules check only names passed in `only` (what_if rechecks only what a change touches) (access.py:9696-9697).
+- `findings()` runs the groups one after another, each timed ("Slowest rules: ..." in the load log), rules 24-28 through `cached("activity", rules_activity)` (access.py:10222), and sorts by rule number (access.py:10214-10230); `checks()` gives `(num, title, grantee, detail, path)` rows (access.py:9693-9695).
+- `SCOPED` rules check only names passed in `only` (what_if rechecks only what a change touches) (access.py:9782-9783).
 
 ## Key functions
 
 | Name | Does | path:line |
 |---|---|---|
 | `in_snowflake` | Active Snowpark session or `INSIDE=1` | access.py:45-56 |
-| `app_ref` | A Streamlit app's DB.SCHEMA.NAME quoted; a personal database with dots in its name: schema and app from the right | access.py:817-821 |
-| `own_name` / `BLANK` | `split_name`'s own name for display; an empty one ("SALES.CORE.") shows as "(blank name)" | access.py:3306-3311 |
+| `app_ref` | A Streamlit app's DB.SCHEMA.NAME quoted; a personal database with dots in its name: schema and app from the right | access.py:819-823 |
+| `own_name` / `BLANK` | `split_name`'s own name for display; an empty one ("SALES.CORE.") shows as "(blank name)" | access.py:3308-3313 |
 | `fake_columns` | The fake pipeline's column lists (COLUMN key, as ACCOUNT_USAGE.COLUMNS) | access.py:485-491 |
 | `fake` | Demo data set (at least one finding per rule) | access.py:246-479 |
-| `fake_previous` | Earlier demo snapshot for What changed | access.py:725-736 |
-| `snapshot` | Last OK run of the `TBL_ACCESS_` tables | access.py:740-804 |
-| `mine` | Logged-in user's own access, live; usage from ACCOUNT_USAGE.QUERY_HISTORY, else INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER (access.py:1169-1180) | access.py:1019-1187 |
-| `live` | Whole account read now (SOURCE=direct): per source ACCOUNT_USAGE first, else INFORMATION_SCHEMA (query history via `week`, tag references and policies per object up to `TAG_FALLBACK_MAX`), else SHOW; `old` / `old_use` rows -> incremental activity / object use read, one shared ACCESS_HISTORY read | access.py:1507-2035 |
-| `each` | Statements `n` at a time (SHOW_THREADS / WORKERS), in order, failures as exceptions, progress lines; a `cache.parted` query takes the whole wave (`keep`) | access.py:948-991 |
-| `progress` / `say` / `step` | Progress sink with a heartbeat every `BEAT` s; a line; a timed build step | access.py:884-937 |
-| `lost` | A lost session or no warehouse (606: every SELECT fails, SHOW works) stops a load; any other error is an unreadable table (a note) | access.py:828-833 |
-| `tidy` / `usable` / `hours` | Data set in build()'s shape; row usable for the walks; HOURS as a dict | access.py:2825-2886, access.py:2805-2815, access.py:2788-2802 |
-| `duck` / `read_shares` / `lose_all` | DuckDB role path counts per hop; per-role reach counts for rules 17 / 23; who loses access for many edges in one query | access.py:5824-5861, access.py:5864-5884, access.py:5887-5926 |
-| `below` | `bfs([role])` once per data set (rules 3, 14) | access.py:3370-3372 |
-| `rules_stamp` | Hash of access.py and its settings: rule results kept across restarts (server.kept_rules) | access.py:5800-5804 |
-| `history_sql` / `history_rows` | One ACCESS_HISTORY scan for object use and activity, split by PART | access.py:2231-2261 |
-| `use_start` | Object use weeks to keep and the Monday to read from | access.py:2264-2524 |
-| `skipped_rules` | Rules that did not run: HIERARCHY=0 (`WALKS`), ACTIVITY=0 (24-28) | access.py:10153-10164 |
-| `activity_once_sql` | Every Activity section from one base read (RESULT_SCAN) | access.py:7630-7644 |
-| `activity_sql` / `activity_start` | Activity SELECT per UTC day with HOURS and APP (same text as the procedure) and its incremental window | access.py:2066-2186, access.py:2570-2581 |
-| `use_sql` | ACCESS_HISTORY usage SQL from a Monday (metadata only) | access.py:2038-2063 |
-| `only` | One user's slice (demo My access) | access.py:2585-2594 |
-| `build` | Fill module lookups; memo by key | access.py:2644-2768 |
-| `cached` | `fn()` once per data set | access.py:2909-2913 |
-| `kind_of` / `role_kind` | user / admin / database / functional / technical / group / object | access.py:2916-2941 |
-| `who_has` | Screen 2 entries per user / role | access.py:3199-3218 |
-| `down` / `up` / `bfs` | Full path walks down / up, shortest by BFS | access.py:3330-3367 |
-| `dag` / `loops` | Role links minus loop back edges; role loops | access.py:3470-3535 |
-| `counts` / `shortest` / `listed` / `fast` | Exact path counts, shortest paths, capped listing | access.py:3542-3634 |
-| `up_walk` | Counted walk up to holders | access.py:3785-3817 |
-| `access_of` / `who_can` | Reference listings (TF parity) | access.py:3952-3954, access.py:4132-4136 |
-| `who_users` | Users of an object, counted | access.py:4106-4124 |
-| `admin_holders` | Users / roles holding an admin role | access.py:4062-4072 |
-| `status` / `is_dormant` | disabled / never / dormant / active | access.py:4207-4221 |
-| `sensitive` / `masked` / `data_view` | Sensitive tags, masking, what a role sees | access.py:4290-4293, access.py:4407-4413, access.py:4552-4572 |
-| `catalog` / `sens_flow` / `review_grid` | Screens 8, 16, 6 | access.py:4754-4772, access.py:4844-4872, access.py:4932-5004 |
-| `grants` / `reach` / `held` / `grantees` / `matrix` | Page rows (cached per walk) | access.py:5009-5305 |
-| `has_lacks` | Privileges held vs missing on one object | access.py:5341-5354 |
-| `graph_input` / `summary` | Big-account roll-up and fold | access.py:5490-5584, access.py:5604-5659 |
-| `revoke` / `fix_text` | IaC + SQL text for a grant edge (never run) | access.py:5720-5751 |
-| `with_sql` | A Compare / Request change dict (op grant / revoke, role or privilege + objectType + object, to, toUser) plus its `sql` (revoke via `revoke()`, grant written here with a `-- undo:` line for a role) and `roleDb` / `toDb` from `role_kind()`: the server is the only SQL writer, the web pages never write SQL or guess a role's kind from a dot (never run) | access.py:5754-5767 |
-| `can` | Can they? (count, shortest, choke, options) | access.py:6118-6156 |
-| `cut_points` / `removal` / `nearest` / `suggest` / `ask_for` | Where to cut, ways to remove, ways in, request roles | access.py:5947-6382 |
-| `access_graph` | Screen 4 graph | access.py:6440-6614 |
-| `seen` / `compare` / `review` / `search` | Screens 7, 9, review export, search ranking | access.py:6620-6819 |
-| `what_if` | Simulated revokes; restores lookups | access.py:6935-7124 |
-| `act_state` / `activity` | Activity tab: available or why not; per-day, by-key and per-use numbers for an object, user, role, app or scope, with UTC hours, weekend, kind | access.py:7153-7160, access.py:7167-7247 |
-| `query_sql` | Copy-only SQL listing every query behind the tab (never run) | access.py:7478-7498 |
-| `lit` / `plain` / `query_file` | SQL literal for a SET line; a query of our own (comments, NEEDS, SET lines, SELECT); an `access_queries/` file with its SET lines filled in (None when the file is missing) | access.py:7520-7523, access.py:7538-7541, access.py:7526-7535 |
-| `activity_section_sql` | SQL behind one Activity section (`ACT_SECTIONS` key) for an object, user, role, app or scope (never run) | access.py:7617-7627 |
-| `page_sql` | SQL to run yourself behind a page: list of `{title, sql}`, most useful first (never run) | access.py:7647-7757 |
-| `used_path` / `activity_graph` | Grant path behind each use; the Paths diagram | access.py:7759-7777, access.py:7780-7804 |
-| `user_sens` / `app_exposure` / `app_use` | Sensitive objects a user reads; what a Streamlit app shows its viewers with its owner's rights; who can open it, who did, who saw data they can't read; per runtime user the people who opened the app in the same UTC hour | access.py:7807-7810, access.py:7813-7825, access.py:8765-8786 |
-| `app_run` | Where a Streamlit app runs (TBL_ACCESS_APP) and the warehouse / pool its owner roles can't use | access.py:7828-7839 |
-| `access_words` / `can_share` / `app_rights` | Held privileges in plain words; what may be granted on (WITH GRANT OPTION); what an app's viewers work with | access.py:7842-8723, access.py:8726-8733, access.py:8736-8762 |
-| `role_people` / `app_owners` / `app_owner_run` / `acts_of` / `acts_in_db` | Users reaching a role (admin links too); owner roles of an app with their users; an ACTIVITY row likely run by an app; ACTIVITY rows per user / role; ACTIVITY rows per database of their object or app (first name part), cached once per data set | access.py:8795-8798, access.py:8801-8803, access.py:8806-8809, access.py:8812-8821, access.py:8824-8833 |
-| `used_rows` / `used_anyway` / `used_by` / `use_add` / `use_list` | Use without a grant beside a No; users no grant reaches who used an object | access.py:8836-8888 |
-| `activity_cube` / `activity_all` | The whole account's table use per period; the Activity page's totals, top lists and cross table | access.py:7399-7433, access.py:7436-7475 |
-| `app_grants` / `app_info` | SHOW GRANTS ON STREAMLIT per app; DESCRIBE STREAMLIT per app (same text in the procedure) | access.py:1325-1352, access.py:1355-1377 |
-| `builtin_on` / `priv_types` / `lean_rows` | Built-in grants left out on an object; {privilege: types}; a graph's first rows without containers, future grants and PUBLIC-only | access.py:2900-2906, access.py:5215-5227, access.py:5451-5487 |
-| `warehouse_use` | Who ran queries on a warehouse (usage read) and who can but did not | access.py:8891-8897 |
-| `activity_sensitive` / `mark_sensitive` | Sensitive columns each user + role used sees; tag text for an untagged table (never run) | access.py:8943-8966, access.py:8918-8940 |
-| `granted_used` | Screen 13; also `sql`: the trim of unused grants joined from `changes_of(changes)`, as What if writes it (access.py:9056) | access.py:8998-9056 |
-| `facts` / `diff` | Screen 14: what a diff compares, once per data set; events capped to the first `EVENT_NAMES` (200, access.py:9460) people and objects (impact counts all), counts per filter, new / fixed findings, (user, object) pairs only with pairs=True | access.py:9229-9244, access.py:9468-9553 |
-| `slow` / `week` / `span` | A timed-out statement (retry or a bigger warehouse helps); an INFORMATION_SCHEMA query history SELECT over its whole 167 h reach in 7 windows of 10,000 rows each; "45 s" / "6 min" for a step's time | access.py:836-838, access.py:999-1005, access.py:916-918 |
-| `admin_user_paths` | {user: admin_holders() paths} of every admin user without a walk each, once per data set | access.py:3221-3230 |
-| `ups_of` / `path_roles` | Parent roles of a walk's links, kept for the last walk; every name on a path from a start to its holders | access.py:3587-3598, access.py:3637-3658 |
-| `tag_index` / `governed` | TAG rows by object, once per data set (tags_of looks up three names); tables and views with a tag or a policy, the only ones data_views reads | access.py:4260-4268, access.py:4576-4587 |
-| `sensitive_reach` | Sensitive data per granted role (depth 1, PUBLIC included), once per data set, rows shared | access.py:4657-4674 |
-| `sens_roles` / `sens_readers` / `sens_path` / `read_path` | {role: sensitive objects it reads} once per data set; users who read one of a set of objects through a granted role; shortest path user -> object of a set; reads([role])[obj] without reading everything else | access.py:4687-4725 |
-| `flow_sets` / `flow_follow` | sens_flow() with the users of every box and link; following one box: every user through it, then each user's own links (screen 16) | access.py:4800-4841, access.py:4875-4919 |
-| `grant_rows` / `grant_count` | Grant rows of a walk (paths shared, built once per holder set); `len(grants())` without building its rows (the default-role banner of a big user) | access.py:5015-5061, access.py:5064-5070 |
-| `loses_objects` | Objects of loses(user, user, role) counted, once per data set | access.py:5118-5126 |
-| `by_first` | finding_index() edges by their first node | access.py:5407-5412 |
-| `review_parts` | review() without a row per (user, object), once per data set and database | access.py:6757-6802 |
-| `side_reach` / `side_tables` / `side_on` / `side_below` | What changed: reach, tables, holders per table and roles below of one facts() side, once per side (its lookups need not be loaded) | access.py:9247-9288 |
-| `fact_level` | (level, privileges) on a table or view of a user holding a role tuple in one facts() side | access.py:9291-9300 |
-| `moved` / `moved_blocks` | (user, object) pairs one side gives a higher level than the other; the same as blocks [(user, objects, levels)] without one pair each (diff with pairs=False) | access.py:9303-9305, access.py:9308-9339 |
-| `rule_rows` / `checks` / `findings` | Rule output for pages and tests; `findings` times each group and names the slowest | access.py:9580-9609, access.py:10128-10144 |
-| `file_links` / `deep_links` | Stage links from ACCOUNT_USAGE.PIPES / STAGES (and SHOW in a deep read) as DEPENDENCY rows; a normal read keeps the last deep read's stage -> external table links | access.py:2292-2321, access.py:2324-2334 |
-| `copy_sql` / `pipe_use_sql` / `registration_sql` / `directory_sql` | Files reads per UTC day: COPY_HISTORY, PIPE_USAGE_HISTORY (every read); registration history and DIRECTORY (deep read, per object); counts only, no file names | access.py:2378-2417, access.py:2420-2435, access.py:2343-2360, access.py:2363-2375 |
-| `files_plan` / `files_read` / `files_note` | The Files reads per SOURCE (kept rows, gap, head), a failed batch read again object by object, the note | access.py:2438-2471, access.py:2474-2482, access.py:2485-2502 |
-| `head_end` | First day not read of the head a widened window adds (SOURCES `<step>_from`) | access.py:2505-2511 |
-| `through` / `readers_of` / `used_through` | Reads through a view (BASE rows) apart from direct use; readers one row per user, direct and through a view ("N read it (M through a view)"); inferred use of a view in the middle | access.py:7254-7286, access.py:7314-7348, access.py:7356-7392 |
-| `active` / `file_patterns` / `pattern_pill` | Read in the last USE_DAYS days; usual pattern of files and writes (learn) and its worst as a pill | access.py:8269-8277, access.py:8364-8390, access.py:8393-8399 |
-| `changed_by` / `via_of` / `run_objects` / `file_commands` | Who writes an object (procedure, task, direct); who ran a copy; what a procedure or task touches; LIST / REMOVE / PUT / GET / UNLOAD on a stage | access.py:8420-8458, access.py:8461-8474, access.py:8477-8480, access.py:8504-8524 |
-| `audit_sql` / `session_sql` | An object's read-only audit timeline SQL and its newest writer's session SQL, for a worksheet (never run) | access.py:8531-8606, access.py:8402-8417 |
-| `rules_activity` | Rules 24-28 on table activity | access.py:10073-10125 |
-| `rule29` | Rule 29: Streamlit app shows its owner's sensitive data | access.py:8900-8915 |
+| `fake_previous` | Earlier demo snapshot for What changed | access.py:725-737 |
+| `snapshot` | Last OK run of the `TBL_ACCESS_` tables | access.py:742-806 |
+| `mine` | Logged-in user's own access, live; usage from ACCOUNT_USAGE.QUERY_HISTORY, else INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER (access.py:1171-1182) | access.py:1021-1189 |
+| `live` | Whole account read now (SOURCE=direct): per source ACCOUNT_USAGE first, else INFORMATION_SCHEMA (query history via `week`, tag references and policies per object up to `TAG_FALLBACK_MAX`), else SHOW; `old` / `old_use` rows -> incremental activity / object use read, one shared ACCESS_HISTORY read | access.py:1509-2037 |
+| `each` | Statements `n` at a time (SHOW_THREADS / WORKERS), in order, failures as exceptions, progress lines; a `cache.parted` query takes the whole wave (`keep`) | access.py:950-993 |
+| `progress` / `say` / `step` | Progress sink with a heartbeat every `BEAT` s; a line; a timed build step | access.py:886-939 |
+| `lost` | A lost session or no warehouse (606: every SELECT fails, SHOW works) stops a load; any other error is an unreadable table (a note) | access.py:830-835 |
+| `tidy` / `usable` / `hours` | Data set in build()'s shape; row usable for the walks; HOURS as a dict | access.py:2827-2888, access.py:2807-2817, access.py:2790-2804 |
+| `duck` / `read_shares` / `lose_all` | DuckDB role path counts per hop; per-role reach counts for rules 17 / 23; who loses access for many edges in one query | access.py:5871-5908, access.py:5911-5931, access.py:5934-5973 |
+| `below` | `bfs([role])` once per data set (rules 3, 14) | access.py:3372-3374 |
+| `rules_stamp` | Hash of access.py and its settings: rule results kept across restarts (server.kept_rules) | access.py:5847-5851 |
+| `history_sql` / `history_rows` | One ACCESS_HISTORY scan for object use and activity, split by PART | access.py:2233-2263 |
+| `use_start` | Object use weeks to keep and the Monday to read from | access.py:2516-2528 |
+| `skipped_rules` | Rules that did not run: HIERARCHY=0 (`WALKS`), ACTIVITY=0 (24-28) | access.py:10244-10260 |
+| `activity_once_sql` | Every Activity section from one base read (RESULT_SCAN) | access.py:7677-7691 |
+| `activity_sql` / `activity_start` | Activity SELECT per UTC day with HOURS and APP (same text as the procedure) and its incremental window | access.py:2068-2188, access.py:2572-2583 |
+| `use_sql` | ACCESS_HISTORY usage SQL from a Monday (metadata only) | access.py:2040-2065 |
+| `only` | One user's slice (demo My access) | access.py:2587-2596 |
+| `build` | Fill module lookups; memo by key | access.py:2646-2770 |
+| `cached` | `fn()` once per data set | access.py:2911-2915 |
+| `kind_of` / `role_kind` | user / admin / database / functional / technical / group / object | access.py:2918-2943 |
+| `who_has` | Screen 2 entries per user / role | access.py:3201-3220 |
+| `down` / `up` / `bfs` | Full path walks down / up, shortest by BFS | access.py:3332-3369 |
+| `dag` / `loops` | Role links minus loop back edges; role loops | access.py:3472-3537 |
+| `counts` / `shortest` / `listed` / `fast` | Exact path counts, shortest paths, capped listing | access.py:3544-3636 |
+| `up_walk` | Counted walk up to holders | access.py:3787-3819 |
+| `access_of` / `who_can` | Reference listings (TF parity) | access.py:3954-3956, access.py:4134-4138 |
+| `who_users` | Users of an object, counted | access.py:4108-4126 |
+| `admin_holders` | Users / roles holding an admin role | access.py:4064-4074 |
+| `status` / `is_dormant` | disabled / never / dormant / active | access.py:4209-4223 |
+| `sensitive` / `masked` / `data_view` | Sensitive tags, masking, what a role sees | access.py:4292-4295, access.py:4453-4459, access.py:4598-4618 |
+| `catalog` / `sens_flow` / `review_grid` | Screens 8, 16, 6 | access.py:4801-4819, access.py:4891-4919, access.py:4979-5051 |
+| `grants` / `reach` / `held` / `grantees` / `matrix` | Page rows (cached per walk) | access.py:5056-5352 |
+| `has_lacks` | Privileges held vs missing on one object | access.py:5388-5401 |
+| `graph_input` / `summary` | Big-account roll-up and fold | access.py:5537-5631, access.py:5651-5706 |
+| `revoke` / `fix_text` | IaC + SQL text for a grant edge (never run) | access.py:5767-5798 |
+| `with_sql` | A Compare / Request change dict (op grant / revoke, role or privilege + objectType + object, to, toUser) plus its `sql` (revoke via `revoke()`, grant written here with a `-- undo:` line for a role) and `roleDb` / `toDb` from `role_kind()`: the server is the only SQL writer, the web pages never write SQL or guess a role's kind from a dot (never run) | access.py:5801-5814 |
+| `can` | Can they? (count, shortest, choke, options) | access.py:6165-6203 |
+| `cut_points` / `removal` / `nearest` / `suggest` / `ask_for` | Where to cut, ways to remove, ways in, request roles | access.py:5994-6429 |
+| `access_graph` | Screen 4 graph | access.py:6487-6661 |
+| `seen` / `compare` / `review` / `search` | Screens 7, 9, review export, search ranking | access.py:6667-6866 |
+| `what_if` | Simulated revokes; restores lookups | access.py:6982-7171 |
+| `act_state` / `activity` | Activity tab: available or why not; per-day, by-key and per-use numbers for an object, user, role, app or scope, with UTC hours, weekend, kind | access.py:7200-7207, access.py:7214-7294 |
+| `query_sql` | Copy-only SQL listing every query behind the tab (never run) | access.py:7525-7545 |
+| `lit` / `plain` / `query_file` | SQL literal for a SET line; a query of our own (comments, NEEDS, SET lines, SELECT); an `access_queries/` file with its SET lines filled in (None when the file is missing) | access.py:7567-7570, access.py:7585-7588, access.py:7573-7582 |
+| `activity_section_sql` | SQL behind one Activity section (`ACT_SECTIONS` key) for an object, user, role, app or scope (never run) | access.py:7664-7674 |
+| `page_sql` | SQL to run yourself behind a page: list of `{title, sql}`, most useful first (never run) | access.py:7694-7804 |
+| `used_path` / `activity_graph` | Grant path behind each use; the Paths diagram | access.py:7806-7824, access.py:7827-7851 |
+| `user_sens` / `app_exposure` / `app_use` | Sensitive objects a user reads; what a Streamlit app shows its viewers with its owner's rights; who can open it, who did, who saw data they can't read; per runtime user the people who opened the app in the same UTC hour | access.py:7854-7857, access.py:7860-7872, access.py:8851-8872 |
+| `app_run` | Where a Streamlit app runs (TBL_ACCESS_APP) and the warehouse / pool its owner roles can't use | access.py:7875-7886 |
+| `access_words` / `can_share` / `app_rights` | Held privileges in plain words; what may be granted on (WITH GRANT OPTION); what an app's viewers work with | access.py:7889-8809, access.py:8812-8819, access.py:8822-8848 |
+| `role_people` / `app_owners` / `app_owner_run` / `acts_of` / `acts_in_db` | Users reaching a role (admin links too); owner roles of an app with their users; an ACTIVITY row likely run by an app; ACTIVITY rows per user / role; ACTIVITY rows per database of their object or app (first name part), cached once per data set | access.py:8881-8884, access.py:8887-8889, access.py:8892-8895, access.py:8898-8907, access.py:8910-8919 |
+| `used_rows` / `used_anyway` / `used_by` / `use_add` / `use_list` | Use without a grant beside a No; users no grant reaches who used an object | access.py:8922-8974 |
+| `activity_cube` / `activity_all` | The whole account's table use per period; the Activity page's totals, top lists and cross table | access.py:7446-7480, access.py:7483-7522 |
+| `app_grants` / `app_info` | SHOW GRANTS ON STREAMLIT per app; DESCRIBE STREAMLIT per app (same text in the procedure) | access.py:1327-1354, access.py:1357-1379 |
+| `builtin_on` / `priv_types` / `lean_rows` | Built-in grants left out on an object; {privilege: types}; a graph's first rows without containers, future grants and PUBLIC-only | access.py:2902-2908, access.py:5262-5274, access.py:5498-5534 |
+| `warehouse_use` | Who ran queries on a warehouse (usage read) and who can but did not | access.py:8977-8983 |
+| `activity_sensitive` / `mark_sensitive` | Sensitive columns each user + role used sees; tag text for an untagged table (never run) | access.py:9029-9052, access.py:9004-9026 |
+| `granted_used` | Screen 13; also `sql`: the trim of unused grants joined from `changes_of(changes)`, as What if writes it (access.py:9142) | access.py:9084-9142 |
+| `facts` / `diff` | Screen 14: what a diff compares, once per data set; events capped to the first `EVENT_NAMES` (200, access.py:9546) people and objects (impact counts all), counts per filter, new / fixed findings, (user, object) pairs only with pairs=True | access.py:9315-9330, access.py:9554-9639 |
+| `slow` / `week` / `span` | A timed-out statement (retry or a bigger warehouse helps); an INFORMATION_SCHEMA query history SELECT over its whole 167 h reach in 7 windows of 10,000 rows each; "45 s" / "6 min" for a step's time | access.py:838-840, access.py:1001-1007, access.py:918-920 |
+| `admin_user_paths` | {user: admin_holders() paths} of every admin user without a walk each, once per data set | access.py:3223-3232 |
+| `ups_of` / `path_roles` | Parent roles of a walk's links, kept for the last walk; every name on a path from a start to its holders | access.py:3589-3600, access.py:3639-3660 |
+| `tag_index` / `governed` | TAG rows by object, once per data set (tags_of looks up three names); tables and views with a tag or a policy, the only ones data_views reads | access.py:4262-4270, access.py:4622-4633 |
+| `sensitive_reach` | Sensitive data per granted role (depth 1, PUBLIC included), once per data set, rows shared | access.py:4703-4720 |
+| `sens_roles` / `sens_readers` / `sens_path` / `read_path` | {role: sensitive objects it reads} once per data set; users who read one of a set of objects through a granted role; shortest path user -> object of a set; reads([role])[obj] without reading everything else | access.py:4733-4771 |
+| `flow_sets` / `flow_follow` | sens_flow() with the users of every box and link; following one box: every user through it, then each user's own links (screen 16) | access.py:4847-4888, access.py:4922-4966 |
+| `grant_rows` / `grant_count` | Grant rows of a walk (paths shared, built once per holder set); `len(grants())` without building its rows (the default-role banner of a big user) | access.py:5062-5108, access.py:5111-5117 |
+| `loses_objects` | Objects of loses(user, user, role) counted, once per data set | access.py:5165-5173 |
+| `by_first` | finding_index() edges by their first node | access.py:5454-5459 |
+| `review_parts` | review() without a row per (user, object), once per data set and database | access.py:6804-6849 |
+| `side_reach` / `side_tables` / `side_on` / `side_below` | What changed: reach, tables, holders per table and roles below of one facts() side, once per side (its lookups need not be loaded) | access.py:9333-9374 |
+| `fact_level` | (level, privileges) on a table or view of a user holding a role tuple in one facts() side | access.py:9377-9386 |
+| `moved` / `moved_blocks` | (user, object) pairs one side gives a higher level than the other; the same as blocks [(user, objects, levels)] without one pair each (diff with pairs=False) | access.py:9389-9391, access.py:9394-9425 |
+| `rule_rows` / `checks` / `findings` | Rule output for pages and tests; `findings` times each group and names the slowest | access.py:9666-9695, access.py:10214-10230 |
+| `file_links` / `deep_links` | Stage links from ACCOUNT_USAGE.PIPES / STAGES (and SHOW in a deep read) as DEPENDENCY rows; a normal read keeps the last deep read's stage -> external table links | access.py:2294-2323, access.py:2326-2336 |
+| `copy_sql` / `pipe_use_sql` / `registration_sql` / `directory_sql` | Files reads per UTC day: COPY_HISTORY, PIPE_USAGE_HISTORY (every read); registration history and DIRECTORY (deep read, per object); counts only, no file names | access.py:2380-2419, access.py:2422-2437, access.py:2345-2362, access.py:2365-2377 |
+| `files_plan` / `files_read` / `files_note` | The Files reads per SOURCE (kept rows, gap, head), a failed batch read again object by object, the note | access.py:2440-2473, access.py:2476-2484, access.py:2487-2504 |
+| `head_end` | First day not read of the head a widened window adds (SOURCES `<step>_from`) | access.py:2507-2513 |
+| `through` / `readers_of` / `used_through` | Reads through a view (BASE rows) apart from direct use; readers one row per user, direct and through a view ("N read it (M through a view)"); inferred use of a view in the middle | access.py:7301-7333, access.py:7361-7395, access.py:7403-7439 |
+| `active` / `file_patterns` / `pattern_pill` | Read in the last USE_DAYS days; usual pattern of files and writes (learn) and its worst as a pill | access.py:8332-8340, access.py:8427-8453, access.py:8456-8462 |
+| `load_alerts` | Loads to look at: data objects, pipes and stages (3+ days of rows) whose `file_patterns` flag the last `RECENT` days, one row each with the worst pattern and `flags` {failed, missed, late, shifted, volume: days}, failures first, then missed days; last load from its own rows | access.py:8465-8485 |
+| `sens_reads` | Who did read sensitive data: {user: last read, objects} from activity, through-a-view and object-use READ / BASE rows (Sensitive page did / did_idle and Did read) | access.py:8229-8242 |
+| `role_shows_value` / `args_of` / `bare` | Masking body parse: every role check must lead to the column itself (allow-list); a check leading to a mask, NULL or a hash is a deny-list, so `clear_for` returns None (unknown), as does any NOT | access.py:4356-4391, access.py:4407 |
+| `changed_by` / `via_of` / `run_objects` / `file_commands` | Who writes an object (procedure, task, direct); who ran a copy; what a procedure or task touches; LIST / REMOVE / PUT / GET / UNLOAD on a stage | access.py:8506-8544, access.py:8547-8560, access.py:8563-8566, access.py:8590-8610 |
+| `audit_sql` / `session_sql` | An object's read-only audit timeline SQL and its newest writer's session SQL, for a worksheet (never run) | access.py:8617-8692, access.py:8488-8503 |
+| `rules_activity` | Rules 24-28 on table activity | access.py:10159-10211 |
+| `rule29` | Rule 29: Streamlit app shows its owner's sensitive data | access.py:8986-9001 |
 
 - Graph fragment: `function:access.py:<name>` nodes, `implements` edges to `business_rule:rule_N` (_scripts/parts/modules.*.jsonl).
 - unclear: `fake()` has no docstring; its content was not inspected line by line here.
@@ -206,11 +209,11 @@ sequenceDiagram
 ## Waste, tag coverage, fake data additions
 | Name | Does | path:line |
 |---|---|---|
-| `tag_coverage()` | One row per column tag: values, columns, masked, sensitive, objects, listed, drives ([logic/tag-coverage.md](../logic/tag-coverage.md)) | access.py:4301-4321 |
-| `tag_gap()` | Columns masked through a tag `SENSITIVE_TAGS` does not name and not sensitive by one it does | access.py:4324-4340 |
-| `used_objects()` | Objects read directly, through a view, or upstream of a read ([logic/waste.md](../logic/waste.md)) | access.py:8182-8198 |
-| `WRITE_KIND` / `TOP` | Statement type -> Waste kind of work; top 5 per waste card | access.py:8201-8204 |
-| `waste()` | Writes, copies, loads and apps spent on objects nobody uses; warehouse seconds and bytes, no credits | access.py:8207-8266 |
-| `activity_cube` off-hours | Off-hours count only people's direct queries (no service user, no procedure / task / app run) | access.py:7417-7418 |
-| `rules_activity` rule 27 | First access counts by-hand reads of people only | access.py:10099-10104 |
+| `tag_coverage()` | One row per column tag: values, columns, masked, sensitive, objects, listed, drives ([logic/tag-coverage.md](../logic/tag-coverage.md)) | access.py:4303-4323 |
+| `tag_gap()` | Columns masked through a tag `SENSITIVE_TAGS` does not name and not sensitive by one it does | access.py:4326-4342 |
+| `used_objects()` | Objects read directly, through a view, or upstream of a read ([logic/waste.md](../logic/waste.md)) | access.py:8245-8261 |
+| `WRITE_KIND` / `TOP` | Statement type -> Waste kind of work; top 5 per waste card | access.py:8264-8267 |
+| `waste()` | Writes, copies, loads and apps spent on objects nobody uses; warehouse seconds and bytes, no credits | access.py:8270-8329 |
+| `activity_cube` off-hours | Off-hours count only people's direct queries (no service user, no procedure / task / app run) | access.py:7464-7465 |
+| `rules_activity` rule 27 | First access counts by-hand reads of people only | access.py:10185-10190 |
 | fake data | A stream on a view (`FINANCE.REPORT.STR_MONTH_CLOSE`), an object no role owns (`UNOWNED`: `SALES.CORE.SP_LOAD_OLD`), a column masked through a tag `SENSITIVE_TAGS` does not count (`SOURCE_IP`), weekly copy / scratch / staging load for Waste, table-stage and user-stage loads in Files | access.py:238, access.py:448-449, access.py:469-470, access.py:481-482, access.py:623-632, access.py:688-699 |

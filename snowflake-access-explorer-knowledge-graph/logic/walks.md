@@ -5,7 +5,7 @@ How `access.py` finds every route from a user or role to a grant: counted exactl
 
 ```mermaid
 flowchart TD
-  ST["starts(name,user)<br/>access.py:3401-3413"] --> FA["fast()<br/>2340-2345"]
+  ST["starts(name,user)<br/>access.py:3403-3415"] --> FA["fast()<br/>2340-2345"]
   FA --> DAG["dag(): drop loop-closing links<br/>2181-2203"]
   FA --> CNT["counts(): paths per role<br/>2253-2274"]
   DAG --> SH["shortest(): BFS<br/>2277-2292"]
@@ -22,60 +22,60 @@ flowchart TD
 ```
 
 ## Graph model
-- Lookups filled by `build()`: `holds` (role -> child roles), `held_by` (child -> parents), `users_of`, `roles_of`, `granted` (role -> grants), `on` (object -> holders) (`access.py:2689-2697`).
+- Lookups filled by `build()`: `holds` (role -> child roles), `held_by` (child -> parents), `users_of`, `roles_of`, `granted` (role -> grants), `on` (object -> holders) (`access.py:2691-2699`).
 - Walk down = parent -> roles it holds; walk up = holder -> grantees.
 
 ## Depth
-- Depth = roles from the start to the grant holder, holder included; a user is not a role (`depth()`, `access.py:3422-3426`).
+- Depth = roles from the start to the grant holder, holder included; a user is not a role (`depth()`, `access.py:3424-3428`).
 - Example (verified on fake data): `ANALYST_01 > GRP_ANALYSTS > F_ANALYST > T_SALES_CORE_READ` -> depth 3; a holder alone = 1.
-- Same definition on every page (docstring `access.py:3424-3425`); `held()` rows: user direct = 1, role direct = 2 (`access.py:5096-5097`).
+- Same definition on every page (docstring `access.py:3426-3427`); `held()` rows: user direct = 1, role direct = 2 (`access.py:5143-5144`).
 
 ## Start paths
-- Role: `[[role]]`; user: `[user, r]` per granted role, plus `[user, PUBLIC]` (every user holds PUBLIC) (`access.py:3401-3413`).
-- `default_only`: one start, shortest path to `DEFAULT_ROLE` (only that role is in session) (`access.py:3408-3411`).
+- Role: `[[role]]`; user: `[user, r]` per granted role, plus `[user, PUBLIC]` (every user holds PUBLIC) (`access.py:3403-3415`).
+- `default_only`: one start, shortest path to `DEFAULT_ROLE` (only that role is in session) (`access.py:3410-3413`).
 
 ## Counting vs listing
-- `counts()`: path count per role layer by layer, no enumeration (`access.py:3542-3563`).
-- `tally()`: total paths to holders = sum(count(holder) x grant rows); `down[r]` = paths from r to a holder (`access.py:3684-3697`).
-- `via_role` / `via_link`: paths through a role / a link, counted (`access.py:3700-3712`); a link used by every path = choke point.
-- `listed()`: chains in `down()` order, pruned to roles that lead to a target, at most `cap` = `MAX_PATHS` (`access.py:3601-3626`). A chain only refuses roles already on it after the start's first element (`go(p, i)`, `r not in p[i:]`, `access.py:3619-3620`): for a user start `[user, role, ...]` `i = 1`, so a role named like the user is not taken for the user (`access.py:3623-3625`).
-- `MAX_PATHS` default 200, "counts are always exact" (`access.py:155`); note text "first 200 of N" from `paths_note()` (`access.py:3668-3670`).
-- `capped_paths()`: shortest first; the shortest path always kept when cut (`access.py:3661-3665`).
-- Full listings `access_of()` / `who_can()` (via `walk`/`down`/`up`) remain as reference for TF_ACCESS_OF / TF_WHO_CAN parity (`access.py:3952-3954`, `3218-3222`) - inferred from commit 6330f29 message; code is verified.
+- `counts()`: path count per role layer by layer, no enumeration (`access.py:3544-3565`).
+- `tally()`: total paths to holders = sum(count(holder) x grant rows); `down[r]` = paths from r to a holder (`access.py:3686-3699`).
+- `via_role` / `via_link`: paths through a role / a link, counted (`access.py:3702-3714`); a link used by every path = choke point.
+- `listed()`: chains in `down()` order, pruned to roles that lead to a target, at most `cap` = `MAX_PATHS` (`access.py:3603-3628`). A chain only refuses roles already on it after the start's first element (`go(p, i)`, `r not in p[i:]`, `access.py:3621-3622`): for a user start `[user, role, ...]` `i = 1`, so a role named like the user is not taken for the user (`access.py:3625-3627`).
+- `MAX_PATHS` default 200, "counts are always exact" (`access.py:155`); note text "first 200 of N" from `paths_note()` (`access.py:3670-3672`).
+- `capped_paths()`: shortest first; the shortest path always kept when cut (`access.py:3663-3667`).
+- Full listings `access_of()` / `who_can()` (via `walk`/`down`/`up`) remain as reference for TF_ACCESS_OF / TF_WHO_CAN parity (`access.py:3954-3956`, `3218-3222`) - inferred from commit 6330f29 message; code is verified.
 
 ## Shortest (BFS)
-- `bfs(path)`: shortest path to every role held (`access.py:3356-3367`); `shortest()` same over `dag` links with hop cap (`access.py:3566-3581`); starts are sorted by length and a longer start (a default role's route) joins the BFS only at its own hop, so a shorter route found meanwhile wins (`access.py:3569-3573`); `paths_from()` BFS without hop cap (`access.py:6908-6918`).
-- `first_short()`: first of the shortest paths in `down()` order (`access.py:3715-3736`).
-- Admin path (`admin_via`, `access.py:3989-4001`): among equally short paths to a holder, the holder whose grant gives the highest level wins, then the path itself, never set order (`access.py:3993-3998`; `test_admin_tie` `test_access.py:1698`).
+- `bfs(path)`: shortest path to every role held (`access.py:3358-3369`); `shortest()` same over `dag` links with hop cap (`access.py:3568-3583`); starts are sorted by length and a longer start (a default role's route) joins the BFS only at its own hop, so a shorter route found meanwhile wins (`access.py:3571-3575`); `paths_from()` BFS without hop cap (`access.py:6955-6965`).
+- `first_short()`: first of the shortest paths in `down()` order (`access.py:3717-3738`).
+- Admin path (`admin_via`, `access.py:3991-4003`): among equally short paths to a holder, the holder whose grant gives the highest level wins, then the path itself, never set order (`access.py:3995-4000`; `test_admin_tie` `test_access.py:1704`).
 
 ## Cycle guard
-- `down()` / `up()` skip roles already on the path (`access.py:3337`, `2435`).
-- `dag()`: DFS, drops back edges (links closing a loop) (`access.py:3470-3492`).
-- `loops()`: Tarjan SCC, lists role loops so the app can warn (`access.py:3495-3535`); `paths_to()` lists over every link when loops exist (`access.py:3745-3746`). Fake data: no loops (verified).
+- `down()` / `up()` skip roles already on the path (`access.py:3339`, `2435`).
+- `dag()`: DFS, drops back edges (links closing a loop) (`access.py:3472-3494`).
+- `loops()`: Tarjan SCC, lists role loops so the app can warn (`access.py:3497-3537`); `paths_to()` lists over every link when loops exist (`access.py:3747-3748`). Fake data: no loops (verified).
 - `MAX_HOPS` (50) caps any walk; capped starts recorded in `capped` (`access.py:75`, `1807`, `2408-2415`, `2648-2649`).
 
 ## Users vs roles namespaces
-- A user named like a role gets graph id `name + " (user)"` (`UTAG`, `uid()`, `access.py:2944-2949`); `node_kind` / `node_name` resolve it (`access.py:2952-2961`).
-- `down(..., user=True)` lets a role with the user's name appear on the path (`access.py:3337`); `up()` ends a path with `uid(u, True)` (`access.py:3353`).
+- A user named like a role gets graph id `name + " (user)"` (`UTAG`, `uid()`, `access.py:2946-2951`); `node_kind` / `node_name` resolve it (`access.py:2954-2963`).
+- `down(..., user=True)` lets a role with the user's name appear on the path (`access.py:3339`); `up()` ends a path with `uid(u, True)` (`access.py:3355`).
 
 ## Walk up
-- `up_walk(srcs, hops, user_hops)`: rows `{(name, is_user): (count, shortest up path)}`, `paths(key)` lazily (`access.py:3785-3817`). PUBLIC is held by every user (`users_on`, `access.py:3780-3782`).
-- `up_only_via()`: every up path passes through a role (reach without it) (`access.py:3820-3833`).
-- `up_rows(r)`: cached `up_walk([r])["rows"]` (`access.py:4093-4095`); `ups(role)`: reach only (roles, users) (`access.py:3380-3393`).
-- `who_users(obj)`: `{(user, privilege): path, firsts, count}` counted, not listed (`access.py:4106-4124`). Example: `('ENGINEER_01','SELECT')` on SALES.CORE.TBL_CUSTOMER -> count 3, shortest `ENGINEER_01 > F_ANALYST > T_SALES_CORE_READ`, firsts `F_ANALYST, F_ENGINEER`.
-- `held(role)`: grantees with depth, count, `only_via` (`access.py:5095-5110`).
+- `up_walk(srcs, hops, user_hops)`: rows `{(name, is_user): (count, shortest up path)}`, `paths(key)` lazily (`access.py:3787-3819`). PUBLIC is held by every user (`users_on`, `access.py:3782-3784`).
+- `up_only_via()`: every up path passes through a role (reach without it) (`access.py:3822-3835`).
+- `up_rows(r)`: cached `up_walk([r])["rows"]` (`access.py:4095-4097`); `ups(role)`: reach only (roles, users) (`access.py:3382-3395`).
+- `who_users(obj)`: `{(user, privilege): path, firsts, count}` counted, not listed (`access.py:4108-4126`). Example: `('ENGINEER_01','SELECT')` on SALES.CORE.TBL_CUSTOMER -> count 3, shortest `ENGINEER_01 > F_ANALYST > T_SALES_CORE_READ`, firsts `F_ANALYST, F_ENGINEER`.
+- `held(role)`: grantees with depth, count, `only_via` (`access.py:5142-5157`).
 
 ## Counted walk in DuckDB (account-wide rule checks)
-- `duck()`: role links `E` (parent, child, `K` = grant rows, as `dag()` counts duplicates), start roles `S` per user (plus PUBLIC), path counts `RP` (role, reached role, paths, itself included) from one `INSERT ... GROUP BY` per hop; a user's paths to a role are the sum over its start roles (= `fast(user, True)`'s counts) — `access.py:5824-5861`.
-- Not used (Python walk instead) without duckdb, with a role loop (`loops()`), when paths are longer than `MAX_HOPS`, or on a DuckDB error (e.g. a count past HUGEINT); `DUCKS` is a WeakSet, so a dropped data set's connection goes with it — `access.py:5831-5836`, `access.py:5847-5854`.
-- `lose_all(edges)` and `read_shares()` query it for the rule checks ([rules.md](rules.md) > Speed on big accounts); `below(role)` caches `bfs([role])` per data set — `access.py:5864-5930`, `access.py:3370-3372`.
-- Equal to the Python walk on every fix edge of the fake data and `big()` — `test_duck_reach`, `test_access.py:1669-1686`.
+- `duck()`: role links `E` (parent, child, `K` = grant rows, as `dag()` counts duplicates), start roles `S` per user (plus PUBLIC), path counts `RP` (role, reached role, paths, itself included) from one `INSERT ... GROUP BY` per hop; a user's paths to a role are the sum over its start roles (= `fast(user, True)`'s counts) — `access.py:5871-5908`.
+- Not used (Python walk instead) without duckdb, with a role loop (`loops()`), when paths are longer than `MAX_HOPS`, or on a DuckDB error (e.g. a count past HUGEINT); `DUCKS` is a WeakSet, so a dropped data set's connection goes with it — `access.py:5878-5883`, `access.py:5894-5901`.
+- `lose_all(edges)` and `read_shares()` query it for the rule checks ([rules.md](rules.md) > Speed on big accounts); `below(role)` caches `bfs([role])` per data set — `access.py:5911-5977`, `access.py:3372-3374`.
+- Equal to the Python walk on every fix edge of the fake data and `big()` — `test_duck_reach`, `test_access.py:1675-1692`.
 
 ## Page walks
-- `can(user, priv, obj)`: paths (<= MAX_PATHS), exact `count`, `shortest`, `choke` (roles on every path), `owner` paths, `options` = `removal()`, `ask` / `closest` when no path (`access.py:6118-6156`).
+- `can(user, priv, obj)`: paths (<= MAX_PATHS), exact `count`, `shortest`, `choke` (roles on every path), `owner` paths, `options` = `removal()`, `ask` / `closest` when no path (`access.py:6165-6203`).
   Example: `can("ANALYST_01","SELECT","SALES.CORE.TBL_CUSTOMER")` -> count 1, shortest 3, choke `[GRP_ANALYSTS, F_ANALYST, T_SALES_CORE_READ]`.
-- `removal()`: one option per choke grant edge, fewest users losing it first (`access.py:5947-5972`). Example first option: `REVOKE ROLE GRP_ANALYSTS FROM USER ANALYST_01;` affects 1.
-- `cut_points()`: per link on every path: `people` who lose it, `lost` other privileges (`access.py:6171-6192`). Example: revoking `GRP_ANALYSTS` from ANALYST_01 -> people `[ANALYST_01]`, lost 9.
-- `loses(user, grantee, role)`: `(privilege, object)` lost when role is revoked from grantee (`access.py:5113-5115`). Example `loses("ANALYST_01","GRP_ANALYSTS","F_ANALYST")` starts `('SELECT','SALES.CORE.<TABLE>'), ('SELECT','SALES.CORE.TBL_CUSTOMER'), ...`.
-- `lose(e)` / `losing(e)`: users who lose access when one edge goes, cached per edge (`access.py:5770-5787`); `losers()` for several edges (`access.py:5933-5944`).
-- Tests: `test_counted` (`test_access.py:1726`), `test_perf` (`test_access.py:2013`).
+- `removal()`: one option per choke grant edge, fewest users losing it first (`access.py:5994-6019`). Example first option: `REVOKE ROLE GRP_ANALYSTS FROM USER ANALYST_01;` affects 1.
+- `cut_points()`: per link on every path: `people` who lose it, `lost` other privileges (`access.py:6218-6239`). Example: revoking `GRP_ANALYSTS` from ANALYST_01 -> people `[ANALYST_01]`, lost 9.
+- `loses(user, grantee, role)`: `(privilege, object)` lost when role is revoked from grantee (`access.py:5160-5162`). Example `loses("ANALYST_01","GRP_ANALYSTS","F_ANALYST")` starts `('SELECT','SALES.CORE.<TABLE>'), ('SELECT','SALES.CORE.TBL_CUSTOMER'), ...`.
+- `lose(e)` / `losing(e)`: users who lose access when one edge goes, cached per edge (`access.py:5817-5834`); `losers()` for several edges (`access.py:5980-5991`).
+- Tests: `test_counted` (`test_access.py:1732`), `test_perf` (`test_access.py:2019`).

@@ -31,7 +31,7 @@ DDL: `sql/1_setup.sql:108-133`; older tables get `HOURS`, `APP`, `SOURCE` and th
 | QUERY_TYPE | VARCHAR(100) | QUERY_HISTORY.QUERY_TYPE (SELECT, INSERT, MERGE, COPY, REMOVE_FILES, ...) | – | 117 |
 | QUERIES | NUMBER | `COUNT(DISTINCT QUERY_ID)` | – | 118 |
 | LAST_USED | TIMESTAMP_LTZ | `MAX(QUERY_START_TIME)` | personal (activity time) | 119 |
-| HOURS | VARIANT | `OBJECT_AGG(UTC hour, queries)`; parsed to a dict by `hours_of` (`access.py:807-810`) | personal (activity time) | 120 |
+| HOURS | VARIANT | `OBJECT_AGG(UTC hour, queries)`; parsed to a dict by `hours_of` (`access.py:809-812`) | personal (activity time) | 120 |
 | APP | VARCHAR(2000) | the Streamlit app the queries ran for (QUERY_TAG `StreamlitName`), else NULL | – | 121 |
 | SOURCE | VARCHAR(2000) | MOVE / JOIN: the object (or stage) the write read; BASE: the view the query named (the first by name when it named several; NULL for an owner's-rights procedure); NULL otherwise | – | 122 |
 | WAREHOUSE_NAME | VARCHAR(255) | from QUERY_HISTORY | – | 123 |
@@ -45,7 +45,7 @@ DDL: `sql/1_setup.sql:108-133`; older tables get `HOURS`, `APP`, `SOURCE` and th
 
 ## SQL
 
-- `activity_sql(since, client, until, tasks)` `sql/1_setup.sql:1588-1711`, same text as `access.py:2066-2189` (checked by `test_sql.py`); window `ACTIVITY_DAYS = 60` (`sql/1_setup.sql:316`, `access.py:119`).
+- `activity_sql(since, client, until, tasks)` `sql/1_setup.sql:1588-1711`, same text as `access.py:2068-2191` (checked by `test_sql.py`); window `ACTIVITY_DAYS = 60` (`sql/1_setup.sql:316`, `access.py:119`).
 - BASE rows: `D` / `V` / `R` CTEs (`sql/1_setup.sql:1650-1663`): a base object the query also named stays a READ; one SOURCE per query.
 - FILE rows: successful file commands from QUERY_HISTORY, the stage cut from the statement (`sql/1_setup.sql:1682-1684`).
 - Run-by: `W` / `U` CTEs from the root query; a TRUNCATE without one takes its session's (`sql/1_setup.sql:1686-1695`); TASK_HISTORY read only when readable (`sql/1_setup.sql:1626`).
@@ -54,16 +54,16 @@ DDL: `sql/1_setup.sql:108-133`; older tables get `HOURS`, `APP`, `SOURCE` and th
 
 ## Written
 
-- `activity()` `sql/1_setup.sql:1719-1752`: the last OK run's rows with `first <= DAY < since` copied under the new `RUN_ID`, then `activity_sql(since)` inserted. A last OK run finished before `BASE_SINCE` (2026-12-16, when BASE rows and run-by were added) is not used: the window is read again whole (`sql/1_setup.sql:322`, `sql/1_setup.sql:1730`; Direct mode `activity_start`, `access.py:2570-2582`, `access.py:2530`).
+- `activity()` `sql/1_setup.sql:1719-1752`: the last OK run's rows with `first <= DAY < since` copied under the new `RUN_ID`, then `activity_sql(since)` inserted. A last OK run finished before `BASE_SINCE` (2026-12-16, when BASE rows and run-by were added) is not used: the window is read again whole (`sql/1_setup.sql:322`, `sql/1_setup.sql:1730`; Direct mode `activity_start`, `access.py:2572-2584`, `access.py:2532`).
 - Head fill: when the window widened (ACTIVITY_DAYS raised), the days before the first one that run covered (`SOURCES activity_from`, else its earliest row) are read once (`head_end`, `sql/1_setup.sql:393-399`, `sql/1_setup.sql:1740-1743`); `FROM["activity"]` is recorded as SOURCES `activity_from` (`sql/1_setup.sql:1744`, `sql/1_setup.sql:1931-1932`).
 - Normally inside the one `INSERT ALL` of `history()` with TBL_ACCESS_OBJECT_USE (`history_sql`, `sql/1_setup.sql:1847-1903`); not readable -> UNAVAILABLE, no fallback, the run stays OK; an error deletes this run's rows (`sql/1_setup.sql:1750-1752`). `SESSIONS` / `TASK_HISTORY` not readable -> no client / no task, with a note (`sql/1_setup.sql:1736`, `sql/1_setup.sql:1747-1748`).
 - Versioning: one copy per run (`RUN_ID`); after an OK run other runs' rows are deleted like every `DATA` table (`sql/1_setup.sql:308`). `DATA_RETENTION_TIME_IN_DAYS = 0` (`sql/1_setup.sql:133`).
 
 ## Read
 
-- `snapshot()` as optional table (`access.py:83-84`); HOURS parsed (`access.py:804`); Direct mode builds the same rows in memory (`live`, `access.py:1507-2035`).
-- `build()` (`access.py:2730-2755`): BASE -> `thru`, FILE -> `file_cmds` (both kept out of `acts` and the rules), READ / WRITE / DDL -> `acts`, MOVE / JOIN -> `moved_from` / `moved_to` and `copy_via` (who ran each copy, by RUN_KIND / RUN_BY / RUN_TASK).
-- Readers: `through` / `view_chain` / `readers_of` / `used_through` (reads through a view, "N read it (M through a view)", `access.py:7254-7392`), `writes_index` / `changed_by` / `run_objects` / `via_of` (Changed by and runs, `access.py:8297-8305`, `access.py:8420-8501`), `file_commands` (`access.py:8504-8524`), `last_reads` (`access.py:8155-8179`), `rules_activity` (rules 24-28) — see [logic/activity.md](../logic/activity.md).
+- `snapshot()` as optional table (`access.py:83-84`); HOURS parsed (`access.py:806`); Direct mode builds the same rows in memory (`live`, `access.py:1509-2037`).
+- `build()` (`access.py:2732-2757`): BASE -> `thru`, FILE -> `file_cmds` (both kept out of `acts` and the rules), READ / WRITE / DDL -> `acts`, MOVE / JOIN -> `moved_from` / `moved_to` and `copy_via` (who ran each copy, by RUN_KIND / RUN_BY / RUN_TASK).
+- Readers: `through` / `view_chain` / `readers_of` / `used_through` (reads through a view, "N read it (M through a view)", `access.py:7301-7439`), `writes_index` / `changed_by` / `run_objects` / `via_of` (Changed by and runs, `access.py:8360-8368`, `access.py:8506-8587`), `file_commands` (`access.py:8590-8610`), `last_reads` (`access.py:8202-8226`), `rules_activity` (rules 24-28) — see [logic/activity.md](../logic/activity.md).
 - Granted to `&APP_ROLE` (may fail): `sql/1_setup.sql:2330-2331`. Verify: `sql/2_snapshot_verify.sql:60-62` (`RUN_BY`). Dropped: `sql/3_cleanup.sql:65-66`.
 - DuckDB copy: same columns, `access.py:103-107` (`COLUMNS`).
 - Not verified: BASE SOURCE is the first named object by name when a query named several, so a read through one view may be filed under another (stated in the docstring, `sql/1_setup.sql:1600-1602`).

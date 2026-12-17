@@ -28,7 +28,7 @@ flowchart LR
   SNAP --> FIND[SP_ACCESS_FINDINGS] --> F[(TBL_ACCESS_FINDING)]
 ```
 
-- SP writes: `sql/1_setup.sql:1906-2010`; snapshot read: `access.py:740-804`; live: `access.py:1507-2035`; mine: `access.py:1019-1187`.
+- SP writes: `sql/1_setup.sql:1906-2010`; snapshot read: `access.py:742-806`; live: `access.py:1509-2037`; mine: `access.py:1021-1189`.
 - Cache / DuckDB: `cache.py:127-146`, `cache.py:242-310`. Findings: `sql/1_setup.sql:2259-2290`.
 
 ## ER diagram (logical; no PK/FK declared in DDL)
@@ -82,19 +82,19 @@ erDiagram
   TBL_ACCESS_FILES { varchar RUN_ID FK date DAY varchar OBJECT_NAME varchar KIND varchar SOURCE varchar ACTION varchar TARGET_NAME varchar VIA number FILES number BYTES number ROWS_LOADED timestamp LAST_AT variant HOURS }
 ```
 
-- Role link: `GRANTED_ON IN ('ROLE','DATABASE_ROLE') AND PRIVILEGE='USAGE'`, grantee not an admin role: `sql/1_setup.sql:2047-2051`, `access.py:2669-2673`.
-- Tag inheritance: a tag row counts for an object when its `OBJECT_NAME` equals the object (own or column tag), or equals the object's `DB.SCHEMA` (SCHEMA row) or `DB` (DATABASE row) from `split_name(obj)`: exact matches, not a prefix match (`access.py:4271-4287`).
-- Tag-based policy (`OBJECT_NAME` empty) joins by `TAG_NAME`: `access.py:4384`, `access.py:4395`.
-- Stream → sensitive source (rule 22): `access.py:9969-9981`.
-- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:10089`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:7759-7777`).
-- Lineage (inferred): `build()` keeps a DEPENDENCY row only for a referencing object known from the grants (`access.py:2711-2715`); `bases()` walks REFERENCED_NAME -> OBJECT_NAME level by level (`access.py:7882-7892`); `column_lineage()` follows LINEAGE hops SOURCE -> OBJECT to both ends (`access.py:8643-8695`); ACTIVITY MOVE rows give the copied hops, BASE rows the reads through a view (`access.py:2730-2755`); `view_chain` finds the views between a BASE row's view and the table from the dependencies (`access.py:7292-7311`). Stage links (STAGE_LOCATION, PIPE_SOURCE, PIPE_TARGET) in TBL_ACCESS_DEPENDENCY tie TBL_ACCESS_FILES rows to the tables they load (`file_link`, `access.py:2616`; `files_index`, `access.py:8280-8294`). See [TBL_ACCESS_DEPENDENCY.md](TBL_ACCESS_DEPENDENCY.md), [TBL_ACCESS_LINEAGE.md](TBL_ACCESS_LINEAGE.md).
+- Role link: `GRANTED_ON IN ('ROLE','DATABASE_ROLE') AND PRIVILEGE='USAGE'`, grantee not an admin role: `sql/1_setup.sql:2047-2051`, `access.py:2671-2675`.
+- Tag inheritance: a tag row counts for an object when its `OBJECT_NAME` equals the object (own or column tag), or equals the object's `DB.SCHEMA` (SCHEMA row) or `DB` (DATABASE row) from `split_name(obj)`: exact matches, not a prefix match (`access.py:4273-4289`).
+- Tag-based policy (`OBJECT_NAME` empty) joins by `TAG_NAME`: `access.py:4430`, `access.py:4441`.
+- Stream → sensitive source (rule 22): `access.py:10055-10067`.
+- Activity → grants (inferred): rules 24-28 use only objects known from the grants (`o in kinds`, `access.py:10175`), and `used_path` walks from `ROLE_NAME` to a grant on `OBJECT_NAME` (`access.py:7806-7824`).
+- Lineage (inferred): `build()` keeps a DEPENDENCY row only for a referencing object known from the grants (`access.py:2713-2717`); `bases()` walks REFERENCED_NAME -> OBJECT_NAME level by level (`access.py:7929-7939`); `column_lineage()` follows LINEAGE hops SOURCE -> OBJECT to both ends (`access.py:8729-8781`); ACTIVITY MOVE rows give the copied hops, BASE rows the reads through a view (`access.py:2732-2757`); `view_chain` finds the views between a BASE row's view and the table from the dependencies (`access.py:7339-7358`). Stage links (STAGE_LOCATION, PIPE_SOURCE, PIPE_TARGET) in TBL_ACCESS_DEPENDENCY tie TBL_ACCESS_FILES rows to the tables they load (`file_link`, `access.py:2618`; `files_index`, `access.py:8343-8357`). See [TBL_ACCESS_DEPENDENCY.md](TBL_ACCESS_DEPENDENCY.md), [TBL_ACCESS_LINEAGE.md](TBL_ACCESS_LINEAGE.md).
 - Full list with evidence: `data/model.json` → `relationships`.
 
 ## What `TBL_ACCESS_GRANT` holds besides grants
 
-- **Inventory rows:** every object the account lists (20 kinds, Streamlit apps and notebooks included) whose ownership the grant read lacks gets one `OWNERSHIP` row: `IS_FUTURE` and `GRANT_OPTION` false, `GRANTED_BY` NULL, `GRANTEE_ROLE` the owner role (a database role as `DB.ROLE`) or NULL when no role owns it (`sql/1_setup.sql:1479-1523`; Direct mode `access.py:2012-2033`). No new table.
-- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2865-2866`, `access.py:2685-2687`, `cache.py:262`).
-- **One type spelling:** `GRANTED_ON` uses spaces (`EXTERNAL TABLE`); role links keep theirs (`ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`) (`sql/1_setup.sql:455-456`, `access.py:2819-2822`, `access.py:2856-2857`).
+- **Inventory rows:** every object the account lists (20 kinds, Streamlit apps and notebooks included) whose ownership the grant read lacks gets one `OWNERSHIP` row: `IS_FUTURE` and `GRANT_OPTION` false, `GRANTED_BY` NULL, `GRANTEE_ROLE` the owner role (a database role as `DB.ROLE`) or NULL when no role owns it (`sql/1_setup.sql:1479-1523`; Direct mode `access.py:2014-2035`). No new table.
+- **No owner:** `tidy()` keeps an `OWNERSHIP` row with no grantee apart (`UNOWNED`); `build()` lists it as an object with no holder; the DuckDB copy writes it back into `TBL_ACCESS_GRANT` (`access.py:2867-2868`, `access.py:2687-2689`, `cache.py:262`).
+- **One type spelling:** `GRANTED_ON` uses spaces (`EXTERNAL TABLE`); role links keep theirs (`ROLE`, `DATABASE_ROLE`, `APPLICATION_ROLE`) (`sql/1_setup.sql:455-456`, `access.py:2821-2824`, `access.py:2858-2859`).
 - `TBL_ACCESS_STREAM` comes from `ACCOUNT_USAGE.STREAMS`, else `SHOW STREAMS IN ACCOUNT` (`sql/1_setup.sql:837-852`).
 - Grants on Streamlit apps also come per app from `SHOW GRANTS ON STREAMLIT` (`app_grants_step`, `sql/1_setup.sql:1499-1510`); `TBL_ACCESS_APP` holds where each app runs (`DESCRIBE STREAMLIT`, `sql/1_setup.sql:1513-1523`).
 
@@ -108,7 +108,7 @@ erDiagram
 - Head fill: a widened window (ACTIVITY_DAYS, USE_DAYS, LINEAGE_DAYS, FILES_DAYS) reads the days the last run lacks once, from SOURCES `<step>_from` (`head_end`, `sql/1_setup.sql:393-399`).
 - `TBL_ACCESS_FILES` is carried forward per SOURCE like the activity; REGISTRATION and DIRECTORY rows are read only in a deep read (`P_SOURCE 'DEEP'`), other runs copy them (`sql/1_setup.sql:1178-1184`). A failed lineage read keeps the last run's lineage rows (`back`, `sql/1_setup.sql:1839-1844`).
 - `TBL_ACCESS_RUN` keeps every run (`sql/1_setup.sql:13`). `TBL_ACCESS_FINDING` keeps only the last run: each `SP_ACCESS_FINDINGS` call deletes every row, then appends, in one transaction (`sql/1_setup.sql:2276-2278`).
-- Readers take the newest OK run: `access.py:746-747` (ORDER BY FINISHED_AT), `sql/1_setup.sql:2036` (MAX_BY).
+- Readers take the newest OK run: `access.py:748-749` (ORDER BY FINISHED_AT), `sql/1_setup.sql:2036` (MAX_BY).
 
 ## Views and derived sets
 
@@ -117,14 +117,14 @@ erDiagram
 | `TF_ACCESS_OF(NAME, MAX_DEPTH)` (`sql/1_setup.sql:2027-2086`) | RUN, USER_ROLE, USER, GRANT (last OK run) | one per path × privilege a user/role reaches |
 | `TF_WHO_CAN(OBJECT_NAME, PRIVILEGE, MAX_DEPTH)` (`sql/1_setup.sql:2088-2132`) | RUN, USER_ROLE, USER, GRANT | one per role or user × path to the object |
 | `TF_CAN(USER_NAME, PRIVILEGE, OBJECT_NAME)` (`sql/1_setup.sql:2134-2219`) | `TF_ACCESS_OF` | one per path; no rows = no access |
-| snapshot dict (`access.py:740-804`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
+| snapshot dict (`access.py:742-806`) | TBL_ACCESS_* of last OK run, or live / mine / fake | one list of row dicts per table + `run` |
 | DuckDB `TBL_ACCESS_*` (`cache.py:280-300`) | snapshot dict of one read | same as the Snowflake table |
 | DuckDB `TBL_ACCESS_*_PREV` (`cache.py:282-284`) | DuckDB tables of the read before | same as the Snowflake table |
-| `.cache/<key>.prev.pkl` (`cache.py:92-110`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:4059`) |
+| `.cache/<key>.prev.pkl` (`cache.py:92-110`) | replaced `.pkl` of another run | whole dict (What changed, `server.py:4115`) |
 | `.cache/reads/<key>/<label>-<hash>.parquet` + `parts.json` (`cache.py:323-674`) | one Snowflake read (a heavy ACCOUNT_USAGE read, a SHOW wave, a snapshot table) | the statement's rows, `__i` = statement index (left out for a one-statement part, `cache.py:582-585`); `parts.json`: file, rows, read_at, statements, colsets, errors, status; parts a whole load did not ask for are pruned (`cache.py:599-607`) |
 | `.cache/<key>.rules.pkl` (`server.py:364-383`) | rule checks of the shared data | `stamp` (build key, builtin, `rules_stamp()`, server.py hash) + `memo` findings, rows, ro, breaks |
 | `.cache/<key>.prev.rules.pkl` (`server.py:373-375`, read `server.py:415-422`) | `.rules.pkl` of the data set before, set aside when a new data set's results are saved | same as `.rules.pkl`; What changed takes its findings |
-| `.cache/<key>.diff.pkl` (`server.py:4086-4105`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:5193-5204`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
+| `.cache/<key>.diff.pkl` (`server.py:4142-4161`) | `a.diff()` of the loaded shared data set against the previous snapshot, made by the refresh (`server.compared`, `server.py:5273-5284`) | `stamp` (both data sets, builtin, `rules_stamp()`, server.py hash) + `diff` |
 
 ## Pages
 

@@ -21,7 +21,7 @@ flowchart LR
 | Usage: web / `--fake` / `--fake twin --scale N` / `streamlit` / `--port` / `--direct` / `--objects` / `--deep` / `--export` / `--build` / `--cache-dir`; `APP` env sets the default | run.py:1-22 |
 | `import access` loads `.env` (so ports can live there) | run.py:28 |
 | Args: `app` (web / streamlit, default `APP` or web), `--fake` (`1`, or `twin`: the synthetic twin of a big account, twin.py), `--scale`, `--cache-dir`, `--port`, `--direct`, `--objects`, `--deep` (run.py:40); `--export` / `--build` (one of them) and `--fresh` | run.py:34-48 |
-| `--fake` -> `FAKE=1` or `FAKE=twin`; `--scale` -> `FAKE_SCALE`; `--cache-dir` -> `CACHE_DIR` (absolute, from where run.py started); source -> `SOURCE`; `--deep` -> `DEEP=1` (a deep read: SHOW EXTERNAL TABLES / STAGES and the per-object file reads; a refresh CALLs `SP_ACCESS_SNAPSHOT('DEEP')`, server.py:5209) | run.py:51-60 |
+| `--fake` -> `FAKE=1` or `FAKE=twin`; `--scale` -> `FAKE_SCALE`; `--cache-dir` -> `CACHE_DIR` (absolute, from where run.py started); source -> `SOURCE`; `--deep` -> `DEEP=1` (a deep read: SHOW EXTERNAL TABLES / STAGES and the per-object file reads; a refresh CALLs `SP_ACCESS_SNAPSHOT('DEEP')`, server.py:5289) | run.py:51-60 |
 | `--fresh` without `--export` is an error; `--export [--fresh]` -> `python server.py --export [--fresh]` (stage 1 only, then exit, `server.export`); `--build` -> `BUILD_ONLY=1` (built from the parts kept, never Snowflake) — [flows/two-stage-load.md](../flows/two-stage-load.md) | run.py:61-73 |
 | `command(argv, env)` builds `(cmd, env)` (testable; `test_run_address`, `test_parts`) | run.py:31-83 |
 | streamlit: `python -m streamlit run app.py --server.port N --server.address $HOST --server.headless true` (HOST default 127.0.0.1) | run.py:74-79 |
@@ -47,11 +47,11 @@ flowchart LR
 ## twin.py (synthetic twin of a big account)
 
 - `twin(scale, seed)` returns the same dict as `access.fake()`, shaped like one big account's profile from counts, histograms and ratios only (every name made up), with findings for all 30 rules (twin.py:1-9, twin.py:416-833); rule 30 from a view on the pipeline schema's sensitive table and its one DEPENDENCY row (twin.py:613-620, twin.py:832-832).
-- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:1059-1061) is what `server.read_shared` returns in fake mode (server.py:171); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:1044-1052, twin.py:1064-1065; server.py:4057). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:1055-1056).
+- `FAKE=twin` loads it instead of `access.fake()`: `data()` (twin.py:1059-1061) is what `server.read_shared` returns in fake mode (server.py:171); `data_previous()` / `previous()` the twin a week earlier for What changed (twin.py:1044-1052, twin.py:1064-1065; server.py:4113). `FAKE_SCALE` (`scale()`, default 1) shrinks every count; the same scale and seed give the same data (twin.py:1055-1056).
 - With `FAKE=twin` the role prefixes are `R_F_` / `R_T_` unless `ROLE_PREFIXES` is set (access.py:77); the cache key carries `twin<scale>` (cache.py:66-68).
 - Shape (twin.py:21-154 constants): group roles (`GROUPS`, one staff group nearly everybody is in), users without a TYPE (only `TYPED` persons have one) and Snowflake's own service users, masking and row policies reached through tags, 19 Streamlit apps; object names of 1-4 words, or 10 words once in 100 names (`long_name`, twin.py:161-163; its docstring says 1 to 5), one in a thousand made in quotes (`spell`, twin.py:156-158).
 - Helpers: `spread` / `draw` (values from a histogram, twin.py:166-181), `fill` (rows per user, twin.py:835-841), `activity` (ACTIVITY and OBJECT_USE rows: builders load their schemas, others read what their roles reach, plus person changes, spikes and admin-role use, twin.py:844-1041).
-- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:3115-3125).
+- Started with `python run.py --fake twin --scale 0.1` (run.py:5); checked by `test_twin` (test_access.py:3123-3133).
 
 ## sf.py CLI
 
@@ -61,7 +61,7 @@ flowchart LR
 
 - Fills README.html between `<!--map:NAME-->` markers: overview, flow, rules (docs/make_readme.py:1-4).
 - Imports access.py for rule titles and severities (docs/make_readme.py:12); areas from `server.RULE_INFO` (docs/make_readme.py:4).
-- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:3029).
+- `rules()` (docs/make_readme.py:125), `inject()` (docs/make_readme.py:142); checked by `test_readme_rules` (test_access.py:3037).
 
 ## Other root files (not scripts)
 

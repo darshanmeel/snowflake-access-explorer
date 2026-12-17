@@ -27,17 +27,17 @@ sequenceDiagram
 
 ## Steps
 
-1. Kinds: databases, schemas, tables (any flavour), views, functions, procedures, stages, pipes, sequences, file formats, streams, tasks, tags, masking and row access policies, integrations, compute pools (ACCOUNT_USAGE / INFORMATION_SCHEMA where a view exists), Streamlit apps, notebooks, alerts and warehouses (SHOW only) — access.py:1247-1287, README.md:410-412.
-2. `inventory_seen()` keys the grant rows by name before `(` (a function's grant name carries its signature, the inventory's argument names); role and account rows are skipped — access.py:1290-1298.
-3. `inventory_read()` reads level by level per kind, the first level that answers; a refused read loses only its own kind; the note lists only kinds no level read and kinds read with a fallback — access.py:1419-1470 ([read-levels.md](read-levels.md)).
-4. `inventory_rows()` gives one row per object whose ownership the grants lack: owner role, a database role as `DB.ROLE`, `None` when an application owns it or the read names no owner (listed with no holder); an object already granted keeps its kind; `INFORMATION_SCHEMA` itself is skipped — access.py:1301-1322.
-5. Direct mode appends them to `d["GRANT"]` as `OWNERSHIP` rows and says in the load log how many objects have no owner role — access.py:2012-2033.
+1. Kinds: databases, schemas, tables (any flavour), views, functions, procedures, stages, pipes, sequences, file formats, streams, tasks, tags, masking and row access policies, integrations, compute pools (ACCOUNT_USAGE / INFORMATION_SCHEMA where a view exists), Streamlit apps, notebooks, alerts and warehouses (SHOW only) — access.py:1249-1289, README.md:410-412.
+2. `inventory_seen()` keys the grant rows by name before `(` (a function's grant name carries its signature, the inventory's argument names); role and account rows are skipped — access.py:1292-1300.
+3. `inventory_read()` reads level by level per kind, the first level that answers; a refused read loses only its own kind; the note lists only kinds no level read and kinds read with a fallback — access.py:1421-1472 ([read-levels.md](read-levels.md)).
+4. `inventory_rows()` gives one row per object whose ownership the grants lack: owner role, a database role as `DB.ROLE`, `None` when an application owns it or the read names no owner (listed with no holder); an object already granted keeps its kind; `INFORMATION_SCHEMA` itself is skipped — access.py:1303-1324.
+5. Direct mode appends them to `d["GRANT"]` as `OWNERSHIP` rows and says in the load log how many objects have no owner role — access.py:2014-2035.
 6. The procedure step `objects` reads the grant rows of its run from `TBL_ACCESS_GRANT`, runs the same functions and saves the rows with `spell(k)`; any error = `UNAVAILABLE`, the run stays OK — sql/1_setup.sql:1479-1523, sql/1_setup.sql:1960-1961.
-7. One spelling per type: `spell()` turns `EXTERNAL_TABLE` (GRANTS_TO_ROLES) into `EXTERNAL TABLE` (SHOW); role links keep theirs — access.py:2819-2822, sql/1_setup.sql:455-456; `tidy()` applies it to older snapshots and Direct rows — access.py:2857.
-8. SHOW TABLES / VIEWS name Iceberg, hybrid and materialized kinds through flags (`show_kind`), temporary tables are dropped — access.py:1413-1416, access.py:1459-1463.
+7. One spelling per type: `spell()` turns `EXTERNAL_TABLE` (GRANTS_TO_ROLES) into `EXTERNAL TABLE` (SHOW); role links keep theirs — access.py:2821-2824, sql/1_setup.sql:455-456; `tidy()` applies it to older snapshots and Direct rows — access.py:2859.
+8. SHOW TABLES / VIEWS name Iceberg, hybrid and materialized kinds through flags (`show_kind`), temporary tables are dropped — access.py:1415-1418, access.py:1461-1465.
 
 ## Tests
-- `test_inventory`: a notebook and a Streamlit app with no grant row appear, owned by their role; no duplicate OWNERSHIP row; an app-owned object has no holder; a refused read leaves a note — test_access.py:1090.
+- `test_inventory`: a notebook and a Streamlit app with no grant row appear, owned by their role; no duplicate OWNERSHIP row; an app-owned object has no holder; a refused read leaves a note — test_access.py:1096.
 - `test_objects`: the procedure's copy of the functions gives the same — test_sql.py:486.
-- `test_type_spelling`: `EXTERNAL_TABLE` and `EXTERNAL TABLE` are one kind — test_access.py:1075.
-- `test_object_activity` counts the Streamlit app the inventory adds — test_access.py:2748.
+- `test_type_spelling`: `EXTERNAL_TABLE` and `EXTERNAL TABLE` are one kind — test_access.py:1081.
+- `test_object_activity` counts the Streamlit app the inventory adds — test_access.py:2756.

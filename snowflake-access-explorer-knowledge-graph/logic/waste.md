@@ -3,22 +3,22 @@
 
 The Waste and savings page and Home's posture band measure work spent on data nobody reads, from what the snapshot already holds. No credits are read: the cost is warehouse seconds of writes and bytes of loads.
 
-## Used objects (`used_objects`, `access.py:8182-8198`)
-- Start: every object with a READ in object use (people, procedures, tasks) or in activity, plus both ends of a read through a view (`access.py:8187-8188`).
-- Walk upstream, guarded by the visited set: view dependencies (`deps`), column lineage sources (`lin_in`), copy sources (`moved_from`) and the source of a stream on the object (`streams`) (`access.py:8189-8195`).
+## Used objects (`used_objects`, `access.py:8245-8261`)
+- Start: every object with a READ in object use (people, procedures, tasks) or in activity, plus both ends of a read through a view (`access.py:8250-8251`).
+- Walk upstream, guarded by the visited set: view dependencies (`deps`), column lineage sources (`lin_in`), copy sources (`moved_from`) and the source of a stream on the object (`streams`) (`access.py:8252-8258`).
 - Input -> output: object use, activity, dependencies, lineage, streams -> set of object names. Not in the set = read by nobody in the windows read.
 
-## Waste (`waste`, `access.py:8201-8266`)
-- **Writes**: per object in `writes_index()`, the WRITE rows (or statement types in `WRITE_KIND`; DDL left out). Objects in `used_objects` count only toward the totals; the rest are unread rows with seconds, queries, last time, runs (user for a direct run, else `RUN_BY` or the run kind) and people writing by hand (direct, not a service user). Seconds per object come from ACTIVITY `SECONDS`, so a statement writing N objects counts N times. `gone` = the object is no longer in the inventory (`access.py:8217-8238`).
-- Unread seconds are also summed per kind (`WRITE_KIND`: refresh, load, create, write; other), per warehouse and per run, top `TOP` (5) each (`access.py:8201-8204`, `access.py:8235-8237`).
-- **Copies**: copy targets (`moved_from`) not in `used_objects`, with their sources, last copy and queries; `fan` = sources copied into 3 or more unread targets (`access.py:8239-8241`, `access.py:8259-8262`).
-- **Loads**: bytes of file loads (`file_rows`, failed actions `FILE_BAD` left out) in total and into unread targets, per target (`access.py:8242-8250`, `access.py:8263-8264`).
-- **Apps**: Streamlit apps never opened in activity (`app_runs` minus apps in `acts`) (`access.py:8251`, `access.py:8265`).
+## Waste (`waste`, `access.py:8264-8329`)
+- **Writes**: per object in `writes_index()`, the WRITE rows (or statement types in `WRITE_KIND`; DDL left out). Objects in `used_objects` count only toward the totals; the rest are unread rows with seconds, queries, last time, runs (user for a direct run, else `RUN_BY` or the run kind) and people writing by hand (direct, not a service user). Seconds per object come from ACTIVITY `SECONDS`, so a statement writing N objects counts N times. `gone` = the object is no longer in the inventory (`access.py:8280-8301`).
+- Unread seconds are also summed per kind (`WRITE_KIND`: refresh, load, create, write; other), per warehouse and per run, top `TOP` (5) each (`access.py:8264-8267`, `access.py:8298-8300`).
+- **Copies**: copy targets (`moved_from`) not in `used_objects`, with their sources, last copy and queries; `fan` = sources copied into 3 or more unread targets (`access.py:8302-8304`, `access.py:8322-8325`).
+- **Loads**: bytes of file loads (`file_rows`, failed actions `FILE_BAD` left out) in total and into unread targets, per target (`access.py:8305-8313`, `access.py:8326-8327`).
+- **Apps**: Streamlit apps never opened in activity (`app_runs` minus apps in `acts`) (`access.py:8314`, `access.py:8328`).
 
-## Page (`waste_page`, `server.py:4000-4033`)
-- Shared view only; `available` / `reason` from `act_state()`. Adds access nobody uses from the rule counts: dormant (16), disabled (8), orphan roles (13), stale sensitive readers (7), inactive people (`server.py:4030-4031`).
-- `part=` writes | copies | loads sends that table, one page at `offset=` (`limit=`, 0 = every row); `gone=1` the dropped objects for writes and copies, else those still there; `q=` searches names; `sort=` object | seconds | queries | bytes | last, most first, `dir=1` turns it (`server.py:4011-4019`). CSV: `waste_csv`, `waste_<part>[_dropped].csv` (`server.py:4036-4041`).
-- UI: `web/src/pages/Waste.tsx` (sub-tabs Overview / Writes / Copies / Loads / Access; the menu entry Waste and savings also holds Unused objects and Grants to trim, `web/src/App.tsx:201`). Flow: [waste](../flows/waste.md).
+## Page (`waste_page`, `server.py:4056-4089`)
+- Shared view only; `available` / `reason` from `act_state()`. Adds access nobody uses from the rule counts: dormant (16), disabled (8), orphan roles (13), stale sensitive readers (7), inactive people (`server.py:4086-4087`).
+- `part=` writes | copies | loads sends that table, one page at `offset=` (`limit=`, 0 = every row); `gone=1` the dropped objects for writes and copies, else those still there; `q=` searches names; `sort=` object | seconds | queries | bytes | last, most first, `dir=1` turns it (`server.py:4067-4075`). CSV: `waste_csv`, `waste_<part>[_dropped].csv` (`server.py:4092-4097`).
+- UI: `web/src/pages/Waste.tsx` (sub-tabs Overview / Writes / Copies / Loads / Access; the menu entry Waste and savings also holds Unused objects and Grants to trim, `web/src/App.tsx:208`). Flow: [waste](../flows/waste.md).
 
 ## Example
-- Fake data (`test_server.py:1438-1458`): every Sunday a procedure copies `SALES.CLEAN.TBL_ORDER` into `DW.ODS.TBL_ODS_01` (nobody reads it) and builds `DW.STG.TMP_ORDER_SCRATCH`, which is not in the inventory (access.py:623-632); a weekly COPY loads `DW.STG.TBL_STG_01` (access.py:697-699). Result: 2 unread written objects (1 gone), 1 unread copy target, 1 load target, unused app `SALES.PIPELINE.ST_ORDER_BOARD`.
+- Fake data (`test_server.py:1484-1504`): every Sunday a procedure copies `SALES.CLEAN.TBL_ORDER` into `DW.ODS.TBL_ODS_01` (nobody reads it) and builds `DW.STG.TMP_ORDER_SCRATCH`, which is not in the inventory (access.py:623-632); a weekly COPY loads `DW.STG.TBL_STG_01` (access.py:697-699). Result: 2 unread written objects (1 gone), 1 unread copy target, 1 load target, unused app `SALES.PIPELINE.ST_ORDER_BOARD`.

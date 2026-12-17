@@ -21,6 +21,6 @@ DDL: `sql/1_setup.sql:57-64`. Grain: run x user x kind x name (`GROUP BY 2, 4`, 
 
 - Aggregation SQL: `sql/1_setup.sql:675-688`; SECONDARY ROLE from `SECONDARY_ROLE_STATS:roleNames`, ACCOUNT_USAGE only (`sql/1_setup.sql:683-687`).
 - Window: 30 days (`DAYS`, `sql/1_setup.sql:313`, `sql/1_setup.sql:692-693`); fallback INFORMATION_SCHEMA.QUERY_HISTORY in 7 time windows over the last 167 h (hour marks 167, 144, ..., 24, now), each call at most 10000 queries, the owner's view only (`sql/1_setup.sql:695-701`, as `access.week`); else UNAVAILABLE (`sql/1_setup.sql:702-703`).
-- Read: `access.py:2699-2700` -> `used_roles` `access.py:4238-4241`.
+- Read: `access.py:2701-2702` -> `used_roles` `access.py:4240-4243`.
 - NAME -> role when KIND is ROLE / SECONDARY ROLE: inferred link to `TBL_ACCESS_GRANT.GRANTEE_ROLE`.
-- My access: per-user aggregation, 30 days ACCOUNT_USAGE else `QUERY_HISTORY_BY_USER` 7 days (`access.py:1169-1180`).
+- My access: per-user aggregation, 30 days ACCOUNT_USAGE else `QUERY_HISTORY_BY_USER` 7 days (`access.py:1171-1182`).

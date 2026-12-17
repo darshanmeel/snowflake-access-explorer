@@ -29,16 +29,16 @@ sequenceDiagram
 
 ## Steps
 
-1. Page and menu: key `waste`, title "Waste and savings", side-nav group risk, shared only (`PAGES`, `GROUP`, `SHARED_ONLY` — server.py:39-48); menu entry "Waste and savings" with tabs Overview / Unused objects (`objuse`) / Grants to trim (`usage`) — web/src/App.tsx:201. Routes `waste` and `waste.csv` in `ROUTES` / `CSV` / `WITH_REFS` — server.py:5254-5263.
+1. Page and menu: key `waste`, title "Waste and savings", side-nav group risk, shared only (`PAGES`, `GROUP`, `SHARED_ONLY` — server.py:39-48); menu entry "Waste and savings" with tabs Overview / Unused objects (`objuse`) / Grants to trim (`usage`) — web/src/App.tsx:208. Routes `waste` and `waste.csv` in `ROUTES` / `CSV` / `WITH_REFS` — server.py:5334-5343.
 2. UI fetch: `useApi("waste", {view, part: "overview"})` for the figures only; each table asks for its rows — web/src/pages/Waste.tsx:25. Sub-tabs `SUBS` Overview / Writes / Copies / Loads / Access — web/src/pages/Waste.tsx:20.
-3. `waste_page(p, view)`: `mine` answers `available=False` with a reason; else `a.act_state()`, `a.waste()`, and rule counts from `S["rows"]`; `part` from `WASTE_PARTS`, `gone=1` picks dropped objects for writes and copies, `q` filters names, `sort` / `dir` order the rows, `window` pages them — server.py:4000-4033.
-4. `used_objects()`: objects with a READ in object use or activity, both ends of a read through a view, then upstream over view dependencies, column lineage sources, copy sources (`moved_from`) and a stream's source — access.py:8182-8198. See [logic: waste](../logic/waste.md).
-5. `waste()`: writes (no DDL) into objects outside `used_objects`, their warehouse seconds by kind (`WRITE_KIND`), top `TOP` (5) warehouses and runs, people writing by hand; copy targets nobody reads with their sources and fan-out; bytes of good loads (`FILE_BAD` excluded) into unread targets; Streamlit apps never opened — access.py:8201-8266.
-6. Access nobody uses: dormant (16), disabled (8), orphan roles (13), stale sensitive readers (7) and inactive people from `S["rows"]` — server.py:4030-4031.
-7. CSV: `waste_csv` reruns `waste_page` with `limit=0` and writes the part's columns, `waste_<part>[_dropped].csv` — server.py:4036-4041.
-8. Home reuses the same numbers in its Posture band (`server.posture`: warehouse time and tables still there) — server.py:1936-1951.
+3. `waste_page(p, view)`: `mine` answers `available=False` with a reason; else `a.act_state()`, `a.waste()`, and rule counts from `S["rows"]`; `part` from `WASTE_PARTS`, `gone=1` picks dropped objects for writes and copies, `q` filters names, `sort` / `dir` order the rows, `window` pages them — server.py:4056-4089.
+4. `used_objects()`: objects with a READ in object use or activity, both ends of a read through a view, then upstream over view dependencies, column lineage sources, copy sources (`moved_from`) and a stream's source — access.py:8245-8261. See [logic: waste](../logic/waste.md).
+5. `waste()`: writes (no DDL) into objects outside `used_objects`, their warehouse seconds by kind (`WRITE_KIND`), top `TOP` (5) warehouses and runs, people writing by hand; copy targets nobody reads with their sources and fan-out; bytes of good loads (`FILE_BAD` excluded) into unread targets; Streamlit apps never opened — access.py:8264-8329.
+6. Access nobody uses: dormant (16), disabled (8), orphan roles (13), stale sensitive readers (7) and inactive people from `S["rows"]` — server.py:4086-4087.
+7. CSV: `waste_csv` reruns `waste_page` with `limit=0` and writes the part's columns, `waste_<part>[_dropped].csv` — server.py:4092-4097.
+8. Home reuses the same numbers in its Posture band (`server.posture`: warehouse time and tables still there) — server.py:1948-1963.
 
 ## Tests
 
-- `test_server.py:test_waste` (test_server.py:1438-1458): fake procedure copy into `DW.ODS.TBL_ODS_01` (unread), dropped scratch `DW.STG.TMP_ORDER_SCRATCH`, weekly load into `DW.STG.TBL_STG_01`; parts, `gone=1`, search, CSV name, and Home's posture equal to the page answers.
+- `test_server.py:test_waste` (test_server.py:1484-1504): fake procedure copy into `DW.ODS.TBL_ODS_01` (unread), dropped scratch `DW.STG.TMP_ORDER_SCRATCH`, weekly load into `DW.STG.TBL_STG_01`; parts, `gone=1`, search, CSV name, and Home's posture equal to the page answers.
 - Fake data for it: `fake_activity` weekly rows (access.py:623-632), `fake_files` weekly staging load (access.py:697-699).

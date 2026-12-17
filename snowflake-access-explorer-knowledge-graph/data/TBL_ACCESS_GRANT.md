@@ -27,8 +27,8 @@ DDL: `sql/1_setup.sql:24-33`. Grain: run x grantee x privilege x granted_on x ob
 - ACCOUNT_USAGE path: `sql/1_setup.sql:531-539` (`DELETED_ON IS NULL`, `GRANTED_TO IN ('ROLE','DATABASE_ROLE')`; DB role grantee qualified `DB.ROLE` at `sql/1_setup.sql:532-533`; OBJECT_NAME built at `sql/1_setup.sql:535-537`; refused in full -> SHOW path, timed out -> the run fails, `sql/1_setup.sql:543-545`).
 - SHOW path: roles `sql/1_setup.sql:551-560`, database roles `sql/1_setup.sql:566-589`, saved `sql/1_setup.sql:590`.
 - Future grants: `sql/1_setup.sql:598-637` (STANDARD databases only `sql/1_setup.sql:606`; INFORMATION_SCHEMA skipped `sql/1_setup.sql:613`).
-- Role link = USAGE on ROLE / DATABASE_ROLE, admin grantees dropped: `access.py:2669-2673`, `sql/1_setup.sql:2047-2051`.
-- Other rows -> `privs` / `kinds`: `access.py:2677-2680`. Database roles collected: `access.py:2681-2684`.
-- Built-in grants hidden unless `builtin=1`: `access.py:2639-2641,1853-1855`.
-- Same shape from `live()`: `access.py:1554-1593,1408-1434,1454-1458`; from `mine()`: `access.py:1089-1101` (no GRANT_OPTION / GRANTED_BY keys).
+- Role link = USAGE on ROLE / DATABASE_ROLE, admin grantees dropped: `access.py:2671-2675`, `sql/1_setup.sql:2047-2051`.
+- Other rows -> `privs` / `kinds`: `access.py:2679-2682`. Database roles collected: `access.py:2683-2686`.
+- Built-in grants hidden unless `builtin=1`: `access.py:2641-2643,1853-1855`.
+- Same shape from `live()`: `access.py:1556-1595,1408-1434,1454-1458`; from `mine()`: `access.py:1091-1103` (no GRANT_OPTION / GRANTED_BY keys).
 - Per-object fallbacks of tags / policies list tables and views from this table: `sql/1_setup.sql:706-710`.
