@@ -1942,12 +1942,11 @@ def posture():
         for x in ix:
             by.setdefault(x["sev"], set()).add(x["cause"])
         cols = [r["masked"] for r in a.sensitive_rank() if r["cols"]]
-        gap = sum(t["masked"] for t in a.tag_coverage() if t["drives"] and not t["listed"])
         w = a.waste()["writes"] if a.act_state()[0] else None
         idle = {x["grantee"] for x in S["rows"] if x["num"] in ("8", "16")}
         return dict(findings=len(ix), causes=len(set().union(*by.values())) if by else 0,
-                    causes_by={k: len(v) for k, v in by.items()}, sens_columns=sum(n for _, n in cols), sens_masked=sum(k for k, _ in cols),
-                    masked_not_sensitive=gap, waste_seconds=round(w["unread_seconds"] - w["gone_seconds"]) if w else None,
+                    causes_by={k: len(v) for k, v in by.items()}, causes_top=len(by.get("Critical", set()) | by.get("High", set())), sens_columns=sum(n for _, n in cols), sens_masked=sum(k for k, _ in cols),
+                    masked_not_sensitive=a.tag_gap(), sens_tags=sorted(a.tag_rules()), waste_seconds=round(w["unread_seconds"] - w["gone_seconds"]) if w else None,
                     waste_tables=w["unread"] - w["gone"] if w else None, inactive=len(idle), users=len(a.users))
     return a.cached("posture", make)
 
@@ -1987,7 +1986,8 @@ def home_summary():
                     counts=dict(users=len(a.users), roles=len(a.roles), objects=len(a.objects), sensitive=len(S["sens"])),
                     protection=dict(unmasked=n6, unmasked_names=[dict(object=o, column=k) for o, k in um[:NAMES]],
                                     unmasked_columns=len(um), dormant=len(dm), dormant_names=dm[:NAMES],
-                                    tagged=g["tagged_objects"], masked=g["masked_columns"], row_tables=g["row_tables"]))
+                                    tagged=g["tagged_objects"], row_tables=g["row_tables"],
+                                    masked=sum(k for r in a.sensitive_rank() if r["cols"] for k in r["masked"][:1])))  # sensitive columns masked
     return a.cached("home_summary", make)
 
 
@@ -4003,14 +4003,15 @@ WASTE_PARTS = ("overview", "writes", "copies", "loads", "people")
 def waste_page(p, view):
     """Waste and savings: work spent on what nobody uses (a.waste: warehouse seconds and load bytes, no credits), and
     access nobody uses (rule counts). part= writes | copies | loads sends that table, one page at offset= (limit=;
-    0 every row), q= searches names; writes: gone=1 the objects no longer in the inventory, else those still there."""
+    0 every row), q= searches names; writes and copies: gone=1 the objects no longer in the inventory, else those still there."""
     if view == "mine":
         return dict(view=view, available=False, reason="Waste and savings needs the shared snapshot's activity: open it on the shared data.")
     ok, why = a.act_state()
     w, n = a.waste(), Counter(x["num"] for x in S["rows"])
     part = p.get("part") if p.get("part") in WASTE_PARTS else "overview"
     gone, q = flag(p, "gone"), p.get("q", "").strip().upper()
-    rows = {"writes": [r for r in w["writes"]["rows"] if r["gone"] == gone], "copies": w["copies"]["rows"], "loads": w["loads"]["rows"]}.get(part, [])
+    rows = {"writes": [r for r in w["writes"]["rows"] if r["gone"] == gone], "copies": [r for r in w["copies"]["rows"] if r["gone"] == gone],
+            "loads": w["loads"]["rows"]}.get(part, [])
     rows = [r for r in rows if not q or q in r["object"]]
     k = p.get("sort") if p.get("sort") in ("object", "seconds", "queries", "bytes", "last") else None
     if k and rows and k in rows[0]:  # most first by default (seconds or bytes); dir=1 turns it
@@ -4021,21 +4022,22 @@ def waste_page(p, view):
     return dict(
         view=view, available=ok, reason=why, part=part, gone=gone, q=q, days=a.ACTIVITY_DAYS, use_days=a.USE_DAYS,
         writes=dict(written=x["written"], unread=x["unread"], gone=x["gone"], seconds=round(x["seconds"]), unread_seconds=round(x["unread_seconds"]),
-                    gone_seconds=round(x["gone_seconds"]), kinds={k: round(v) for k, v in x["kinds"].items()},
+                    gone_seconds=round(x["gone_seconds"]), kinds={k: round(v, 1) for k, v in x["kinds"].items()},
                     warehouses=top(x["warehouses"]), warehouses_total=x["warehouses_total"], runs=top(x["runs"]), runs_total=x["runs_total"],
                     people=x["people"]),
         copies=dict(targets=c["targets"], unread=c["unread"], sources=c["sources"], fan=c["fan"], gone=sum(r["gone"] for r in c["rows"])),
         loads=dict(bytes=ld["bytes"], unread_bytes=ld["unread_bytes"], targets=ld["targets"]),
-        apps=w["apps"], access=dict(dormant=n["16"], disabled=n["8"], orphans=n["13"], stale_sensitive=n["7"]),
+        apps=w["apps"], access=dict(dormant=n["16"], disabled=n["8"], orphans=n["13"], stale_sensitive=n["7"],
+                                    inactive=len({x["grantee"] for x in S["rows"] if x["num"] in ("8", "16")})),
         rows=[r | dict(seconds=round(r["seconds"], 1)) if "seconds" in r else r for r in rows[sl]], total=len(rows), offset=off,
         limit=int(p["limit"]) if p.get("limit", "").isdigit() else PAGE)
 
 
 def waste_csv(p, view):
     d = waste_page(p | dict(limit="0"), view)
-    cols = {"writes": ["object", "type", "seconds", "queries", "last", "runs"], "copies": ["object", "type", "sources", "queries", "last"],
-            "loads": ["object", "type", "bytes"]}.get(d.get("part"), ["object"])
-    return f"waste_{d.get('part', 'overview')}.csv", csv_text(cols, [[", ".join(v) if isinstance(v := r.get(k), list) else "" if v is None else v
+    cols = {"writes": ["object", "type", "gone", "seconds", "queries", "last", "runs", "people"],
+            "copies": ["object", "type", "gone", "sources", "queries", "last"], "loads": ["object", "type", "bytes"]}.get(d.get("part"), ["object"])
+    return f"waste_{d.get('part', 'overview')}{'_dropped' * d.get('gone', False)}.csv", csv_text(cols, [[", ".join(v) if isinstance(v := r.get(k), list) else "" if v is None else v
                                                                       for k in cols] for r in d.get("rows", [])])
 
 
@@ -4255,7 +4257,7 @@ def tag_cover():
     also counts the tags masking policies hang on, when some are missing (else None)."""
     cov = a.tag_coverage()
     miss = [r["name"] for r in cov if r["drives"] and not r["listed"]]
-    return dict(coverage=cov, suggest=",".join([a.SENSITIVE_TAGS] * bool(a.SENSITIVE_TAGS) + miss) if miss else None)
+    return dict(coverage=cov, gap=a.tag_gap(), using=sorted(a.tag_rules()), suggest=",".join([a.SENSITIVE_TAGS] * bool(a.SENSITIVE_TAGS) + miss) if miss else None)
 
 
 def row_policy_row(o, names):

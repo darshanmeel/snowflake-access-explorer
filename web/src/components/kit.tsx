@@ -238,7 +238,7 @@ export function RiskStrip({ items, onOpen, top = 3 }: { items: RiskLine[]; onOpe
   );
 }
 
-export interface BarPart { key: string; label: string; value: number; cls: string } // cls: an ae-bar-* colour
+export interface BarPart { key: string; label: string; value: number; cls: string; text?: string } // cls: an ae-bar-* colour; text: the value as shown (hours, bytes)
 
 /** One stacked bar with its legend: parts sized by value. onPick makes each part (and its legend entry) a filter. */
 export function StackBar({ parts, onPick, on, legend = true, label }: {
@@ -257,8 +257,8 @@ export function StackBar({ parts, onPick, on, legend = true, label }: {
         <div className="ae-bar-legend">
           {parts.map((p) => onPick
             ? <button type="button" key={p.key} className={`ae-bar-key${on === p.key ? " on" : ""}`} aria-pressed={on === p.key} disabled={!p.value} onClick={() => onPick(p.key)}>
-                <span className={`ae-dot2 ae-bar-${p.cls}`} />{p.label} <b>{p.value}</b></button>
-            : <span key={p.key}><span className={`ae-dot2 ae-bar-${p.cls}`} />{p.label} <b>{p.value}</b></span>)}
+                <span className={`ae-dot2 ae-bar-${p.cls}`} />{p.label} <b>{p.text ?? p.value}</b></button>
+            : <span key={p.key}><span className={`ae-dot2 ae-bar-${p.cls}`} />{p.label} <b>{p.text ?? p.value}</b></span>)}
         </div>
       )}
     </div>

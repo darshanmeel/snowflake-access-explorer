@@ -502,14 +502,14 @@ export const HELP: Record<string, CardHelp> = {
   },
   "home.posture": {
     shows: ["Four figures for the whole account: the causes behind the findings, how much sensitive data is masked, warehouse time on tables nobody reads, and inactive people still holding roles"],
-    use: ["See how exposed and how wasteful the account is; each figure opens where it is acted on"],
+    use: ["See how exposed and how wasteful the account is; each figure opens where it is acted on", "Sensitive means the tags SENSITIVE_TAGS names; when masks hang on other tags the masked share shows amber, and other tags give a different result"],
   },
   "waste.writes": {
     shows: ["Tables written in the activity window that nobody read: not directly, not through a view, not through anything built from them", "Warehouse seconds of those writes, by warehouse and by the procedure, task or user that ran them"],
     use: ["Find pipelines that fill tables nobody uses, and stop or slow them"],
   },
   "waste.copies": {
-    shows: ["Tables data is copied into (COPY, INSERT ... SELECT, MERGE, CTAS) that nobody read"],
+    shows: ["Tables data is copied into (COPY, INSERT ... SELECT, MERGE, CTAS) that nobody read", "Still there in red; dropped since in amber: the copy time was spent, but nothing is left to remove"],
     use: ["Find copies to drop, and sources copied to many places"],
   },
   "waste.loads": {

@@ -33,8 +33,8 @@ export function RulesPageView() {
     : k === "checks" ? { show: null, part: null, sev: null, rule: null } : { show: k, part: null });
   return (
     <>
-      <Head title="Risks" quiet={c.view !== "mine"} sub={c.view === "mine" ? "The rules run on your own slice of the data." : "Checks over the whole account."}
-        right={csvOn && tab !== "admins" && tab !== "stale" && <button className="ae-btn" onClick={() => download("rules.csv", q, "findings.csv")}>Download CSV{s.data ? ` (${s.data.total.toLocaleString("en-US")} rows${s.data.filters.sev ? `, ${s.data.filters.sev.toLowerCase()} only` : ""})` : ""}</button>} />
+      <Head title="Risks" quiet={c.view !== "mine"} sub={c.view === "mine" ? "The rules run on your own slice of the data." : "Checks over the whole account."} />
+      {csvOn && tab !== "admins" && tab !== "stale" && <div className="ae-csvrow"><button className="ae-btn" onClick={() => download("rules.csv", q, "findings.csv")}>Download CSV{s.data ? ` (${s.data.total.toLocaleString("en-US")} rows${s.data.filters.sev ? `, ${s.data.filters.sev.toLowerCase()} only` : ""})` : ""}</button></div>}
       <Load s={s}>{(d) => {
         const scope = [d.filters.rule && `rule ${d.filters.rule}`, d.filters.grantee && d.filters.grantee].filter(Boolean);
         const chips = scope.length > 0 && (

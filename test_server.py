@@ -1449,7 +1449,12 @@ def test_waste():
     assert js("/api/waste?part=copies")["rows"][0]["sources"] == ["SALES.CLEAN.TBL_ORDER"] and js("/api/waste?part=loads")["rows"][0]["bytes"] > 0
     h = js("/api/home")["posture"]  # Home's band: the same numbers as the pages it opens
     assert (h["findings"], h["causes"]) == (js("/api/rules?sev=all")["total"], js("/api/rules?by=cause&sev=all")["groups_total"])
-    assert (h["waste_tables"], h["masked_not_sensitive"], h["sens_masked"] < h["sens_columns"]) == (1, 1, True) and h["inactive"] >= d["access"]["dormant"]
+    assert (h["waste_tables"], h["masked_not_sensitive"], h["sens_masked"] < h["sens_columns"]) == (1, 1, True) and h["inactive"] == d["access"]["inactive"]
+    assert js("/api/home")["protection"]["masked"] == h["sens_masked"] and h["causes_top"] <= sum(h["causes_by"].values())  # the Sensitive card: sensitive columns only
+    kept, gone = js("/api/waste?part=copies"), js("/api/waste?part=copies&gone=1")  # copies split like writes: dropped ones apart
+    assert (kept["total"], gone["total"]) == (d["copies"]["unread"] - d["copies"]["gone"], d["copies"]["gone"]) and not any(r["gone"] for r in kept["rows"])
+    assert h["sens_tags"] == js("/api/sensitive")["using"] == sorted(a.tag_rules()) != []  # the tags "sensitive" rests on, named on Home and Tags
+    assert js("/api/sensitive")["gap"] == 1 and get("/api/waste.csv?part=writes&gone=1").headers["content-disposition"].endswith("waste_writes_dropped.csv")
     assert js("/api/waste?part=writes&q=nothing")["total"] == 0 and "TMP_ORDER_SCRATCH" in get("/api/waste.csv?part=writes&gone=1").text
 
 

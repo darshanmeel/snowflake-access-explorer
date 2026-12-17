@@ -150,7 +150,7 @@ export function skipNote(skipped: Record<string, string>) {
 
 /** "first 200 of 5000 groups" when the server sent only the first ones. */
 export const firstOf = (d: RulesPage, what: string) =>
-  d.groups_total > d.groups.length ? <p className="ae-muted">First {d.groups.length} of {d.groups_total} {what}, most findings first. Search or filter to narrow them.</p> : null;
+  d.groups_total > d.groups.length ? <p className="ae-muted">First {d.groups.length} of {d.groups_total} {what}, {what === "causes" ? "worst" : "most findings"} first. Search or filter to narrow them.</p> : null;
 
 /** Change plan. d answers q (rulesQuery: by, sev, off); all shows the findings of rules turned off and muted. */
 export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string, string | undefined>; all: boolean; setAll: (v: boolean) => void }) {
@@ -178,7 +178,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
           {plural(rules.length - Object.keys(d.skipped).length, "rule")} checked{pass > 0 && `, ${pass} pass`}.{skipNote(d.skipped)} {top > 0 && <b className="ae-bad">{plural(top, "critical or high finding")}</b>}
           {top > 0 && (topRules ? ` across ${plural(topRules, "rule")}.` : ".")} Fixes go into a plan you can test before touching Snowflake.
         </p>
-        <FilterChips label="Group findings by" value={by} onPick={(k) => { c.set({ by: k === "rule" ? null : k }); setOpen(null); }}
+        <FilterChips label="Group findings by" value={by} onPick={(k) => { c.set({ by: k === "rule" ? null : k, ...(k === "cause" && !c.params.sev ? { sev: "all" } : {}) }); setOpen(null); }}
           items={[{ key: "rule", label: "By rule" }, { key: "cause", label: "By cause" }, { key: "person", label: "By person" }, { key: "object", label: "By object" }, { key: "grid", label: "Heat grid" }]} />
       </div>
       <div className="ae-tiles">
@@ -230,7 +230,7 @@ export function RisksTab({ d, q, all, setAll }: { d: RulesPage; q: Record<string
               </Row>
             );
           })}
-          {firstOf(d, by === "person" ? "people" : "objects")}
+          {firstOf(d, by === "person" ? "people" : by === "cause" ? "causes" : "objects")}
           {!groups.length && <EmptyState title="Nothing here" art={(d.counts.Critical ?? 0) + d.counts.High + d.counts.Medium + d.counts.Low ? "search" : "clear"}>
             {(d.counts.Critical ?? 0) + d.counts.High + d.counts.Medium + d.counts.Low ? "No finding at this level: its rules are off or the filters leave none." : "Every rule passes."}</EmptyState>}
         </section>

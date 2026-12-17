@@ -539,7 +539,7 @@ export interface WastePage {
   copies: { targets: number; unread: number; sources: number; fan: number; gone: number };
   loads: { bytes: number; unread_bytes: number; targets: number };
   apps: { total: number; unused: string[] };
-  access: { dormant: number; disabled: number; orphans: number; stale_sensitive: number };
+  access: { dormant: number; disabled: number; orphans: number; stale_sensitive: number; inactive: number }; // inactive: distinct people of rules 8 and 16
   rows: WasteRow[]; total: number; offset: number; limit: number;
   refs?: Refs;
 }
@@ -905,7 +905,9 @@ export interface SensitivePage {
   /** every column tag against masking, most columns first: sensitive = columns whose value SENSITIVE_TAGS counts,
    * listed = SENSITIVE_TAGS names the tag, drives = a masking policy hangs on the tag */
   coverage: TagCover[];
+  gap: number; // columns masked through a tag SENSITIVE_TAGS does not name and not sensitive otherwise, each once
   suggest: string | null; // SENSITIVE_TAGS that also counts the tags masking hangs on, when some are missing
+  using: string[]; // the tags SENSITIVE_TAGS counts as sensitive
   refs: Refs;
 }
 
@@ -1234,8 +1236,8 @@ export interface HomePage {
   cards: HomeCards | null; // shared only
   /** the posture band (server.posture), shared only: findings against causes, sensitive columns masked, warehouse time
    * on tables nobody reads (null: activity not read), inactive people holding roles */
-  posture?: { findings: number; causes: number; causes_by: Partial<Record<Severity, number>>; sens_columns: number; sens_masked: number;
-    masked_not_sensitive: number; waste_seconds: number | null; waste_tables: number | null; inactive: number; users: number } | null;
+  posture?: { findings: number; causes: number; causes_by: Partial<Record<Severity, number>>; causes_top: number; sens_columns: number; sens_masked: number;
+    masked_not_sensitive: number; sens_tags: string[]; waste_seconds: number | null; waste_tables: number | null; inactive: number; users: number } | null;
 }
 
 /** Home's area cards (server.home_cards): first NAMES names, counts per part. */

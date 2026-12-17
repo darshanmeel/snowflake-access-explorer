@@ -11,8 +11,9 @@ import { HELP } from "./help";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const plural = (n: number, w: string, ws = `${w}s`) => `${fmt(n)} ${n === 1 ? w : ws}`;
-/** Warehouse time: 1,234 h, 5.2 h, 40 min. */
-export const hours = (s: number) => (s >= 36000 ? `${fmt(Math.round(s / 3600))} h` : s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.max(1, Math.round(s / 60))} min`);
+/** Warehouse time: 1,234 h, 5.2 h, 40 min, 4.5 min, 14 s, 0 s. */
+export const hours = (s: number) => (s >= 36000 ? `${fmt(Math.round(s / 3600))} h` : s >= 3600 ? `${(s / 3600).toFixed(1)} h`
+  : s >= 600 ? `${Math.round(s / 60)} min` : s >= 60 ? `${(s / 60).toFixed(1)} min` : `${Math.round(s)} s`);
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "0%");
 const KIND: [string, string, string][] = [["create", "Create table as select", "high"], ["write", "Insert, merge, update", "medium"],
   ["refresh", "External table refresh", "low"], ["load", "Copy into", "lvl-read"], ["other", "Other writes", "lvl-own"]];
@@ -30,9 +31,9 @@ export function WastePageView() {
         : <>
           <Answer d={d} />
           <Tabs nav={2} active={sub} onChange={(k) => c.set({ wsub: k === "overview" ? null : k })} tabs={[
-            { key: "overview", label: "Overview" },
+            { key: "overview", label: "Summary" },
             { key: "writes", label: "Writes nobody reads", count: d.writes.unread - d.writes.gone },
-            { key: "copies", label: "Copies nobody reads", count: d.copies.unread },
+            { key: "copies", label: "Copies nobody reads", count: d.copies.unread - d.copies.gone },
             { key: "loads", label: "Loads nobody reads", count: d.loads.targets },
             { key: "access", label: "Access nobody uses", count: d.access.dormant + d.access.disabled + d.access.orphans + d.apps.unused.length },
           ]} />
@@ -48,6 +49,7 @@ export function WastePageView() {
 
 /** The answer first: the time and bytes spent on what nobody reads, in the window read. */
 function Answer({ d }: { d: WastePage }) {
+  const c = useApp();
   const w = d.writes, kept = w.unread_seconds - w.gone_seconds;
   return (
     <>
@@ -56,10 +58,13 @@ function Answer({ d }: { d: WastePage }) {
         {w.seconds > 0 && <> ({pct(w.unread_seconds, w.seconds)} of all write time)</>}{d.loads.unread_bytes > 0 && <>, and {size(d.loads.unread_bytes)} were loaded into tables nobody read</>}.
       </p>
       <Figs items={[
-        { key: "w", n: hours(kept), text: "on tables still there, never read", bad: kept > 0, note: `${plural(w.unread - w.gone, "table")}; ${hours(w.gone_seconds)} more on ${plural(w.gone, "table")} dropped since` },
-        { key: "c", n: fmt(d.copies.unread), text: `of ${fmt(d.copies.targets)} copy targets never read`, bad: d.copies.unread > 0, note: d.copies.fan ? `${plural(d.copies.fan, "source")} copied to 3 or more of them` : undefined },
-        { key: "l", n: size(d.loads.unread_bytes), text: "loaded into tables never read", note: `${pct(d.loads.unread_bytes, d.loads.bytes)} of ${size(d.loads.bytes)} loaded` },
-        { key: "a", n: fmt(d.access.dormant + d.access.disabled), text: "inactive people still holding roles", bad: d.access.dormant + d.access.disabled > 0, note: `${plural(d.access.orphans, "role")} nobody holds` },
+        { key: "w", n: hours(kept), text: "on tables still there, never read", bad: kept >= 3600, go: () => c.set({ wsub: "writes" }),
+          note: plural(w.unread - w.gone, "table") + (w.gone ? `; ${hours(w.gone_seconds)} more on ${plural(w.gone, "table")} dropped since` : "") },
+        { key: "c", n: fmt(d.copies.unread - d.copies.gone), text: `of ${fmt(d.copies.targets)} copy targets never read, still there`, bad: d.copies.unread > d.copies.gone,
+          go: () => c.set({ wsub: "copies" }), note: [d.copies.gone && `${fmt(d.copies.gone)} more dropped since (low: nothing left to remove)`,
+            d.copies.fan && `${plural(d.copies.fan, "source")} copied to 3 or more`].filter(Boolean).join("; ") || undefined },
+        { key: "l", n: size(d.loads.unread_bytes), text: "loaded into tables never read", go: () => c.set({ wsub: "loads" }), note: `${pct(d.loads.unread_bytes, d.loads.bytes)} of ${size(d.loads.bytes)} loaded` },
+        { key: "a", n: fmt(d.access.inactive), text: "inactive people still holding roles", bad: d.access.inactive > 0, go: () => c.set({ wsub: "access" }), note: `${plural(d.access.orphans, "role")} nobody holds` },
       ]} />
       <p className="ae-muted ae-small">Warehouse seconds per object written (a statement writing two tables counts twice), not credits. Never read: by nobody, directly, through a view or through anything built from it, in the {d.days} days of activity and {d.use_days} days of object use read.</p>
     </>
@@ -79,18 +84,21 @@ function Overview({ d }: { d: WastePage }) {
     <div className="ae-two">
       <Card help={HELP["waste.writes"]} title="Writes nobody reads" sub={`${plural(w.unread, "table")} of ${fmt(w.written)} written, ${pct(w.unread_seconds, w.seconds)} of write time`}
         right={<button type="button" className="ae-link" onClick={() => c.set({ wsub: "writes" })}>Every table</button>}>
-        <StackBar label="Write time on tables nobody read, by kind of statement" parts={KIND.map(([key, label, cls]) => ({ key, label: `${label} (${hours(w.kinds[key] ?? 0)})`, cls, value: Math.round(w.kinds[key] ?? 0) }))} />
+        <StackBar label="Write time on tables nobody read, by kind of statement" parts={KIND.filter(([key]) => (w.kinds[key] ?? 0) > 0).map(([key, label, cls]) => ({ key, label, cls, value: w.kinds[key], text: hours(w.kinds[key]) }))} />
         <h4 className="ae-log-h4">By warehouse</h4>
         {top(w.warehouses, w.unread_seconds, w.warehouses_total, "warehouses")}
         <h4 className="ae-log-h4">By procedure, task or user</h4>
-        {top(w.runs, w.unread_seconds, w.runs_total, "")}
+        {top(w.runs, w.unread_seconds, w.runs_total, "procedures, tasks or users")}
         {w.people > 0 && <p className="ae-muted">{plural(w.people, "table")} of them written by people by hand.</p>}
       </Card>
       <Card help={HELP["waste.copies"]} title="Copies and loads nobody reads"
         right={<button type="button" className="ae-link" onClick={() => c.set({ wsub: "copies" })}>Every copy</button>}>
-        <StackBar label="Copy targets" parts={[{ key: "u", label: "Never read", value: d.copies.unread, cls: "high" }, { key: "r", label: "Read", value: d.copies.targets - d.copies.unread, cls: "low" }]} />
-        <p>{plural(d.copies.unread, "copy target")} of {fmt(d.copies.targets)} never read{d.copies.gone > 0 && <>, {fmt(d.copies.gone)} of them dropped since</>}; they come from {plural(d.copies.sources, "source")}.</p>
-        <StackBar label="Bytes loaded" parts={[{ key: "u", label: `Into tables never read (${size(d.loads.unread_bytes)})`, value: d.loads.unread_bytes, cls: "high" }, { key: "r", label: `Into tables read (${size(d.loads.bytes - d.loads.unread_bytes)})`, value: d.loads.bytes - d.loads.unread_bytes, cls: "low" }]} />
+        <StackBar label="Copy targets" parts={[
+          { key: "u", label: "Never read, still there", value: d.copies.unread - d.copies.gone, cls: "high", text: fmt(d.copies.unread - d.copies.gone) },
+          { key: "g", label: "Never read, dropped since", value: d.copies.gone, cls: "medium", text: fmt(d.copies.gone) },
+          { key: "r", label: "Read", value: d.copies.targets - d.copies.unread, cls: "low", text: fmt(d.copies.targets - d.copies.unread) }]} />
+        <p>{plural(d.copies.unread - d.copies.gone, "copy target")} never read and still there{d.copies.gone > 0 && <>; {fmt(d.copies.gone)} more were dropped since, so only their copy time was spent</>}. They come from {plural(d.copies.sources, "source")}.</p>
+        <StackBar label="Bytes loaded" parts={[{ key: "u", label: "Into tables never read", value: d.loads.unread_bytes, cls: "high", text: size(d.loads.unread_bytes) }, { key: "r", label: "Into tables read", value: d.loads.bytes - d.loads.unread_bytes, cls: "low", text: size(d.loads.bytes - d.loads.unread_bytes) }]} />
         <p>{size(d.loads.unread_bytes)} loaded into {plural(d.loads.targets, "table")} nobody read. <button type="button" className="ae-link" onClick={() => c.set({ wsub: "loads" })}>Every load</button></p>
       </Card>
       <Access d={d} />
@@ -106,10 +114,9 @@ function Access({ d }: { d: WastePage }) {
   return (
     <Card help={HELP["waste.access"]} title="Access nobody uses"><div className="ae-linerows">
       {line(d.access.stale_sensitive, "Inactive people who can read sensitive data", () => c.nav("rules", { rule: "7", sev: "all" }), true)}
-      {line(d.access.dormant, "Dormant people holding roles", () => c.nav("rules", { rule: "16", sev: "all" }), true)}
-      {line(d.access.disabled, "Disabled users holding roles", () => c.nav("rules", { rule: "8", sev: "all" }))}
+      {line(d.access.inactive, "Inactive people holding roles (dormant or disabled)", () => c.nav("rules", { part: "stale" }), true)}
       {line(d.access.orphans, "Roles nobody holds", () => c.nav("rules", { rule: "13", sev: "all" }))}
-      {line(d.apps.unused.length, `Streamlit apps nobody opened (of ${fmt(d.apps.total)})`, () => c.nav("objuse", { type: "STREAMLIT" }))}
+      {line(d.apps.unused.length, `Streamlit apps nobody opened (of ${fmt(d.apps.total)})`, () => c.nav("objuse", { tab: "all", type: "STREAMLIT" }))}
       </div>
       <div className="ae-how-links">
         <button type="button" className="ae-link" onClick={() => c.nav("usage")}>Grants to trim</button>
@@ -132,8 +139,14 @@ function Writes({ d }: { d: WastePage }) {
 }
 
 function Rows({ d, part }: { d: WastePage; part: "copies" | "loads" }) {
+  const c = useApp();
+  const gone = c.params.gone === "1";
   return part === "copies"
-    ? <Card help={HELP["waste.copies"]} title="Copy targets never read" sub={`${plural(d.copies.unread, "table")}; the tables copied into them`}><Table part="copies" /></Card>
+    ? <Card help={HELP["waste.copies"]} title={gone ? "Copy targets never read, dropped since" : "Copy targets never read"}
+      sub={gone ? "Dropped: nothing left to remove, only the copy time was spent" : "The tables copied into them, most copies first"}
+      right={<FilterChips label="Tables" value={gone ? "gone" : "kept"} onPick={(k) => c.set({ gone: k === "gone" ? "1" : null })}
+        items={[{ key: "kept", label: `Still there (${fmt(d.copies.unread - d.copies.gone)})` }, { key: "gone", label: `Dropped since (${fmt(d.copies.gone)})` }]} />}>
+      <Table part="copies" gone={gone} /></Card>
     : <Card help={HELP["waste.loads"]} title="Loads into tables never read" sub="Most bytes first"><Table part="loads" /></Card>;
 }
 
@@ -154,7 +167,8 @@ function Table({ part, gone }: { part: "writes" | "copies" | "loads"; gone?: boo
       col<WasteRow>("last", "Last copy", (r) => (r.last ?? "").slice(0, 10))]
       : [obj, col<WasteRow>("bytes", "Loaded", (r) => r.bytes ?? 0, { num: true, render: (r) => size(r.bytes ?? 0) })];
   return (
-    <DataTable key={`${part}|${gone}`} columns={cols} rows={[]} csv={`waste_${part}.csv`} empty="Nothing here: everything written was read."
+    <DataTable key={`${part}|${gone}`} columns={cols} rows={[]} csv={`waste_${part}${gone ? "_dropped" : ""}.csv`}
+      empty={part === "writes" ? (gone ? "No table nobody read was dropped since." : "Every table written and still there was read.") : part === "copies" ? (gone ? "No copy target nobody read was dropped since." : "Every copy target still there was read.") : "Every load went into a table someone read."}
       sort={{ key: part === "loads" ? "bytes" : part === "writes" ? "seconds" : "queries", dir: -1 }}
       server={{ path: "waste", params: { view: c.view, part, gone: gone ? "1" : null } }} />
   );

@@ -54,7 +54,7 @@ export function SensitivePageView() {
             ]} /></>}
             {d.filters.people && <p className="ae-muted">Counts are every reader; People only filters the tables.</p>}
             <PolicyNote />
-            <TagGap d={d} onOpen={() => { setPart("tags"); c.set({ show: "tags" }); }} />
+            {["objects", "catalog", "tags"].includes(part) && <TagGap d={d} onOpen={part === "tags" ? undefined : () => { setPart("tags"); c.set({ show: "tags" }); }} />}
             <Tabs nav active={part} onChange={(k) => { setPart(k); c.set({ show: LINKED.includes(k) ? k : null }); }} tabs={[
               { key: "objects", label: "Objects", count: d.objects_total },
               { key: "readers", label: "Who can read them", count: d.readers_total },
@@ -106,10 +106,11 @@ export function SensitivePageView() {
  * them as sensitive (no row here, no rule 6), so the masked share above reads too low. */
 function TagGap({ d, onOpen }: { d: SensitivePage; onOpen?: () => void }) {
   const miss = d.coverage.filter((t) => t.drives && !t.listed);
-  if (!d.suggest || !miss.length) return null;
-  const cols = miss.reduce((n, t) => n + t.masked, 0);
+  if (!d.suggest || !miss.length || !d.gap) return null;
+  const cols = d.gap;
   return <Banner tone="warn" title={`${cols.toLocaleString("en-US")} masked ${cols === 1 ? "column is" : "columns are"} not counted as sensitive`}
-    lines={[`Masking policies hang on ${miss.length === 1 ? "the tag" : `${miss.length} tags`} ${miss.slice(0, 4).map((t) => t.name).join(", ")}${miss.length > 4 ? ", ..." : ""}, which SENSITIVE_TAGS does not list.`,
+    lines={[`Sensitive here means the tags ${d.using.join(", ") || "none"} (SENSITIVE_TAGS): other tags give other results on every page.`,
+      `Masking policies hang on ${miss.length === 1 ? "the tag" : `${miss.length} tags`} ${miss.slice(0, 4).map((t) => t.name).join(", ")}${miss.length > 4 ? ", ..." : ""}, which SENSITIVE_TAGS does not list.`,
       `To count them, set SENSITIVE_TAGS=${d.suggest} in .env and read again.`]}>
     {onOpen && <button type="button" className="ae-link" onClick={onOpen}>See every tag</button>}</Banner>;
 }
@@ -119,7 +120,7 @@ function TagTable({ d }: { d: SensitivePage }) {
   const most = Math.max(1, ...d.coverage.map((t) => t.columns));
   const n = (x: number) => x.toLocaleString("en-US");
   return (
-    <Card help={HELP["sens.tags"]} title="Tags on columns" sub="Masked: a masking policy on the column or on a tag it carries">
+    <Card help={HELP["sens.tags"]} title="Tags on columns" sub={`Counted as sensitive: the tags ${d.using.join(", ") || "none"} (SENSITIVE_TAGS); other tags give other results. Masked: a masking policy on the column or on a tag it carries`}>
       <DataTable rows={d.coverage} csv="tag_coverage.csv" filter={d.coverage.length > 10} limit={20} sort={{ key: "c", dir: -1 }} columns={[
         col("t", "Tag", (t: TagCover) => t.tag, { render: (t: TagCover) => <span className="ae-mono" title={t.tag}>{t.name}</span> }),
         col("v", "Values", (t: TagCover) => t.values, { num: true }),

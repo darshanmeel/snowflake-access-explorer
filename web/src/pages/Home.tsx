@@ -580,17 +580,21 @@ function Areas({ ruleSev }: { ruleSev: Partial<Record<Severity, Record<string, n
 function Posture({ p }: { p: NonNullable<HomePage["posture"]> }) {
   const c = useApp();
   const n = (x: number) => x.toLocaleString("en-US");
-  const crit = (p.causes_by.Critical ?? 0) + (p.causes_by.High ?? 0);
+  const crit = p.causes_top;
+  const pl = (x: number, w: string, ws = `${w}s`) => `${n(x)} ${x === 1 ? w : ws}`;
   return (
     <Card help={HELP["home.posture"]} title="Posture">
       <Figs items={[
-        { key: "c", n: n(p.causes), text: `causes behind ${n(p.findings)} findings`, bad: crit > 0, note: crit ? `${n(crit)} critical or high` : undefined,
+        { key: "c", n: n(p.causes), text: `causes behind ${n(p.findings)} findings`, bad: crit > 0, note: crit ? `${n(crit)} of them critical or high` : undefined,
           go: () => c.nav("rules", { show: "fixes", by: "cause", sev: "all" }) },
         { key: "m", n: p.sens_columns ? `${Math.round((100 * p.sens_masked) / p.sens_columns)}%` : "–", text: `of ${n(p.sens_columns)} sensitive columns masked`,
-          bad: p.sens_masked < p.sens_columns, note: p.masked_not_sensitive ? `${n(p.masked_not_sensitive)} masked columns not counted as sensitive` : undefined,
+          // masks on tags SENSITIVE_TAGS does not count: the share depends on the tags chosen, so amber, not red
+          bad: p.sens_masked < p.sens_columns && !p.masked_not_sensitive, warn: p.sens_masked < p.sens_columns && p.masked_not_sensitive > 0,
+          note: `Sensitive by the tags ${p.sens_tags.join(", ") || "none"} (SENSITIVE_TAGS)` + (p.masked_not_sensitive
+            ? `; ${pl(p.masked_not_sensitive, "masked column")} carry other tags, so other tags give a different result` : ""),
           go: () => c.nav("sensitive", p.masked_not_sensitive ? { show: "tags" } : {}) },
-        ...(p.waste_seconds != null ? [{ key: "w", n: hours(p.waste_seconds), text: "of warehouse time on tables nobody reads", bad: p.waste_seconds > 0,
-          note: `${n(p.waste_tables ?? 0)} tables`, go: () => c.nav("waste", {}) }] : []),
+        ...(p.waste_seconds != null ? [{ key: "w", n: hours(p.waste_seconds), text: "of warehouse time on tables nobody reads", bad: p.waste_seconds >= 3600,
+          note: `${pl(p.waste_tables ?? 0, "table")} still there`, go: () => c.nav("waste", { wsub: "writes" }) }] : []),
         { key: "i", n: n(p.inactive), text: "inactive people still holding roles", bad: p.inactive > 0, note: p.users ? `${Math.round((100 * p.inactive) / p.users)}% of users` : undefined,
           go: () => c.nav("rules", { part: "stale" }) },
       ]} />

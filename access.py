@@ -4321,6 +4321,25 @@ def tag_coverage():
     return cached("tag_coverage", make)
 
 
+def tag_gap():
+    """Columns masked through a tag SENSITIVE_TAGS does not name, and not sensitive by any tag it does: each once
+    (a column with several such tags counts once), once per data set."""
+    def make():
+        rules, (_, by_tag) = tag_rules(), policy_index()
+        miss = {t for t in by_tag if t.split(".")[-1] not in rules}
+        cols, hit = set(), set()
+        for t in tags:
+            if t["DOMAIN"] == "COLUMN" and t["COLUMN_NAME"] and is_data(kinds.get(t["OBJECT_NAME"], "")):
+                c = (t["OBJECT_NAME"], t["COLUMN_NAME"])
+                if t["TAG_NAME"].upper() in miss:
+                    cols.add(c)
+                if tag_hit(rules, t["TAG_NAME"], t["TAG_VALUE"]):
+                    hit.add(c)
+        ps = {o: policies_of(o)["columns"] for o in {o for o, _ in cols - hit}}
+        return sum(c in ps[o] for o, c in cols - hit)
+    return cached("tag_gap", make)
+
+
 SQL_OK = {"IS_ROLE_IN_SESSION", "CURRENT_ROLE", "CURRENT_USER", "INVOKER_ROLE", "CURRENT_ACCOUNT", "IN", "AND", "OR",
           "NOT", "IFF", "IFNULL", "NVL", "NVL2", "COALESCE", "NULLIF", "SHA2", "SHA1", "MD5", "HASH", "LEFT", "RIGHT",
           "SUBSTR", "SUBSTRING", "CONCAT", "REGEXP_REPLACE", "REPLACE", "LENGTH", "LEN", "REPEAT", "TO_VARCHAR",

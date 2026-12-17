@@ -164,7 +164,7 @@ export function Fold({ label, on = false, children }: { label: ReactNode; on?: b
   );
 }
 
-export interface Fig { key: string; n: ReactNode; text: string; note?: ReactNode; bad?: boolean; go?: () => void }
+export interface Fig { key: string; n: ReactNode; text: string; note?: ReactNode; bad?: boolean; warn?: boolean; go?: () => void } // warn: amber, less than bad
 
 /** At most three open figures under a headline: the number, what it is, a line of detail. */
 export function Figs({ items }: { items: Fig[] }) {
@@ -172,8 +172,9 @@ export function Figs({ items }: { items: Fig[] }) {
     <div className="ae-figs">
       {items.map((f) => {
         const body = <><span className="ae-fig-n">{f.n}</span><span className="ae-fig-t">{f.text}</span>{f.note != null && <span className="ae-fig-c">{f.note}</span>}</>;
-        return f.go ? <button type="button" key={f.key} className={`ae-fig${f.bad ? " bad" : ""}`} onClick={f.go}>{body}</button>
-          : <div key={f.key} className={`ae-fig ae-fig-still${f.bad ? " bad" : ""}`}>{body}</div>;
+        const tone = f.bad ? " bad" : f.warn ? " warn" : "";
+        return f.go ? <button type="button" key={f.key} className={`ae-fig${tone}`} onClick={f.go}>{body}</button>
+          : <div key={f.key} className={`ae-fig ae-fig-still${tone}`}>{body}</div>;
       })}
     </div>
   );

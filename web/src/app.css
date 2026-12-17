@@ -990,12 +990,13 @@ span.ae-route-node { cursor: default; }
 .ae-card-head h3 { font-size: 15px; }
 .ae-h1, .ae-pagehead h2, .ae-home-lead { font-size: 26px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
 .ae-home-lead { margin: 0 0 22px; }
-.ae-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 26px; }
+.ae-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0 0 26px; }
 .ae-fig { all: unset; cursor: pointer; display: grid; gap: 2px; align-content: start; border-radius: 6px; }
 .ae-fig:hover .ae-fig-t { text-decoration: underline; text-underline-offset: 3px; }
 .ae-fig:focus-visible { outline: 2px solid var(--ae-accent); outline-offset: 4px; }
 .ae-fig-n { font-size: 36px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ae-fig.bad .ae-fig-n { color: var(--ae-bad_ink); }
+.ae-fig.warn .ae-fig-n { color: var(--ae-warn_ink); }
 .ae-fig-t { font-size: 15px; }
 .ae-fig-c { font-size: 13px; color: var(--ae-muted); }
 .ae-dots { display: grid; grid-template-columns: repeat(auto-fill, 30px); gap: 8px; max-width: 420px; }
@@ -1345,3 +1346,7 @@ summary:focus:not(:focus-visible) { outline: none; }
 .ae-linelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ae-linelist li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 45%); gap: 10px; align-items: center; font-size: 13px; }
 .ae-linelist li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a count on the open tab: readable on any tab background */
+.ae-tab.on:not(.ae-sevtab) .ae-tab-count:not(.ae-tone-bad):not(.ae-tone-warn) { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; }
+.ae-daybars { overflow: hidden; }
+.ae-csvrow { display: flex; justify-content: flex-end; margin: 0 0 8px; }
