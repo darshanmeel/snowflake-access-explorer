@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-17",
- "commit": "beda0ad9287d102b2c53003c648cace095ae5536",
+ "built_at": "2026-12-16",
+ "commit": "8664236645255ba266d1bccdde373a5a67e14f54",
  "generated_by": {
   "flows/": "model",
   "logic/": "model",
@@ -195,7 +195,7 @@
   "docs/overview.html": "d1310b8938cad802da3f763f993b77a54112f3a9fbd3b50bbf183b6f2bec1fb8",
   "docs/redesign-notes.md": "222fd4a45c14c1fffa0ab8bed22aacf7799b096efd5122a6305226b9203ce106",
   "docs/review-2026-11-09.md": "737066ba51d617c613f9822b94b9725830a94e682cfe6fa0b826578a2b2a0f5c",
-  "docs/technical.html": "5552010072859cabe349f834623b4c13022ea58484e597a03624bdd9fb3a6778",
+  "docs/technical.html": "499ba72c8c4bf71c4005cb2cace5c7d0c8e1f254faff73ada622175f67c28a6c",
   "environment.yml": "aff9e7a17b337730f9564a3a5da8ee26e7464aba4e4239e31a4d2dbe6cca1358",
   "requirements-dev.txt": "8ffc3d0f405252197b136659ecd8ce9733ef93febe95eb8054e8d1f4d315e120",
   "requirements-web.txt": "c51115f866248806e60f0b1c2251d5893c967e2ec27210fc90cda2ae685ebd35",
@@ -350,5 +350,5 @@
   "web/vite.config.ts": "65c90811358b409b79339fbe897d0e2b323a5a46e4db66d4964f444182f6a5c6"
  },
  "scripts_hash": "b3a26051d041a321",
- "updated": "2026-12-17 13:14 UTC"
+ "updated": "2026-12-17 13:46 UTC"
 }

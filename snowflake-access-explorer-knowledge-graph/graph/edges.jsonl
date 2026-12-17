@@ -2690,7 +2690,6 @@
 {"from": "document:README.md", "to": "config:WORKERS", "type": "documents", "evidence": "README.md:228", "status": "verified"}
 {"from": "document:README.md", "to": "document:README.html", "type": "depends_on", "evidence": "README.md:5", "status": "verified"}
 {"from": "document:README.md", "to": "file:access_queries/test_queries.py", "type": "documents", "evidence": "README.md:499", "status": "verified"}
-{"from": "document:README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "README.md:460", "status": "verified"}
 {"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:447-499", "status": "verified"}
 {"from": "document:README.md", "to": "module:access_queries", "type": "documents", "evidence": "README.md:502", "status": "verified"}
 {"from": "document:README.md", "to": "process:access_requests", "type": "documents", "evidence": "README.md:505", "status": "verified"}
@@ -2701,7 +2700,6 @@
 {"from": "document:README.md", "to": "process:run_local", "type": "documents", "evidence": "README.md:107-130", "status": "verified"}
 {"from": "document:README.md", "to": "process:setup_local", "type": "documents", "evidence": "README.md:151-160", "status": "verified"}
 {"from": "document:README.md", "to": "process:test", "type": "documents", "evidence": "README.md:504", "status": "verified"}
-{"from": "document:access_queries/README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "access_queries/README.md:42-87", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "module:access_queries", "type": "documents", "evidence": "access_queries/README.md:1-15", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "task:access_queries/1_user_roles.sql:1_user_roles", "type": "documents", "evidence": "access_queries/README.md:21", "status": "verified"}
 {"from": "document:access_queries/README.md", "to": "task:access_queries/2_user_access.sql:2_user_access", "type": "documents", "evidence": "access_queries/README.md:22", "status": "verified"}
@@ -2710,15 +2708,12 @@
 {"from": "document:access_queries/README.md", "to": "task:access_queries/5_object_users.sql:5_object_users", "type": "documents", "evidence": "access_queries/README.md:25", "status": "verified"}
 {"from": "document:docs/overview.html", "to": "business_rule:lazy_boxes", "type": "documents", "evidence": "docs/overview.html:247", "status": "verified"}
 {"from": "document:docs/overview.html", "to": "business_rule:paging_windows", "type": "documents", "evidence": "docs/overview.html:247", "status": "verified"}
-{"from": "document:docs/overview.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/overview.html:376", "status": "verified"}
 {"from": "document:docs/overview.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/overview.html:376", "status": "verified"}
 {"from": "document:docs/redesign-notes.md", "to": "document:README.html", "type": "documents", "evidence": "docs/redesign-notes.md:226-227", "status": "verified"}
 {"from": "document:docs/redesign-notes.md", "to": "module:web/src/App.tsx", "type": "documents", "evidence": "docs/redesign-notes.md:10", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "module:access.py", "type": "documents", "evidence": "docs/review-2026-11-09.md:6", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "module:server.py", "type": "documents", "evidence": "docs/review-2026-11-09.md:107", "status": "verified"}
 {"from": "document:docs/review-2026-11-09.md", "to": "process:container_services", "type": "documents", "evidence": "docs/review-2026-11-09.md:320", "status": "verified"}
-{"from": "document:docs/technical.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
-{"from": "document:docs/technical.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
 {"from": "document:reviews/review-2026-11-10-2027.html", "to": "file:access.py", "type": "documents", "evidence": "reviews/review-2026-11-10-2027.html:1", "status": "inferred"}
 {"from": "document:web/API.md", "to": "business_rule:changes_at_refresh", "type": "documents", "evidence": "web/API.md:1104", "status": "verified"}
 {"from": "document:web/API.md", "to": "business_rule:event_names_cap", "type": "documents", "evidence": "web/API.md:1109", "status": "verified"}
@@ -2869,9 +2864,6 @@
 {"from": "endpoint:POST /api/reload", "to": "function:server.py:make_app.reload_", "type": "calls", "evidence": "server.py:5413", "status": "verified"}
 {"from": "endpoint:POST /api/reload", "to": "function:server.py:reload", "type": "calls", "evidence": "server.py:5418", "status": "verified"}
 {"from": "endpoint:POST /api/reload", "to": "function:server.py:reload", "type": "exposes", "evidence": "server.py:5418", "status": "verified"}
-{"from": "external_system:au:GRANTS_TO_ROLES", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:34", "status": "verified"}
-{"from": "external_system:au:GRANTS_TO_USERS", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:51", "status": "verified"}
-{"from": "external_system:au:USERS", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:55", "status": "verified"}
 {"from": "file:.cache/<key>.pkl", "to": "data_structure:snapshot_dict", "type": "derived_from", "evidence": "cache.py:143", "status": "verified"}
 {"from": "file:access.py", "to": "business_rule:rule_1", "type": "contains", "evidence": "access.py:162", "status": "verified"}
 {"from": "file:access.py", "to": "business_rule:rule_10", "type": "contains", "evidence": "access.py:171", "status": "verified"}
@@ -3394,7 +3386,6 @@
 {"from": "file:access_queries/3_role_access.sql", "to": "task:access_queries/3_role_access.sql:3_role_access", "type": "contains", "evidence": "access_queries/3_role_access.sql:22", "status": "verified"}
 {"from": "file:access_queries/4_role_holders.sql", "to": "task:access_queries/4_role_holders.sql:4_role_holders", "type": "contains", "evidence": "access_queries/4_role_holders.sql:22", "status": "verified"}
 {"from": "file:access_queries/5_object_users.sql", "to": "task:access_queries/5_object_users.sql:5_object_users", "type": "contains", "evidence": "access_queries/5_object_users.sql:22", "status": "verified"}
-{"from": "file:access_queries/access_examples.ipynb", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/README.md:72", "status": "verified"}
 {"from": "file:access_queries/make_notebook.py", "to": "table:SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/make_notebook.py:29", "status": "verified"}
 {"from": "file:access_queries/make_notebook.py", "to": "table:SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS", "type": "reads", "evidence": "access_queries/make_notebook.py:31", "status": "verified"}
 {"from": "file:access_queries/make_notebook.py", "to": "table:SNOWFLAKE.ACCOUNT_USAGE.USERS", "type": "reads", "evidence": "access_queries/make_notebook.py:33", "status": "verified"}
@@ -4134,11 +4125,6 @@
 {"from": "flow:read_levels", "to": "flow:direct_live", "type": "part_of", "evidence": "access.py:1507-1511", "status": "verified"}
 {"from": "flow:read_levels", "to": "flow:snapshot_objects", "type": "part_of", "evidence": "sql/1_setup.sql:1938-1980", "status": "verified"}
 {"from": "folder:access_queries", "to": "module:access_queries", "type": "implements", "evidence": "access_queries/README.md:1-4", "status": "verified"}
-{"from": "folder:docs", "to": "file:docs/make_readme.py", "type": "contains", "evidence": "docs/make_readme.py:1", "status": "verified"}
-{"from": "folder:docs", "to": "file:docs/overview.html", "type": "contains", "evidence": "docs/overview.html:1", "status": "verified"}
-{"from": "folder:docs", "to": "file:docs/redesign-notes.md", "type": "contains", "evidence": "docs/redesign-notes.md:1", "status": "verified"}
-{"from": "folder:docs", "to": "file:docs/review-2026-11-09.md", "type": "contains", "evidence": "docs/review-2026-11-09.md:1", "status": "verified"}
-{"from": "folder:docs", "to": "file:docs/technical.html", "type": "contains", "evidence": "docs/technical.html:1", "status": "verified"}
 {"from": "folder:sql", "to": "file:sql/4_streamlit.sql", "type": "contains", "evidence": "sql/4_streamlit.sql:1", "status": "verified"}
 {"from": "function:access.py:access_graph", "to": "function:access.py:admin_below", "type": "calls", "evidence": "access.py:6452", "status": "verified"}
 {"from": "function:access.py:access_graph", "to": "function:access.py:admin_objects", "type": "calls", "evidence": "access.py:6505", "status": "verified"}
@@ -8093,7 +8079,6 @@
 {"from": "repo:snowflake-access-explorer", "to": "file:st_react.py", "type": "contains", "evidence": "st_react.py:1", "status": "verified"}
 {"from": "repo:snowflake-access-explorer", "to": "file:test_access.py", "type": "contains", "evidence": "test_access.py:1", "status": "verified"}
 {"from": "repo:snowflake-access-explorer", "to": "file:twin.py", "type": "contains", "evidence": "twin.py:1", "status": "verified"}
-{"from": "repo:snowflake-access-explorer", "to": "folder:docs", "type": "contains", "evidence": "docs/make_readme.py:1", "status": "verified"}
 {"from": "script:docs/make_readme.py", "to": "document:README.html", "type": "writes", "evidence": "docs/make_readme.py:148-155", "status": "verified"}
 {"from": "script:docs/make_readme.py", "to": "module:access.py", "type": "imports", "evidence": "docs/make_readme.py:12", "status": "verified"}
 {"from": "script:docs/make_readme.py", "to": "module:server.py", "type": "imports", "evidence": "docs/make_readme.py:13", "status": "verified"}
@@ -8196,7 +8181,6 @@
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/1_user_roles.sql:34", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access_queries/1_user_roles.sql:51", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "external_system:au:USERS", "type": "reads", "evidence": "access_queries/1_user_roles.sql:55", "status": "verified"}
-{"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:2", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "function:access.py:depth", "type": "implements", "evidence": "access_queries/1_user_roles.sql:8", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "function:access.py:walk", "type": "implements", "evidence": "access_queries/1_user_roles.sql:6", "status": "verified"}
 {"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "function:sql:TF_ACCESS_OF", "type": "derived_from", "evidence": "sql/1_setup.sql:2028", "status": "inferred"}
@@ -8220,7 +8204,6 @@
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/2_user_access.sql:36", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access_queries/2_user_access.sql:56", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "external_system:au:USERS", "type": "reads", "evidence": "access_queries/2_user_access.sql:60", "status": "verified"}
-{"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/2_user_access.sql:2", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "function:access.py:access_of", "type": "implements", "evidence": "access_queries/2_user_access.sql:7", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "function:access.py:depth", "type": "implements", "evidence": "access_queries/2_user_access.sql:9", "status": "verified"}
 {"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "function:sql:TF_ACCESS_OF", "type": "derived_from", "evidence": "sql/1_setup.sql:2028", "status": "inferred"}
@@ -8238,7 +8221,6 @@
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "cte:access_queries/3_role_access.sql:ROLES", "type": "contains", "evidence": "access_queries/3_role_access.sql:64-67", "status": "verified"}
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "cte:access_queries/3_role_access.sql:WALK", "type": "contains", "evidence": "access_queries/3_role_access.sql:55-63", "status": "verified"}
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/3_role_access.sql:37", "status": "verified"}
-{"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/3_role_access.sql:2", "status": "verified"}
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "function:access.py:access_of", "type": "implements", "evidence": "access_queries/3_role_access.sql:8", "status": "verified"}
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "function:access.py:depth", "type": "implements", "evidence": "access_queries/3_role_access.sql:10", "status": "verified"}
 {"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "function:sql:TF_ACCESS_OF", "type": "derived_from", "evidence": "sql/1_setup.sql:2028", "status": "inferred"}
@@ -8258,7 +8240,6 @@
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/4_role_holders.sql:36", "status": "verified"}
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access_queries/4_role_holders.sql:53", "status": "verified"}
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "external_system:au:USERS", "type": "reads", "evidence": "access_queries/4_role_holders.sql:57", "status": "verified"}
-{"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/4_role_holders.sql:2", "status": "verified"}
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "function:access.py:depth", "type": "implements", "evidence": "access_queries/4_role_holders.sql:10", "status": "verified"}
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "function:access.py:up", "type": "implements", "evidence": "access_queries/4_role_holders.sql:8", "status": "verified"}
 {"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "function:sql:TF_WHO_CAN", "type": "derived_from", "evidence": "sql/1_setup.sql:2089", "status": "inferred"}
@@ -8282,7 +8263,6 @@
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "external_system:au:GRANTS_TO_ROLES", "type": "reads", "evidence": "access_queries/5_object_users.sql:38", "status": "verified"}
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "external_system:au:GRANTS_TO_USERS", "type": "reads", "evidence": "access_queries/5_object_users.sql:60", "status": "verified"}
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "external_system:au:USERS", "type": "reads", "evidence": "access_queries/5_object_users.sql:64", "status": "verified"}
-{"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/5_object_users.sql:2", "status": "verified"}
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "function:access.py:depth", "type": "implements", "evidence": "access_queries/5_object_users.sql:11", "status": "verified"}
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "function:access.py:up", "type": "implements", "evidence": "access_queries/5_object_users.sql:9", "status": "verified"}
 {"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "function:sql:TF_WHO_CAN", "type": "derived_from", "evidence": "sql/1_setup.sql:2089", "status": "inferred"}
@@ -9445,3 +9425,23 @@
 {"from": "ui_screen:user", "to": "endpoint:GET /api/user", "type": "calls", "evidence": "server.py:43", "status": "inferred"}
 {"from": "ui_screen:waste", "to": "endpoint:GET /api/waste", "type": "calls", "evidence": "server.py:42", "status": "inferred"}
 {"from": "ui_screen:whatif", "to": "endpoint:GET /api/whatif", "type": "calls", "evidence": "server.py:41", "status": "inferred"}
+{"from": "document:README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "README.md:460", "status": "verified"}
+{"from": "document:access_queries/README.md", "to": "flow:standalone_queries", "type": "documents", "evidence": "access_queries/README.md:42-87", "status": "verified"}
+{"from": "document:docs/overview.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/overview.html:376", "status": "verified"}
+{"from": "document:docs/technical.html", "to": "flow:standalone_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
+{"from": "document:docs/technical.html", "to": "module:access_queries", "type": "documents", "evidence": "docs/technical.html:274", "status": "verified"}
+{"from": "external_system:au:GRANTS_TO_ROLES", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:34", "status": "verified"}
+{"from": "external_system:au:GRANTS_TO_USERS", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:51", "status": "verified"}
+{"from": "external_system:au:USERS", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:55", "status": "verified"}
+{"from": "file:access_queries/access_examples.ipynb", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/README.md:72", "status": "verified"}
+{"from": "folder:docs", "to": "file:docs/make_readme.py", "type": "contains", "evidence": "docs/make_readme.py:1", "status": "verified"}
+{"from": "folder:docs", "to": "file:docs/overview.html", "type": "contains", "evidence": "docs/overview.html:1", "status": "verified"}
+{"from": "folder:docs", "to": "file:docs/redesign-notes.md", "type": "contains", "evidence": "docs/redesign-notes.md:1", "status": "verified"}
+{"from": "folder:docs", "to": "file:docs/review-2026-11-09.md", "type": "contains", "evidence": "docs/review-2026-11-09.md:1", "status": "verified"}
+{"from": "folder:docs", "to": "file:docs/technical.html", "type": "contains", "evidence": "docs/technical.html:1", "status": "verified"}
+{"from": "repo:snowflake-access-explorer", "to": "folder:docs", "type": "contains", "evidence": "docs/make_readme.py:1", "status": "verified"}
+{"from": "task:access_queries/1_user_roles.sql:1_user_roles", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/1_user_roles.sql:2", "status": "verified"}
+{"from": "task:access_queries/2_user_access.sql:2_user_access", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/2_user_access.sql:2", "status": "verified"}
+{"from": "task:access_queries/3_role_access.sql:3_role_access", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/3_role_access.sql:2", "status": "verified"}
+{"from": "task:access_queries/4_role_holders.sql:4_role_holders", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/4_role_holders.sql:2", "status": "verified"}
+{"from": "task:access_queries/5_object_users.sql:5_object_users", "to": "flow:standalone_queries", "type": "part_of", "evidence": "access_queries/5_object_users.sql:2", "status": "verified"}
